@@ -3,41 +3,31 @@
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import {
-  TRANSFER_DISCOUNT,
-  discountLabel,
-  formatARS,
-  transferPrice,
-  type Product,
-} from '@/lib/catalog';
+import { TRANSFER_DISCOUNT, discountLabel, formatARS, installmentValue, transferPrice, type Product } from '@/lib/catalog';
+import { useCart } from '@/lib/cart';
 import { EASE_SILK } from '@/lib/motion';
 import { Tilt } from '@/components/ui/Tilt';
 import { ProductMedia } from './ProductMedia';
+import { Badges } from './Badges';
+import { SizePicker, sizeLabel } from './SizePicker';
 
 /**
  * PRODUCT CARD — dos precios, jerarquía inequívoca:
- *   1) Lista / tarjeta → tipografía normal, gris claro. Es un precio real, no tachado.
- *   2) Transferencia   → bloque INVERTIDO de cromo (fondo metal, texto negro), con
- *                        chip de % OFF, precio final en Syncopate y "ahorrás". Brillo animado.
+ *   1) Lista / tarjeta → tipografía normal, gris claro (tachado "antes" si es conjunto).
+ *   2) Transferencia   → bloque INVERTIDO de cromo con chip % OFF, precio final y "ahorrás".
+ * Agregar al carrito funciona con talle elegido; conjuntos van a la ficha para elegir 2 talles.
  */
-export function ProductCard({
-  product,
-  index = 0,
-  discount = TRANSFER_DISCOUNT,
-  onAdd,
-}: {
-  product: Product;
-  index?: number;
-  discount?: number;
-  onAdd?: (p: Product, size: string) => void;
-}) {
+export function ProductCard({ product, index = 0, discount = TRANSFER_DISCOUNT }: { product: Product; index?: number; discount?: number }) {
   const [hovered, setHovered] = useState(false);
-  const [size, setSize] = useState<string | null>(null);
+  const [sizes, setSizes] = useState<Record<string, string>>({});
+  const { add } = useCart();
 
   const final = transferPrice(product.price, discount);
   const savings = product.price - final;
-  const perInstallment = product.installments ? Math.ceil(product.price / product.installments / 10) * 10 : null;
+  const perInstallment = installmentValue(product);
   const href = `/producto/${product.slug}`;
+  const isSet = product.sizeGroups.length > 1;
+  const chosen = sizeLabel(product.sizeGroups, sizes);
 
   return (
     <motion.article
@@ -58,19 +48,7 @@ export function ProductCard({
             <ProductMedia product={product} hovered={hovered} priority={index < 4} />
           </Link>
 
-          {/* badges */}
-          <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-col items-start gap-2">
-            {product.isNew && (
-              <span className="rounded-pill bg-chrome px-3 py-1 font-grotesk text-micro font-bold uppercase text-void shadow-chrome-inset">
-                Nuevo
-              </span>
-            )}
-            {product.promoId && (
-              <span className="rounded-pill border border-bone/80 bg-void/70 px-3 py-1 font-grotesk text-micro font-bold uppercase text-bone">
-                Entra en 2x1
-              </span>
-            )}
-          </div>
+          <Badges product={product} className="pointer-events-none absolute left-3 top-3 z-10 max-w-[85%]" />
 
           {product.soldOut && (
             <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-bone px-5 py-2.5 font-grotesk text-label font-bold uppercase text-void">
@@ -78,8 +56,8 @@ export function ProductCard({
             </span>
           )}
 
-          {/* selector de talle: sube desde abajo en hover (desktop) */}
-          {!product.soldOut && (
+          {/* talles: suben desde abajo en hover (desktop) */}
+          {!product.soldOut && !isSet && (
             <AnimatePresence>
               {hovered && (
                 <motion.div
@@ -89,7 +67,7 @@ export function ProductCard({
                   transition={{ duration: 0.45, ease: EASE_SILK }}
                   className="absolute inset-x-0 bottom-0 z-10 hidden border-t border-silver-700 bg-void/90 p-3 md:block"
                 >
-                  <SizeRow product={product} size={size} onSelect={setSize} />
+                  <SizePicker groups={product.sizeGroups} value={sizes} onChange={setSizes} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -106,17 +84,19 @@ export function ProductCard({
           <p className="mt-1 font-grotesk text-micro uppercase text-silver-500">{product.variant}</p>
         </Link>
 
-        {/* talles en mobile (siempre visibles) */}
-        {!product.soldOut && (
+        {!product.soldOut && !isSet && (
           <div className="mt-3 md:hidden">
-            <SizeRow product={product} size={size} onSelect={setSize} />
+            <SizePicker groups={product.sizeGroups} value={sizes} onChange={setSizes} />
           </div>
         )}
 
         {/* 1) precio de lista */}
         <div className="mt-4 flex items-baseline justify-between gap-2">
           <span className="font-grotesk text-micro uppercase text-silver-500">Lista / tarjeta</span>
-          <span className="font-grotesk text-base font-medium tabular-nums text-silver-200">{formatARS(product.price)}</span>
+          <span className="flex items-baseline gap-2">
+            {product.compareAt && <s className="font-grotesk text-xs tabular-nums text-silver-600">{formatARS(product.compareAt)}</s>}
+            <span className="font-grotesk text-base font-medium tabular-nums text-silver-200">{formatARS(product.price)}</span>
+          </span>
         </div>
         {perInstallment && (
           <p className="mt-0.5 text-right font-grotesk text-[11px] text-silver-500">
@@ -130,72 +110,38 @@ export function ProductCard({
             product.soldOut ? 'opacity-40 grayscale' : 'animate-chrome-pan'
           }`}
         >
-          {!product.soldOut && (
-            <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen mix-blend-overlay" />
-          )}
+          {!product.soldOut && <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen mix-blend-overlay" />}
           <div className="relative flex items-center justify-between gap-2">
             <span className="flex flex-col gap-1">
-              <span className="w-fit rounded-pill bg-void px-2 py-0.5 font-sync text-[10px] font-bold uppercase text-bone">
-                {discountLabel(discount)}
-              </span>
+              <span className="w-fit rounded-pill bg-void px-2 py-0.5 font-sync text-[10px] font-bold uppercase text-bone">{discountLabel(discount)}</span>
               <span className="font-grotesk text-[10px] font-bold uppercase tracking-[0.18em]">Transferencia</span>
             </span>
             <span className="font-sync text-xl font-bold leading-none tabular-nums md:text-2xl">{formatARS(final)}</span>
           </div>
           <p className="relative mt-2 border-t border-void/20 pt-1.5 font-grotesk text-[10px] font-bold uppercase tracking-[0.14em]">
-            Ahorrás {formatARS(savings)}
+            Ahorrás {formatARS(savings + (product.compareAt ? product.compareAt - product.price : 0))}
           </p>
         </div>
 
         {/* CTA */}
-        <button
-          type="button"
-          disabled={product.soldOut || !size}
-          onClick={() => size && onAdd?.(product, size)}
-          className="mt-3 rounded-pill border border-silver-600 py-3 font-grotesk text-label uppercase text-bone transition-colors duration-300 hover:border-bone hover:bg-bone hover:text-void disabled:cursor-not-allowed disabled:border-silver-800 disabled:text-silver-600 disabled:hover:bg-transparent"
-        >
-          {product.soldOut ? 'Sin stock' : size ? `Agregar · talle ${size}` : 'Elegí tu talle'}
-        </button>
+        {isSet ? (
+          <Link
+            href={href}
+            className="mt-3 rounded-pill border border-silver-600 py-3 text-center font-grotesk text-label uppercase text-bone transition-colors duration-300 hover:border-bone hover:bg-bone hover:text-void"
+          >
+            Elegir talles del conjunto
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={product.soldOut || !chosen}
+            onClick={() => chosen && add(product, chosen)}
+            className="mt-3 rounded-pill border border-silver-600 py-3 font-grotesk text-label uppercase text-bone transition-colors duration-300 hover:border-bone hover:bg-bone hover:text-void disabled:cursor-not-allowed disabled:border-silver-800 disabled:text-silver-600 disabled:hover:bg-transparent"
+          >
+            {product.soldOut ? 'Sin stock' : chosen ? `Agregar · talle ${chosen}` : 'Elegí tu talle'}
+          </button>
+        )}
       </div>
     </motion.article>
-  );
-}
-
-function SizeRow({
-  product,
-  size,
-  onSelect,
-}: {
-  product: Product;
-  size: string | null;
-  onSelect: (s: string) => void;
-}) {
-  return (
-    <ul className="flex flex-wrap gap-1.5" aria-label="Talles">
-      {product.sizes.map((s) => {
-        const out = product.soldOutSizes?.includes(s);
-        const active = size === s;
-        return (
-          <li key={s}>
-            <button
-              type="button"
-              disabled={out}
-              aria-pressed={active}
-              onClick={(e) => {
-                e.preventDefault();
-                onSelect(s);
-              }}
-              className={`relative min-w-9 rounded-pill border px-2.5 py-1.5 font-grotesk text-[11px] font-medium uppercase tabular-nums transition-colors ${
-                active
-                  ? 'border-transparent bg-chrome text-void'
-                  : 'border-silver-700 text-silver-200 hover:border-bone hover:text-bone'
-              } ${out ? 'cursor-not-allowed text-silver-700 line-through hover:border-silver-700 hover:text-silver-700' : ''}`}
-            >
-              {s}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

@@ -28,7 +28,8 @@ export function ProductMedia({
   hovered: boolean;
   priority?: boolean;
 }) {
-  const showAlt = hovered && !!product.hoverImage;
+  const alt = product.images[1];
+  const showAlt = hovered && !!alt;
 
   return (
     <div className="absolute inset-0 isolate overflow-hidden bg-graphite">
@@ -38,7 +39,7 @@ export function ProductMedia({
         transition={{ duration: 1.1, ease: EASE_SILK }}
       >
         <Image
-          src={product.image}
+          src={product.images[0]}
           alt={`${product.name} — ${product.variant}`}
           fill
           priority={priority}
@@ -58,7 +59,7 @@ export function ProductMedia({
               transition={{ duration: 0.7, ease: EASE_SILK }}
             >
               <Image
-                src={product.hoverImage!}
+                src={alt!}
                 alt=""
                 fill
                 sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"

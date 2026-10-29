@@ -82,6 +82,12 @@ module.exports = {
           '20%,24%,55%': { opacity: '0.35' },
         },
         scan: { from: { transform: 'translateY(-100%)' }, to: { transform: 'translateY(100%)' } },
+        'logo-spin': {
+          '0%': { transform: 'rotateX(8deg) rotateY(0deg)' },
+          '50%': { transform: 'rotateX(-8deg) rotateY(180deg)' },
+          '100%': { transform: 'rotateX(8deg) rotateY(360deg)' },
+        },
+        float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
         pulseRing: { '0%': { transform: 'scale(1)', opacity: '0.7' }, '100%': { transform: 'scale(2.2)', opacity: '0' } },
       },
       animation: {
@@ -91,6 +97,8 @@ module.exports = {
         sweep: 'sweep 3.2s cubic-bezier(0.22,1,0.36,1) infinite',
         flicker: 'flicker 4s linear infinite',
         scan: 'scan 7s linear infinite',
+        'logo-spin': 'logo-spin 7s linear infinite',
+        float: 'float 3.5s ease-in-out infinite',
         'pulse-ring': 'pulseRing 1.6s cubic-bezier(0.22,1,0.36,1) infinite',
       },
     },

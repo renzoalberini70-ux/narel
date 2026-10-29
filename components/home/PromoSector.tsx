@@ -1,13 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { motion, useAnimationControls } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 import { PROMOS, formatARS, type Promo } from '@/lib/catalog';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Tilt } from '@/components/ui/Tilt';
 import { Countdown } from './Countdown';
+import { FILTER_EVENT } from '@/components/product/Catalog';
+import { scrollToSection } from '@/lib/scroll';
 
 /**
  * EL LLAMADOR — Sector 2x1 / Combos promocionales.
@@ -137,9 +138,13 @@ function PromoCard({
       className={className}
     >
       <Tilt max={featured ? 5 : 7} className="h-full">
-        <Link
-          href={promo.href}
-          className={`chrome-border group relative flex h-full flex-col justify-between overflow-hidden rounded-media bg-carbon p-6 md:p-8 ${
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent(FILTER_EVENT, { detail: `promo:${promo.id}` }));
+            scrollToSection('catalogo');
+          }}
+          className={`chrome-border group relative flex h-full w-full flex-col text-left justify-between overflow-hidden rounded-media bg-carbon p-6 md:p-8 ${
             featured ? 'min-h-[560px] md:min-h-[720px]' : 'min-h-[340px]'
           }`}
         >
@@ -196,7 +201,7 @@ function PromoCard({
               </span>
             </div>
           </div>
-        </Link>
+        </button>
       </Tilt>
     </motion.div>
   );

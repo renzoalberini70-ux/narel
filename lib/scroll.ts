@@ -1,5 +1,5 @@
 /** Scroll suave a un id, compensando la navbar fija. Dispara un "flash" en el destino. */
-export function scrollToSection(id: string, offset = 72) {
+export function scrollToSection(id: string, offset = 104) {
   const el = document.getElementById(id);
   if (!el) return;
   const top = el.getBoundingClientRect().top + window.scrollY - offset;

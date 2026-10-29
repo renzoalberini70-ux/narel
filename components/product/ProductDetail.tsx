@@ -1,0 +1,222 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useState } from 'react';
+import {
+  discountLabel,
+  formatARS,
+  getById,
+  installmentValue,
+  transferPrice,
+  waLink,
+  type Product,
+} from '@/lib/catalog';
+import { useCart } from '@/lib/cart';
+import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
+import { Badges } from './Badges';
+import { PaymentMethods, ShippingInfo } from './PaymentMethods';
+import { SizePicker, sizeLabel } from './SizePicker';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppFloat';
+
+/** Ficha de producto: galería con miniaturas + columna de compra fija (sticky). */
+export function ProductDetail({ product }: { product: Product }) {
+  const [active, setActive] = useState(0);
+  const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
+  const [sizes, setSizes] = useState<Record<string, string>>({});
+  const [qty, setQty] = useState(1);
+  const [tried, setTried] = useState(false);
+  const { add } = useCart();
+
+  const final = transferPrice(product.price);
+  const perInstallment = installmentValue(product);
+  const chosen = sizeLabel(product.sizeGroups, sizes);
+  const parts = product.includes?.map(getById).filter(Boolean) as Product[] | undefined;
+
+  const onAdd = () => {
+    setTried(true);
+    if (chosen) add(product, chosen, qty);
+  };
+
+  return (
+    <section className="mx-auto max-w-[1400px] px-4 pb-16 pt-6 md:px-8 md:pt-10">
+      {/* migas */}
+      <nav aria-label="Ruta" className="mb-6 font-grotesk text-micro uppercase text-silver-500">
+        <Link href="/" className="hover:text-bone">Inicio</Link>
+        <span className="mx-2">/</span>
+        <Link href="/#catalogo" className="hover:text-bone">{product.category}</Link>
+        <span className="mx-2">/</span>
+        <span className="text-silver-300">{product.name}</span>
+      </nav>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+        {/* ── galería ── */}
+        <div className="flex flex-col-reverse gap-3 md:flex-row">
+          <ul className="flex gap-2 md:flex-col">
+            {product.images.map((src, i) => (
+              <li key={src}>
+                <button
+                  onClick={() => setActive(i)}
+                  aria-label={`Ver foto ${i + 1}`}
+                  className={`relative block aspect-[4/5] w-16 overflow-hidden rounded-media transition-opacity md:w-20 ${
+                    active === i ? 'chrome-border opacity-100' : 'opacity-45 hover:opacity-80'
+                  }`}
+                >
+                  <Image src={src} alt="" fill sizes="80px" className="object-cover" />
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <div
+            className="chrome-border relative aspect-[4/5] flex-1 cursor-zoom-in overflow-hidden rounded-media bg-graphite"
+            onPointerMove={(e) => {
+              if (e.pointerType !== 'mouse') return;
+              const r = e.currentTarget.getBoundingClientRect();
+              setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
+            }}
+            onPointerLeave={() => setZoom(null)}
+          >
+            <AnimatePresence mode="popLayout">
+              <motion.div
+                key={active}
+                className="absolute inset-0"
+                initial={{ opacity: 0, clipPath: 'inset(0% 0% 0% 100%)' }}
+                animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.7, ease: EASE_BRUTAL }}
+              >
+                <Image
+                  src={product.images[active]}
+                  alt={`${product.name} — foto ${active + 1}`}
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  className="object-cover transition-transform duration-300 ease-silk"
+                  style={zoom ? { transform: 'scale(1.8)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
+                />
+              </motion.div>
+            </AnimatePresence>
+            <Badges product={product} max={4} className="pointer-events-none absolute left-4 top-4 z-10" />
+            {product.soldOut && (
+              <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-bone px-6 py-3 font-grotesk text-label font-bold uppercase text-void">
+                Agotado
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* ── compra ── */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, ease: EASE_SILK, delay: 0.3 }}
+          className="lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:self-start"
+        >
+          <p className="font-grotesk text-micro uppercase text-silver-500">{product.variant}</p>
+          <h1 className="mt-2 font-sync text-3xl font-bold uppercase leading-[0.95] md:text-5xl">{product.name}</h1>
+
+          {/* precios */}
+          <div className="mt-6 flex items-baseline gap-3">
+            <span className="font-grotesk text-3xl font-medium tabular-nums">{formatARS(product.price)}</span>
+            {product.compareAt && <s className="font-grotesk text-lg tabular-nums text-silver-600">{formatARS(product.compareAt)}</s>}
+          </div>
+          {perInstallment && (
+            <p className="mt-1 font-grotesk text-sm text-silver-400">
+              {product.installments} cuotas sin interés de <strong className="text-bone">{formatARS(perInstallment)}</strong>
+            </p>
+          )}
+
+          {/* bloque transferencia */}
+          <div className="relative mt-5 overflow-hidden rounded-sm bg-chrome-x bg-chrome-wide p-4 text-void shadow-chrome-inset animate-chrome-pan">
+            <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen mix-blend-overlay" />
+            <div className="relative flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel()}</span>
+                <p className="mt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia o efectivo</p>
+              </div>
+              <span className="font-sync text-3xl font-bold tabular-nums md:text-4xl">{formatARS(final)}</span>
+            </div>
+            <p className="relative mt-3 border-t border-void/20 pt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">
+              Ahorrás {formatARS(product.price - final)}
+              {product.promoId && ' · También entra en el Sector 2x1'}
+            </p>
+          </div>
+
+          {/* medios de pago */}
+          <div className="mt-6">
+            <p className="mb-3 font-grotesk text-micro uppercase text-silver-500">Medios de pago</p>
+            <PaymentMethods />
+          </div>
+
+          <p className="mt-6 font-grotesk text-sm leading-relaxed text-silver-300">{product.description}</p>
+
+          {parts && parts.length > 0 && (
+            <div className="mt-5 border-y border-silver-800 py-4">
+              <p className="mb-3 font-grotesk text-micro uppercase text-silver-500">Incluye</p>
+              <ul className="space-y-2">
+                {parts.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/producto/${p.slug}`} className="flex items-center gap-3 hover:text-silver-100">
+                      <span className="relative aspect-[4/5] w-10 overflow-hidden rounded-media">
+                        <Image src={p.images[0]} alt="" fill sizes="40px" className="object-cover" />
+                      </span>
+                      <span className="font-grotesk text-sm uppercase tracking-[0.06em]">{p.name}</span>
+                      <s className="ml-auto font-grotesk text-xs text-silver-600">{formatARS(p.price)}</s>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* talles + cantidad + carrito */}
+          {!product.soldOut && (
+            <div className="mt-6">
+              <SizePicker groups={product.sizeGroups} value={sizes} onChange={setSizes} size="lg" showLabels />
+              <AnimatePresence>
+                {tried && !chosen && (
+                  <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-2 font-grotesk text-xs uppercase tracking-[0.12em] text-bone">
+                    ↑ Elegí {product.sizeGroups.length > 1 ? 'los talles' : 'tu talle'}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
+          <div className="mt-6 flex gap-3">
+            <div className="flex items-center border border-silver-700">
+              <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-4 py-4 hover:bg-graphite" aria-label="Restar">−</button>
+              <span className="w-8 text-center font-grotesk tabular-nums">{qty}</span>
+              <button onClick={() => setQty((q) => Math.min(10, q + 1))} className="px-4 py-4 hover:bg-graphite" aria-label="Sumar">+</button>
+            </div>
+            <button
+              onClick={onAdd}
+              disabled={product.soldOut}
+              className="group relative flex-1 overflow-hidden rounded-sm bg-bone font-grotesk text-label font-bold uppercase text-void transition-colors hover:bg-silver-100 disabled:cursor-not-allowed disabled:bg-silver-800 disabled:text-silver-500"
+            >
+              <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen group-hover:animate-sweep" />
+              <span className="relative">{product.soldOut ? 'Sin stock' : 'Agregar al carrito'}</span>
+            </button>
+          </div>
+
+          <a
+            href={waLink(`¡Hola Narel! Quiero consultar por: ${product.name} (${product.variant})${chosen ? ` — talle ${chosen}` : ''}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 flex items-center justify-center gap-3 rounded-sm border border-silver-700 py-3.5 font-grotesk text-label uppercase text-bone transition-colors hover:border-bone"
+          >
+            <WhatsAppIcon className="h-5 w-5" />
+            Consultar por WhatsApp
+          </a>
+
+          <div className="mt-8 border-t border-silver-800 pt-6">
+            <p className="mb-3 font-grotesk text-micro uppercase text-silver-500">Medios de envío</p>
+            <ShippingInfo />
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}

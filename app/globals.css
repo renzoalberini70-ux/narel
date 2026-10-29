@@ -6,10 +6,11 @@
   :root {
     color-scheme: dark;
     --nav-h: 64px;
+    --header-h: 98px; /* anuncios + navbar */
   }
   html {
     @apply bg-void text-bone antialiased;
-    scroll-padding-top: var(--nav-h);
+    scroll-padding-top: var(--header-h);
   }
   body {
     @apply min-h-screen bg-void font-grotesk text-bone;

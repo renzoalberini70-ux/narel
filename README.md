@@ -34,12 +34,24 @@ public/images         fotos optimizadas (1600px máx.)
 public/brand          narel-mark.png (logo NL recortado, fondo transparente para negro)
 ```
 
+## Novedades v2
+
+- **Ficha de producto** `/producto/[slug]`: galería con miniaturas y zoom, doble precio, bloque transferencia, medios de pago (Transferencia, Efectivo, Mercado Pago, Visa, Mastercard, Naranja X, Débito), talles, cantidad, carrito, consulta por WhatsApp, envíos y relacionados.
+- **Carrito funcional** (`lib/cart.tsx` + `components/cart/CartDrawer.tsx`): se guarda en el navegador, barra de envío gratis, totales lista vs. transferencia y "Finalizar pedido por WhatsApp" con el detalle.
+- **Header fijo**: barra de anuncios + navbar siempre visibles.
+- **Logo 3D** (`components/brand/Logo3D.tsx`): girando en loop, en navbar y footer, sin librerías.
+- **Conjunto destacado** (`components/home/FeaturedSet.tsx`) — se configura con `FEATURED_SET_ID`.
+- **Etiquetas automáticas**: NUEVO (prendas con `addedAt` de menos de `NEW_DAYS` días), Conjunto −X%, Entra en 2x1, % OFF transf.
+- **WhatsApp** +54 9 3425 90-3077: botón flotante, ficha, carrito, footer. Número en `WHATSAPP_NUMBER`.
+- Las tarjetas del Sector 2x1 filtran el catálogo por combo.
+
 ## Cosas para ajustar
 
 - `TRANSFER_DISCOUNT` en `lib/catalog.ts` (está en 20%). Cambia la card, el banner y la barra de anuncios.
 - Precios de lista: son de ejemplo, reemplazalos por los reales.
 - Fotos de **Bermudas** y **Boxys**: no había, puse fotos provisorias (marcadas con `TODO` en `PROMOS`).
-- Los `href` de los combos apuntan a `/catalogo?combo=...` — falta crear esa ruta o cambiarla.
+- Bermudas y Boxys no tienen productos cargados: el filtro muestra "Próximamente" con botón a WhatsApp.
+- Pagos: el checkout es por WhatsApp hasta conectar Mercado Pago.
 
 ## Fase 3D (Three.js)
 

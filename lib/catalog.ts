@@ -1,36 +1,52 @@
 // ─────────────────────────────────────────────────────────────
-// NAREL — datos de catálogo y reglas de precio
+// NAREL — datos de catálogo, reglas de precio y configuración de tienda
 // Reemplazar por la API / CMS cuando esté conectado.
 // ─────────────────────────────────────────────────────────────
 
 /** Descuento por pago en transferencia / efectivo (0.20 = 20% OFF). */
 export const TRANSFER_DISCOUNT = 0.2;
 
+/** Días que una prenda muestra la etiqueta NUEVO desde su `addedAt`. */
+export const NEW_DAYS = 21;
+
+/** WhatsApp de la tienda (formato internacional sin + ni espacios). */
+export const WHATSAPP_NUMBER = '5493425903077';
+export const WHATSAPP_DISPLAY = '+54 9 3425 90-3077';
+export const waLink = (text: string) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+
+/** Envío gratis desde este monto (después de descuentos). */
+export const FREE_SHIPPING_FROM = 100000;
+export const MAX_INSTALLMENTS = 3;
+
 export type Category = 'baggies' | 'bermudas' | 'boxys' | 'buzos' | 'camperas' | 'conjuntos';
+export type PromoId = 'baggies' | 'bermudas' | 'boxys';
+
+export type SizeGroup = { label: string; sizes: string[]; soldOut?: string[] };
 
 export type Product = {
   id: string;
   slug: string;
   name: string;
-  variant: string; // color / lavado
+  variant: string;
+  description: string;
   category: Category;
   /** Precio de lista (tarjeta / Mercado Pago), en ARS. */
   price: number;
-  /** Cuotas sin interés sobre el precio de lista (opcional). */
+  /** Precio "antes" para conjuntos o rebajas (se muestra tachado). */
+  compareAt?: number;
   installments?: number;
-  image: string;
-  hoverImage?: string;
+  images: string[]; // [0] principal, [1] hover, resto galería
   /** Ruta a un .glb para el visor 3D (Three.js / R3F) — fase 2. */
   model3d?: string;
-  sizes: string[];
-  soldOutSizes?: string[];
-  isNew?: boolean;
+  /** Un solo grupo para prendas sueltas; varios para conjuntos (campera + baggy). */
+  sizeGroups: SizeGroup[];
+  /** Fecha de alta (ISO). Define la etiqueta NUEVO. */
+  addedAt: string;
   soldOut?: boolean;
-  /** Si participa de un combo del Sector 2x1. */
   promoId?: PromoId;
+  /** Ids de las prendas que forman un conjunto. */
+  includes?: string[];
 };
-
-export type PromoId = 'baggies' | 'bermudas' | 'boxys';
 
 export type Promo = {
   id: PromoId;
@@ -40,62 +56,55 @@ export type Promo = {
   total: number;
   image: string;
   imagePosition?: string;
-  href: string;
 };
 
 // Combos estrella — SOLO efectivo / transferencia
 export const PROMOS: Promo[] = [
-  {
-    id: 'baggies',
-    qty: 2,
-    title: 'Baggies',
-    kicker: 'Denim oversize · bordado',
-    total: 58000,
-    image: '/images/baggy-savaige-back.jpg',
-    imagePosition: '50% 60%',
-    href: '/catalogo?combo=baggies',
-  },
-  {
-    id: 'bermudas',
-    qty: 2,
-    title: 'Bermudas Baggies',
-    kicker: 'Corte ancho · tiro bajo',
-    total: 40000,
-    // TODO: reemplazar por foto real de bermudas
-    image: '/images/baggy-jaque-mate-duo.jpg',
-    imagePosition: '50% 78%',
-    href: '/catalogo?combo=bermudas',
-  },
-  {
-    id: 'boxys',
-    qty: 2,
-    title: 'Boxys',
-    kicker: 'Remeras boxy fit · algodón pesado',
-    total: 26000,
-    // TODO: reemplazar por foto real de remeras boxy
-    image: '/images/zip-sx-store-2.jpg',
-    imagePosition: '50% 30%',
-    href: '/catalogo?combo=boxys',
-  },
+  { id: 'baggies', qty: 2, title: 'Baggies', kicker: 'Denim oversize · bordado', total: 58000, image: '/images/baggy-savaige-back.jpg', imagePosition: '50% 60%' },
+  // TODO: reemplazar por foto real de bermudas
+  { id: 'bermudas', qty: 2, title: 'Bermudas Baggies', kicker: 'Corte ancho · tiro bajo', total: 40000, image: '/images/baggy-jaque-mate-duo.jpg', imagePosition: '50% 78%' },
+  // TODO: reemplazar por foto real de remeras boxy
+  { id: 'boxys', qty: 2, title: 'Boxys', kicker: 'Remeras boxy fit · algodón pesado', total: 26000, image: '/images/zip-sx-store-2.jpg', imagePosition: '50% 30%' },
 ];
 
-const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+const TOPS = ['S', 'M', 'L', 'XL', 'XXL'];
 const WAIST = ['38', '40', '42', '44', '46', '48'];
 
+// fechas relativas para que la demo siempre tenga "nuevos"
+const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
+
 export const PRODUCTS: Product[] = [
+  {
+    id: 'p9',
+    slug: 'conjunto-cross-jaque-mate',
+    name: 'Conjunto Cross × Jaque Mate',
+    variant: 'Campera zip gris + baggy negro',
+    description:
+      'El combo de la temporada: campera zip Cross gris con bordado gótico y vivos blancos, más el baggy Jaque Mate en denim negro con bordado en los bolsillos. Elegí el talle de cada prenda.',
+    category: 'conjuntos',
+    price: 85000,
+    compareAt: 97000,
+    installments: 3,
+    images: ['/images/conjunto-cross-jaque.jpg', '/images/baggy-jaque-mate-duo.jpg', '/images/zip-plk-cross-2.jpg', '/images/baggy-jaque-mate-flat.jpg'],
+    sizeGroups: [
+      { label: 'Campera', sizes: TOPS },
+      { label: 'Baggy', sizes: WAIST, soldOut: ['48'] },
+    ],
+    addedAt: daysAgo(2),
+    includes: ['p3', 'p1'],
+  },
   {
     id: 'p1',
     slug: 'baggy-jaque-mate',
     name: 'Baggy Jaque Mate',
     variant: 'Negro denim · bordado',
+    description: 'Denim negro de peso medio, calce baggy de tiro medio y botamanga ancha. Bordado "Jaque / Mate" en ambos bolsillos traseros.',
     category: 'baggies',
     price: 45000,
     installments: 3,
-    image: '/images/baggy-jaque-mate-flat.jpg',
-    hoverImage: '/images/baggy-jaque-mate-duo-2.jpg',
-    sizes: WAIST,
-    soldOutSizes: ['48'],
-    isNew: true,
+    images: ['/images/baggy-jaque-mate-flat.jpg', '/images/baggy-jaque-mate-duo-2.jpg', '/images/baggy-jaque-mate-duo.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: WAIST, soldOut: ['48'] }],
+    addedAt: daysAgo(5),
     promoId: 'baggies',
   },
   {
@@ -103,50 +112,53 @@ export const PRODUCTS: Product[] = [
     slug: 'baggy-savaige',
     name: 'Baggy Savaige',
     variant: 'Gris nevado · carpenter',
+    description: 'Lavado nevado con desgaste en muslos, presilla carpenter lateral y estampa "Savaige" en los bolsillos traseros.',
     category: 'baggies',
     price: 45000,
     installments: 3,
-    image: '/images/baggy-savaige-flat.jpg',
-    hoverImage: '/images/baggy-savaige-back.jpg',
-    sizes: WAIST,
+    images: ['/images/baggy-savaige-flat.jpg', '/images/baggy-savaige-back.jpg', '/images/baggy-smoke-front.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: WAIST }],
+    addedAt: daysAgo(40),
     promoId: 'baggies',
   },
   {
     id: 'p3',
     slug: 'zip-cross-plk',
     name: 'Campera Zip Cross',
-    variant: 'Negro / gris · bordado',
+    variant: 'Gris / negro · bordado',
+    description: 'Frisa pesada, cierre doble de dos vías, vivos blancos en mangas y bordado gótico Cross en el frente. Calce oversize cropped.',
     category: 'camperas',
     price: 52000,
     installments: 3,
-    image: '/images/zip-plk-cross-1.jpg',
-    hoverImage: '/images/zip-plk-cross-2.jpg',
-    sizes: SIZES,
-    isNew: true,
+    images: ['/images/zip-plk-cross-1.jpg', '/images/zip-plk-cross-2.jpg', '/images/zip-plk-cross-3.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: TOPS }],
+    addedAt: daysAgo(8),
   },
   {
     id: 'p4',
     slug: 'hoodie-thorn-blanco',
     name: 'Hoodie Thorn',
     variant: 'Blanco hueso · paneles negros',
+    description: 'Buzo canguro de frisa con paneles laterales en contraste, estampa tribal Thorn en pecho, espalda y mangas.',
     category: 'buzos',
     price: 38000,
     installments: 3,
-    image: '/images/hoodie-thorn-blanco-1.jpg',
-    hoverImage: '/images/hoodie-thorn-blanco-back.jpg',
-    sizes: SIZES,
+    images: ['/images/hoodie-thorn-blanco-1.jpg', '/images/hoodie-thorn-blanco-back.jpg', '/images/hoodie-thorn-blanco-2.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: TOPS }],
+    addedAt: daysAgo(30),
   },
   {
     id: 'p5',
     slug: 'baggy-smoke',
     name: 'Baggy Smoke',
     variant: 'Gris gastado · carpenter',
+    description: 'Lavado gris humo con efecto gastado, calce extra ancho y presilla carpenter.',
     category: 'baggies',
     price: 43000,
     installments: 3,
-    image: '/images/baggy-smoke-front.jpg',
-    hoverImage: '/images/baggy-savaige-back.jpg',
-    sizes: WAIST,
+    images: ['/images/baggy-smoke-front.jpg', '/images/baggy-savaige-back.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: WAIST }],
+    addedAt: daysAgo(45),
     promoId: 'baggies',
   },
   {
@@ -154,52 +166,89 @@ export const PRODUCTS: Product[] = [
     slug: 'hoodie-thorn-negro',
     name: 'Hoodie Thorn',
     variant: 'Negro · paneles blancos',
+    description: 'Buzo canguro negro con paneles laterales blancos y estampa tribal Thorn en blanco.',
     category: 'buzos',
     price: 38000,
     installments: 3,
-    image: '/images/hoodie-thorn-negro-1.jpg',
-    hoverImage: '/images/lookbook-thorn-duo.jpg',
-    sizes: SIZES,
-    soldOutSizes: ['S'],
+    images: ['/images/hoodie-thorn-negro-1.jpg', '/images/lookbook-thorn-duo.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: TOPS, soldOut: ['S'] }],
+    addedAt: daysAgo(12),
   },
   {
     id: 'p7',
     slug: 'zip-sx-negra',
     name: 'Campera Zip SX',
     variant: 'Negro · print plata',
+    description: 'Campera de frisa con print SX plateado de gran tamaño, paneles laterales grises y puños elastizados.',
     category: 'camperas',
     price: 50000,
     installments: 3,
-    image: '/images/zip-sx-store-2.jpg',
-    hoverImage: '/images/zip-sx-store-1.jpg',
-    sizes: SIZES,
+    images: ['/images/zip-sx-store-2.jpg', '/images/zip-sx-store-1.jpg', '/images/zip-sx-crew.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: TOPS }],
+    addedAt: daysAgo(50),
   },
   {
     id: 'p8',
     slug: 'zip-sx-gris',
     name: 'Campera Zip SX',
     variant: 'Gris · print negro',
+    description: 'Versión gris de la Zip SX con print negro.',
     category: 'camperas',
     price: 50000,
     installments: 3,
-    image: '/images/zip-sx-crew.jpg',
-    sizes: SIZES,
+    images: ['/images/zip-sx-crew.jpg', '/images/zip-sx-store-1.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: TOPS }],
+    addedAt: daysAgo(60),
     soldOut: true,
   },
 ];
 
+export const FEATURED_SET_ID = 'p9';
+
+export const getProduct = (slug: string) => PRODUCTS.find((p) => p.slug === slug);
+export const getById = (id: string) => PRODUCTS.find((p) => p.id === id);
+
+// ── reglas ──────────────────────────────────────────────────
+
+export const isNew = (p: Product, now = Date.now()) => now - new Date(p.addedAt).getTime() < NEW_DAYS * 864e5;
+
+export type Badge = { label: string; tone: 'chrome' | 'outline' | 'solid' };
+
+/** Etiquetas de la prenda: NUEVO, conjunto, 2x1, % OFF transferencia. */
+export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT): Badge[] {
+  const b: Badge[] = [];
+  if (isNew(p)) b.push({ label: 'Nuevo', tone: 'chrome' });
+  if (p.compareAt) b.push({ label: `Conjunto −${Math.round((1 - p.price / p.compareAt) * 100)}%`, tone: 'solid' });
+  if (p.promoId) b.push({ label: 'Entra en 2x1', tone: 'outline' });
+  if (!p.soldOut) b.push({ label: `${Math.round(discount * 100)}% OFF transf.`, tone: 'outline' });
+  return b;
+}
+
+// ── medios de pago / envío ─────────────────────────────────
+
+export type PaymentMethod = { id: string; label: string; detail: string; highlight?: boolean };
+
+export const PAYMENT_METHODS: PaymentMethod[] = [
+  { id: 'transfer', label: 'Transferencia', detail: `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF`, highlight: true },
+  { id: 'cash', label: 'Efectivo', detail: `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF · en local`, highlight: true },
+  { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas' },
+  { id: 'visa', label: 'Visa', detail: `${MAX_INSTALLMENTS} cuotas s/ interés` },
+  { id: 'master', label: 'Mastercard', detail: `${MAX_INSTALLMENTS} cuotas s/ interés` },
+  { id: 'naranja', label: 'Naranja X', detail: 'Plan Z' },
+  { id: 'debit', label: 'Débito', detail: 'Todas las tarjetas' },
+];
+
+export const SHIPPING_METHODS = ['Correo Argentino', 'Vía Cargo', 'Retiro en local'];
+
 // ── helpers de precio ───────────────────────────────────────
 
-const ars = new Intl.NumberFormat('es-AR', {
-  style: 'currency',
-  currency: 'ARS',
-  maximumFractionDigits: 0,
-});
-
+const ars = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 export const formatARS = (n: number) => ars.format(n).replace(/\s/g, '');
 
 /** Precio final abonando por transferencia (redondeado a $100). */
-export const transferPrice = (price: number, discount = TRANSFER_DISCOUNT) =>
-  Math.round((price * (1 - discount)) / 100) * 100;
+export const transferPrice = (price: number, discount = TRANSFER_DISCOUNT) => Math.round((price * (1 - discount)) / 100) * 100;
 
 export const discountLabel = (discount = TRANSFER_DISCOUNT) => `${Math.round(discount * 100)}% OFF`;
+
+export const installmentValue = (p: Product) =>
+  p.installments ? Math.ceil(p.price / p.installments / 10) * 10 : null;

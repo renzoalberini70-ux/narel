@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { Space_Grotesk, Syncopate, UnifrakturMaguntia } from 'next/font/google';
-import { AnnouncementBar } from '@/components/layout/AnnouncementBar';
-import { Navbar } from '@/components/layout/Navbar';
+import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { CartProvider } from '@/lib/cart';
+import { CartDrawer } from '@/components/cart/CartDrawer';
+import { WhatsAppFloat } from '@/components/ui/WhatsAppFloat';
 import './globals.css';
 
 const gothic = UnifrakturMaguntia({ weight: '400', subsets: ['latin'], variable: '--font-gothic', display: 'swap' });
@@ -21,10 +23,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es-AR" className={`${gothic.variable} ${sync.variable} ${grotesk.variable}`}>
       <body className="grain">
-        <AnnouncementBar />
-        <Navbar />
-        {children}
-        <Footer />
+        <CartProvider>
+          <Header />
+          {children}
+          <Footer />
+          <CartDrawer />
+          <WhatsAppFloat />
+        </CartProvider>
       </body>
     </html>
   );
