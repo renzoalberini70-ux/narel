@@ -88,6 +88,8 @@ module.exports = {
           '100%': { transform: 'rotateX(8deg) rotateY(360deg)' },
         },
         float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
+        breathe: { '0%,100%': { transform: 'translateY(-50%) scale(1)', opacity: '0.7' }, '50%': { transform: 'translateY(-50%) scale(1.15)', opacity: '1' } },
+        beam: { from: { transform: 'translateX(-60vw) rotate(12deg)' }, to: { transform: 'translateX(160vw) rotate(12deg)' } },
         pulseRing: { '0%': { transform: 'scale(1)', opacity: '0.7' }, '100%': { transform: 'scale(2.2)', opacity: '0' } },
       },
       animation: {
@@ -99,6 +101,8 @@ module.exports = {
         scan: 'scan 7s linear infinite',
         'logo-spin': 'logo-spin 7s linear infinite',
         float: 'float 3.5s ease-in-out infinite',
+        breathe: 'breathe 6s ease-in-out infinite',
+        beam: 'beam 11s linear infinite',
         'pulse-ring': 'pulseRing 1.6s cubic-bezier(0.22,1,0.36,1) infinite',
       },
     },

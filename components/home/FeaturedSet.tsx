@@ -24,7 +24,7 @@ export function FeaturedSet() {
         <motion.div
           initial={{ clipPath: 'inset(0% 100% 0% 0%)' }}
           whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-          viewport={{ once: true, margin: '-15% 0px' }}
+          viewport={{ once: false, margin: '-15% 0px' }}
           transition={{ duration: 1.3, ease: EASE_BRUTAL }}
           className="chrome-border relative aspect-[3/4] overflow-hidden rounded-media"
         >
@@ -49,7 +49,7 @@ export function FeaturedSet() {
           <motion.p
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
+            viewport={{ once: false }}
             className="font-grotesk text-micro uppercase text-silver-500"
           >
             Conjunto destacado de la semana
@@ -59,7 +59,7 @@ export function FeaturedSet() {
               className="text-chrome text-chrome--animated block font-gothic text-giant"
               initial={{ y: '110%' }}
               whileInView={{ y: '0%' }}
-              viewport={{ once: true }}
+              viewport={{ once: false }}
               transition={{ duration: 1, ease: EASE_BRUTAL }}
             >
               Cross × Jaque Mate
@@ -73,7 +73,7 @@ export function FeaturedSet() {
                 key={p.id}
                 initial={{ opacity: 0, x: -20 }}
                 whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
+                viewport={{ once: false }}
                 transition={{ delay: 0.2 + i * 0.1, ease: EASE_SILK, duration: 0.7 }}
               >
                 <Link href={`/producto/${p.slug}`} className="group flex items-center gap-4 py-4">
@@ -93,11 +93,11 @@ export function FeaturedSet() {
           <div className="mt-8 flex flex-wrap items-end gap-6">
             <div>
               <p className="font-grotesk text-micro uppercase text-silver-500">Conjunto · lista</p>
-              <p className="font-grotesk text-2xl tabular-nums">{formatARS(set.price)}</p>
+              <p className="font-grotesk text-lg tabular-nums md:text-2xl">{formatARS(set.price)}</p>
             </div>
-            <div className="rounded-sm bg-chrome-x bg-chrome-wide px-4 py-3 text-void shadow-chrome-inset animate-chrome-pan">
+            <div className="rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2 text-void md:px-4 md:py-3 shadow-chrome-inset animate-chrome-pan">
               <p className="font-grotesk text-[10px] font-bold uppercase tracking-[0.16em]">Transferencia</p>
-              <p className="font-sync text-3xl font-bold tabular-nums">{formatARS(transferPrice(set.price))}</p>
+              <p className="font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(set.price))}</p>
             </div>
           </div>
 

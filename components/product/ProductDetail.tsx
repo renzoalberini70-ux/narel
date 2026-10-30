@@ -19,6 +19,7 @@ import { Badges } from './Badges';
 import { PaymentMethods, ShippingInfo } from './PaymentMethods';
 import { SizePicker, sizeLabel } from './SizePicker';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppFloat';
+import { VideoCycler } from '@/components/ui/VideoCycler';
 
 /** Ficha de producto: galería con miniaturas + columna de compra fija (sticky). */
 export function ProductDetail({ product }: { product: Product }) {
@@ -58,26 +59,40 @@ export function ProductDetail({ product }: { product: Product }) {
               <li key={src}>
                 <button
                   onClick={() => setActive(i)}
-                  aria-label={`Ver foto ${i + 1}`}
+                  aria-label={product.videos ? `Ver video ${i + 1}` : `Ver foto ${i + 1}`}
                   className={`relative block aspect-[4/5] w-16 overflow-hidden rounded-media transition-opacity md:w-20 ${
                     active === i ? 'chrome-border opacity-100' : 'opacity-45 hover:opacity-80'
                   }`}
                 >
                   <Image src={src} alt="" fill sizes="80px" className="object-cover" />
+                  {product.videos?.[i] && (
+                    <span className="absolute inset-0 grid place-items-center bg-void/30 text-lg text-bone">▶</span>
+                  )}
                 </button>
               </li>
             ))}
           </ul>
 
           <div
-            className="chrome-border relative aspect-[4/5] flex-1 cursor-zoom-in overflow-hidden rounded-media bg-graphite"
+            className={`chrome-border relative aspect-[4/5] flex-1 overflow-hidden rounded-media bg-graphite ${product.videos ? '' : 'cursor-zoom-in'}`}
             onPointerMove={(e) => {
-              if (e.pointerType !== 'mouse') return;
+              if (e.pointerType !== 'mouse' || product.videos) return;
               const r = e.currentTarget.getBoundingClientRect();
               setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
             }}
             onPointerLeave={() => setZoom(null)}
           >
+            {product.videos ? (
+              // videos: se reproducen en cadena y las miniaturas siguen al video actual
+              <VideoCycler
+                sources={product.videos}
+                posters={product.images}
+                index={active}
+                onIndexChange={setActive}
+                interactiveBars
+                label={`${product.name} — video`}
+              />
+            ) : (
             <AnimatePresence mode="popLayout">
               <motion.div
                 key={active}
@@ -98,7 +113,8 @@ export function ProductDetail({ product }: { product: Product }) {
                 />
               </motion.div>
             </AnimatePresence>
-            <Badges product={product} max={4} className="pointer-events-none absolute left-4 top-4 z-10" />
+            )}
+            <Badges product={product} max={4} className={`pointer-events-none absolute left-4 z-10 ${product.videos ? 'top-9' : 'top-4'}`} />
             {product.soldOut && (
               <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-bone px-6 py-3 font-grotesk text-label font-bold uppercase text-void">
                 Agotado
@@ -115,11 +131,11 @@ export function ProductDetail({ product }: { product: Product }) {
           className="lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:self-start"
         >
           <p className="font-grotesk text-micro uppercase text-silver-500">{product.variant}</p>
-          <h1 className="mt-2 font-sync text-3xl font-bold uppercase leading-[0.95] md:text-5xl">{product.name}</h1>
+          <h1 className="mt-2 font-sync text-2xl font-bold uppercase leading-[0.95] md:text-5xl">{product.name}</h1>
 
           {/* precios */}
           <div className="mt-6 flex items-baseline gap-3">
-            <span className="font-grotesk text-3xl font-medium tabular-nums">{formatARS(product.price)}</span>
+            <span className="font-grotesk text-2xl font-medium tabular-nums md:text-3xl">{formatARS(product.price)}</span>
             {product.compareAt && <s className="font-grotesk text-lg tabular-nums text-silver-600">{formatARS(product.compareAt)}</s>}
           </div>
           {perInstallment && (
@@ -129,14 +145,14 @@ export function ProductDetail({ product }: { product: Product }) {
           )}
 
           {/* bloque transferencia */}
-          <div className="relative mt-5 overflow-hidden rounded-sm bg-chrome-x bg-chrome-wide p-4 text-void shadow-chrome-inset animate-chrome-pan">
-            <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen mix-blend-overlay" />
+          <div className="relative mt-5 overflow-hidden rounded-sm bg-chrome-x bg-chrome-wide p-3 text-void md:p-4 shadow-chrome-inset animate-chrome-pan">
+            <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen opacity-50" />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel()}</span>
                 <p className="mt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia o efectivo</p>
               </div>
-              <span className="font-sync text-3xl font-bold tabular-nums md:text-4xl">{formatARS(final)}</span>
+              <span className="font-sync text-xl font-bold tabular-nums sm:text-2xl md:text-4xl">{formatARS(final)}</span>
             </div>
             <p className="relative mt-3 border-t border-void/20 pt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">
               Ahorrás {formatARS(product.price - final)}

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Product } from '@/lib/catalog';
 import { EASE_SILK } from '@/lib/motion';
+import { VideoCycler } from '@/components/ui/VideoCycler';
 
 /**
  * Capa de medios de la Product Card.
@@ -30,6 +31,21 @@ export function ProductMedia({
 }) {
   const alt = product.images[1];
   const showAlt = hovered && !!alt;
+
+  // producto con video: los videos se van turnando solos
+  if (product.videos?.length) {
+    return (
+      <div className="absolute inset-0 isolate overflow-hidden bg-graphite">
+        <motion.div className="absolute inset-0" animate={{ scale: hovered ? 1.04 : 1 }} transition={{ duration: 1.1, ease: EASE_SILK }}>
+          <VideoCycler sources={product.videos} posters={product.images} label={`${product.name} — video`} />
+        </motion.div>
+        <span className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-pill bg-void/75 px-2.5 py-1 font-grotesk text-[10px] font-bold uppercase tracking-[0.14em] text-bone">
+          ▶ Video
+        </span>
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-void/70 via-transparent to-transparent" />
+      </div>
+    );
+  }
 
   return (
     <div className="absolute inset-0 isolate overflow-hidden bg-graphite">

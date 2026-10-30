@@ -7,13 +7,16 @@ const TONE = {
 } as const;
 
 /** Etiquetas: NUEVO (automático por fecha), conjunto, 2x1, % OFF transferencia. */
-export function Badges({ product, max = 3, className = '' }: { product: Product; max?: number; className?: string }) {
+export function Badges({ product, max = 3, compact = false, className = '' }: { product: Product; max?: number; compact?: boolean; className?: string }) {
   return (
     <div className={`flex flex-wrap items-start gap-1.5 ${className}`}>
       {badgesFor(product)
         .slice(0, max)
         .map((b) => (
-          <span key={b.label} className={`rounded-pill px-2.5 py-1 font-grotesk text-[10px] font-bold uppercase tracking-[0.14em] ${TONE[b.tone]}`}>
+          <span
+            key={b.label}
+            className={`rounded-pill font-grotesk font-bold uppercase ${compact ? 'px-2 py-0.5 text-[8px] tracking-[0.12em] md:px-2.5 md:py-1 md:text-[10px] md:tracking-[0.14em]' : 'px-2.5 py-1 text-[10px] tracking-[0.14em]'} ${TONE[b.tone]}`}
+          >
             {b.label}
           </span>
         ))}

@@ -1,8 +1,10 @@
 import { Banner2x1 } from '@/components/home/Banner2x1';
 import { PromoSector } from '@/components/home/PromoSector';
 import { FeaturedSet } from '@/components/home/FeaturedSet';
+import { VideoDrop } from '@/components/home/VideoDrop';
 import { Lookbook } from '@/components/home/Lookbook';
 import { Catalog } from '@/components/product/Catalog';
+import { InstagramFeed } from '@/components/home/InstagramFeed';
 
 export default function Home() {
   return (
@@ -11,12 +13,16 @@ export default function Home() {
       <Banner2x1 />
       {/* 2. El llamador: 3 combos (solo efectivo / transferencia) */}
       <PromoSector />
-      {/* 3. Conjunto destacado */}
+      {/* 3. Drop destacado en video */}
+      <VideoDrop />
+      {/* 4. Conjunto destacado */}
       <FeaturedSet />
-      {/* 4. Catálogo con doble precio, badges y carrito */}
+      {/* 5. Catálogo con doble precio, badges y carrito */}
       <Catalog />
-      {/* 5. Lookbook horizontal */}
+      {/* 6. Lookbook horizontal */}
       <Lookbook />
+      {/* 7. Instagram @narel_local */}
+      <InstagramFeed />
     </>
   );
 }

@@ -14,11 +14,15 @@ export const WHATSAPP_NUMBER = '5493425903077';
 export const WHATSAPP_DISPLAY = '+54 9 3425 90-3077';
 export const waLink = (text: string) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 
+/** Instagram del local. */
+export const INSTAGRAM_URL = 'https://www.instagram.com/narel_local/';
+export const INSTAGRAM_HANDLE = '@narel_local';
+
 /** Envío gratis desde este monto (después de descuentos). */
 export const FREE_SHIPPING_FROM = 100000;
 export const MAX_INSTALLMENTS = 3;
 
-export type Category = 'baggies' | 'bermudas' | 'boxys' | 'buzos' | 'camperas' | 'conjuntos';
+export type Category = 'baggies' | 'bermudas' | 'boxys' | 'buzos' | 'camperas' | 'conjuntos' | 'zapatillas';
 export type PromoId = 'baggies' | 'bermudas' | 'boxys';
 
 export type SizeGroup = { label: string; sizes: string[]; soldOut?: string[] };
@@ -35,7 +39,9 @@ export type Product = {
   /** Precio "antes" para conjuntos o rebajas (se muestra tachado). */
   compareAt?: number;
   installments?: number;
-  images: string[]; // [0] principal, [1] hover, resto galería
+  images: string[]; // [0] principal, [1] hover, resto galería (en productos con video: portadas)
+  /** Videos (mp4, sin audio). Si hay, la tarjeta muestra video y va pasando de uno a otro. */
+  videos?: string[];
   /** Ruta a un .glb para el visor 3D (Three.js / R3F) — fase 2. */
   model3d?: string;
   /** Un solo grupo para prendas sueltas; varios para conjuntos (campera + baggy). */
@@ -69,11 +75,53 @@ export const PROMOS: Promo[] = [
 
 const TOPS = ['S', 'M', 'L', 'XL', 'XXL'];
 const WAIST = ['38', '40', '42', '44', '46', '48'];
+const SHOES = ['37', '38', '39', '40', '41', '42', '43', '44'];
 
 // fechas relativas para que la demo siempre tenga "nuevos"
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 
 export const PRODUCTS: Product[] = [
+  {
+    id: 'z1',
+    slug: 'stroye-logan-puff',
+    name: 'Stroye Logan Puff',
+    variant: 'Negro / blanco · llamas',
+    description: 'Zapatilla skate de gamuza y lona negra con llamas blancas aplicadas, cordones puff extra anchos y suela vulcanizada blanca.',
+    category: 'zapatillas',
+    price: 75000, // TODO: precio real
+    installments: 3,
+    images: ['/images/stroye-logan-puff-1.jpg', '/images/stroye-logan-puff-2.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: SHOES }],
+    addedAt: daysAgo(0),
+  },
+  {
+    id: 'z2',
+    slug: 'dc-court-graffik-white',
+    name: 'DC Court Graffik White',
+    variant: 'Blanco / negro',
+    description: 'La clásica DC Court Graffik en cuero blanco con detalles negros texturados, capellada acolchada y cordones anchos.',
+    category: 'zapatillas',
+    price: 95000, // TODO: precio real
+    installments: 3,
+    images: ['/images/dc-court-graffik-1.jpg', '/images/dc-court-graffik-2.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: SHOES }],
+    addedAt: daysAgo(0),
+  },
+  {
+    id: 'p10',
+    slug: 'zip-pink-dark-moon',
+    name: 'Zip Pink Dark Moon',
+    variant: 'Rosa · bordado Dark Moon',
+    description:
+      'Campera zip rosa de frisa pesada, capucha amplia y bordado "Dark Moon" en el frente. De la campaña "Narel si garpa": rompiendo estereotipos con el color más bardeado del streetwear.',
+    category: 'camperas',
+    price: 52000, // TODO: precio real
+    installments: 3,
+    videos: ['/videos/pink-si-garpa-hd.mp4', '/videos/pink-dark-moon.mp4'],
+    images: ['/images/pink-si-garpa-poster.jpg', '/images/pink-dark-moon-poster.jpg'],
+    sizeGroups: [{ label: 'Talle', sizes: TOPS }],
+    addedAt: daysAgo(0),
+  },
   {
     id: 'p9',
     slug: 'conjunto-cross-jaque-mate',
@@ -204,6 +252,10 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const FEATURED_SET_ID = 'p9';
+/** Drop destacado en video (sección propia en la home, no aparece en la grilla). */
+export const VIDEO_DROP_ID = 'p10';
+/** Productos para grillas (catálogo, relacionados): excluye el drop en video. */
+export const GRID_PRODUCTS = () => PRODUCTS.filter((p) => p.id !== VIDEO_DROP_ID);
 
 export const getProduct = (slug: string) => PRODUCTS.find((p) => p.slug === slug);
 export const getById = (id: string) => PRODUCTS.find((p) => p.id === id);
@@ -226,17 +278,18 @@ export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT): Badge[] {
 
 // ── medios de pago / envío ─────────────────────────────────
 
-export type PaymentMethod = { id: string; label: string; detail: string; highlight?: boolean };
+export type PaymentMethod = { id: string; label: string; detail: string; highlight?: boolean; logo?: string };
 
 export const PAYMENT_METHODS: PaymentMethod[] = [
-  { id: 'transfer', label: 'Transferencia', detail: `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF`, highlight: true },
+  { id: 'transfer', label: 'Transferencia', detail: `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF`, highlight: true, logo: '/pay/transferencia.png' },
   { id: 'cash', label: 'Efectivo', detail: `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF · en local`, highlight: true },
-  { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas' },
-  { id: 'visa', label: 'Visa', detail: `${MAX_INSTALLMENTS} cuotas s/ interés` },
-  { id: 'master', label: 'Mastercard', detail: `${MAX_INSTALLMENTS} cuotas s/ interés` },
-  { id: 'naranja', label: 'Naranja X', detail: 'Plan Z' },
-  { id: 'debit', label: 'Débito', detail: 'Todas las tarjetas' },
+  { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas', logo: '/pay/mercadopago.png' },
+  { id: 'master', label: 'Mastercard', detail: `${MAX_INSTALLMENTS} cuotas s/ interés`, logo: '/pay/mastercard.png' },
+  { id: 'naranja', label: 'Naranja X', detail: 'Plan Z', logo: '/pay/naranjax.png' },
 ];
+
+/** Logos que se muestran en todas las tarjetas y fichas. */
+export const PAYMENT_LOGOS = PAYMENT_METHODS.filter((m) => m.logo) as (PaymentMethod & { logo: string })[];
 
 export const SHIPPING_METHODS = ['Correo Argentino', 'Vía Cargo', 'Retiro en local'];
 

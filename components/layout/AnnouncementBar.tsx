@@ -7,6 +7,7 @@ const MSGS = [
   '2 Bermudas Baggies x $40.000',
   '2 Boxys x $26.000',
   'Envíos a todo el país',
+  'Seguinos en IG @narel_local',
 ];
 
 /** Barra de anuncios siempre visible y en movimiento (marquee CSS, cero JS). */

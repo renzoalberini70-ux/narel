@@ -22,7 +22,7 @@ export function SizePicker({
       {groups.map((g) => (
         <div key={g.label}>
           {labels && <p className="mb-1.5 font-grotesk text-micro uppercase text-silver-500">{g.label}</p>}
-          <ul className="flex flex-wrap gap-1.5" aria-label={`Talles ${g.label}`}>
+          <ul className="flex flex-wrap gap-1 md:gap-1.5" aria-label={`Talles ${g.label}`}>
             {g.sizes.map((s) => {
               const out = g.soldOut?.includes(s);
               const active = value[g.label] === s;
@@ -37,7 +37,7 @@ export function SizePicker({
                       onChange({ ...value, [g.label]: s });
                     }}
                     className={`relative rounded-pill border font-grotesk font-medium uppercase tabular-nums transition-colors ${
-                      size === 'lg' ? 'min-w-12 px-4 py-2.5 text-sm' : 'min-w-9 px-2.5 py-1.5 text-[11px]'
+                      size === 'lg' ? 'min-w-11 px-3 py-2 text-xs md:min-w-12 md:px-4 md:py-2.5 md:text-sm' : 'min-w-7 px-1.5 py-1 text-[10px] md:min-w-9 md:px-2.5 md:py-1.5 md:text-[11px]'
                     } ${active ? 'border-transparent bg-chrome text-void' : 'border-silver-700 text-silver-200 hover:border-bone hover:text-bone'} ${
                       out ? 'cursor-not-allowed !border-silver-900 !text-silver-700 line-through' : ''
                     }`}

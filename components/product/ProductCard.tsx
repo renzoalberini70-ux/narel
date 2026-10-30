@@ -35,7 +35,7 @@ export function ProductCard({ product, index = 0, discount = TRANSFER_DISCOUNT }
       initial={{ opacity: 0, y: 50 }}
       whileInView={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
-      viewport={{ once: true, margin: '-8% 0px' }}
+      viewport={{ once: false, margin: '-8% 0px' }}
       transition={{ duration: 0.8, ease: EASE_SILK, delay: (index % 4) * 0.08 }}
       onHoverStart={() => setHovered(true)}
       onHoverEnd={() => setHovered(false)}
@@ -45,10 +45,10 @@ export function ProductCard({ product, index = 0, discount = TRANSFER_DISCOUNT }
       <Tilt max={6} className="aspect-[4/5]">
         <div className="chrome-border relative h-full overflow-hidden rounded-media">
           <Link href={href} aria-label={`${product.name} ${product.variant}`} className="absolute inset-0">
-            <ProductMedia product={product} hovered={hovered} priority={index < 4} />
+            <ProductMedia product={product} hovered={hovered} priority={index < 2} />
           </Link>
 
-          <Badges product={product} className="pointer-events-none absolute left-3 top-3 z-10 max-w-[85%]" />
+          <Badges product={product} max={2} compact className={`pointer-events-none absolute left-3 z-10 max-w-[85%] ${product.videos && product.videos.length > 1 ? "top-7" : "top-3"}`} />
 
           {product.soldOut && (
             <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-bone px-5 py-2.5 font-grotesk text-label font-bold uppercase text-void">
@@ -78,47 +78,47 @@ export function ProductCard({ product, index = 0, discount = TRANSFER_DISCOUNT }
       {/* ── info ── */}
       <div className="flex flex-1 flex-col pt-4">
         <Link href={href} className="block">
-          <h3 className="font-grotesk text-sm font-medium uppercase tracking-[0.08em] text-bone transition-colors group-hover:text-silver-100">
+          <h3 className="font-grotesk text-xs font-medium uppercase tracking-[0.06em] text-bone transition-colors md:text-sm md:tracking-[0.08em] group-hover:text-silver-100">
             {product.name}
           </h3>
-          <p className="mt-1 font-grotesk text-micro uppercase text-silver-500">{product.variant}</p>
+          <p className="mt-1 font-grotesk text-[9px] uppercase tracking-[0.16em] text-silver-500 md:text-micro">{product.variant}</p>
         </Link>
 
         {!product.soldOut && !isSet && (
-          <div className="mt-3 md:hidden">
+          <div className="mt-2 md:hidden">
             <SizePicker groups={product.sizeGroups} value={sizes} onChange={setSizes} />
           </div>
         )}
 
         {/* 1) precio de lista */}
-        <div className="mt-4 flex items-baseline justify-between gap-2">
-          <span className="font-grotesk text-micro uppercase text-silver-500">Lista / tarjeta</span>
+        <div className="mt-3 flex items-baseline justify-between gap-2 md:mt-4">
+          <span className="font-grotesk text-[9px] uppercase tracking-[0.16em] text-silver-500 md:text-micro">Lista</span>
           <span className="flex items-baseline gap-2">
-            {product.compareAt && <s className="font-grotesk text-xs tabular-nums text-silver-600">{formatARS(product.compareAt)}</s>}
-            <span className="font-grotesk text-base font-medium tabular-nums text-silver-200">{formatARS(product.price)}</span>
+            {product.compareAt && <s className="hidden font-grotesk text-xs tabular-nums text-silver-600 sm:inline">{formatARS(product.compareAt)}</s>}
+            <span className="font-grotesk text-sm font-medium tabular-nums text-silver-200 md:text-base">{formatARS(product.price)}</span>
           </span>
         </div>
         {perInstallment && (
-          <p className="mt-0.5 text-right font-grotesk text-[11px] text-silver-500">
-            {product.installments} cuotas sin interés de {formatARS(perInstallment)}
+          <p className="mt-0.5 text-right font-grotesk text-[9px] text-silver-500 md:text-[11px]">
+            {product.installments} cuotas s/ interés de {formatARS(perInstallment)}
           </p>
         )}
 
         {/* 2) precio transferencia — bloque invertido cromado */}
         <div
-          className={`relative mt-3 overflow-hidden rounded-sm bg-chrome-x bg-chrome-wide p-3 text-void shadow-chrome-inset ${
-            product.soldOut ? 'opacity-40 grayscale' : 'animate-chrome-pan'
+          className={`relative mt-2 overflow-hidden rounded-sm bg-chrome-x bg-chrome-wide px-2 py-1.5 text-void md:mt-3 md:p-3 shadow-chrome-inset ${
+            product.soldOut ? 'opacity-40 grayscale' : 'group-hover:animate-chrome-pan'
           }`}
         >
-          {!product.soldOut && <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen mix-blend-overlay" />}
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="flex flex-col gap-1">
-              <span className="w-fit rounded-pill bg-void px-2 py-0.5 font-sync text-[10px] font-bold uppercase text-bone">{discountLabel(discount)}</span>
-              <span className="font-grotesk text-[10px] font-bold uppercase tracking-[0.18em]">Transferencia</span>
+          {!product.soldOut && <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen opacity-50 group-hover:animate-sweep" />}
+          <div className="relative flex items-center justify-between gap-1.5 md:gap-2">
+            <span className="flex flex-col gap-0.5 md:gap-1">
+              <span className="w-fit rounded-pill bg-void px-1.5 py-px font-sync text-[8px] font-bold uppercase text-bone md:px-2 md:py-0.5 md:text-[10px]">{discountLabel(discount)}</span>
+              <span className="font-grotesk text-[8px] font-bold uppercase tracking-[0.14em] md:text-[10px] md:tracking-[0.18em]">Transf.</span>
             </span>
-            <span className="font-sync text-xl font-bold leading-none tabular-nums md:text-2xl">{formatARS(final)}</span>
+            <span className="font-sync text-[13px] font-bold leading-none tabular-nums sm:text-base md:text-2xl">{formatARS(final)}</span>
           </div>
-          <p className="relative mt-2 border-t border-void/20 pt-1.5 font-grotesk text-[10px] font-bold uppercase tracking-[0.14em]">
+          <p className="relative mt-2 hidden border-t border-void/20 pt-1.5 font-grotesk text-[10px] font-bold uppercase tracking-[0.14em] md:block">
             Ahorrás {formatARS(savings + (product.compareAt ? product.compareAt - product.price : 0))}
           </p>
         </div>
@@ -127,18 +127,18 @@ export function ProductCard({ product, index = 0, discount = TRANSFER_DISCOUNT }
         {isSet ? (
           <Link
             href={href}
-            className="mt-3 rounded-pill border border-silver-600 py-3 text-center font-grotesk text-label uppercase text-bone transition-colors duration-300 hover:border-bone hover:bg-bone hover:text-void"
+            className="mt-2 rounded-pill border border-silver-600 py-2 text-center font-grotesk text-[10px] uppercase tracking-[0.14em] md:mt-3 md:py-3 md:text-label text-bone transition-colors duration-300 hover:border-bone hover:bg-bone hover:text-void"
           >
-            Elegir talles del conjunto
+            Elegir talles
           </Link>
         ) : (
           <button
             type="button"
             disabled={product.soldOut || !chosen}
             onClick={() => chosen && add(product, chosen)}
-            className="mt-3 rounded-pill border border-silver-600 py-3 font-grotesk text-label uppercase text-bone transition-colors duration-300 hover:border-bone hover:bg-bone hover:text-void disabled:cursor-not-allowed disabled:border-silver-800 disabled:text-silver-600 disabled:hover:bg-transparent"
+            className="mt-2 rounded-pill border border-silver-600 py-2 font-grotesk text-[10px] uppercase tracking-[0.14em] md:mt-3 md:py-3 md:text-label text-bone transition-colors duration-300 hover:border-bone hover:bg-bone hover:text-void disabled:cursor-not-allowed disabled:border-silver-800 disabled:text-silver-600 disabled:hover:bg-transparent"
           >
-            {product.soldOut ? 'Sin stock' : chosen ? `Agregar · talle ${chosen}` : 'Elegí tu talle'}
+            {product.soldOut ? 'Sin stock' : chosen ? `Agregar · ${chosen}` : 'Elegí talle'}
           </button>
         )}
       </div>

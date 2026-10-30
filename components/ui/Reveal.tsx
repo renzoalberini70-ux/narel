@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import { EASE_SILK } from '@/lib/motion';
 
-/** Scroll reveal genérico (fade + blur + subida). */
+/** Scroll reveal genérico (fade + subida). */
 export function Reveal({
   children,
   className,
@@ -19,9 +19,9 @@ export function Reveal({
   return (
     <M
       className={className}
-      initial={{ opacity: 0, y: 40, filter: 'blur(8px)' }}
-      whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-      viewport={{ once: true, margin: '-12% 0px' }}
+      initial={{ opacity: 0, y: 40 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: false, margin: '-12% 0px' }}
       transition={{ duration: 0.9, ease: EASE_SILK, delay }}
     >
       {children}

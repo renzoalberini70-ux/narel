@@ -2,7 +2,7 @@
 
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
-import { PRODUCTS, PROMOS, TRANSFER_DISCOUNT, isNew, waLink, type Category, type PromoId } from '@/lib/catalog';
+import { GRID_PRODUCTS, PROMOS, TRANSFER_DISCOUNT, isNew, waLink, type Category, type PromoId } from '@/lib/catalog';
 import { Reveal } from '@/components/ui/Reveal';
 import { ProductCard } from './ProductCard';
 
@@ -16,10 +16,13 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'baggies', label: 'Baggies' },
   { id: 'buzos', label: 'Buzos' },
   { id: 'camperas', label: 'Camperas' },
+  { id: 'zapatillas', label: 'Zapatillas' },
 ];
 
 /** Evento que dispara el Sector 2x1 para filtrar el catálogo por combo. */
 export const FILTER_EVENT = 'narel:filter';
+
+const PRODUCTS = GRID_PRODUCTS();
 
 export function Catalog() {
   const [filter, setFilter] = useState<Filter>('all');

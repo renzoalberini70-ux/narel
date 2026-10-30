@@ -7,11 +7,10 @@ export const EASE_SILK = [0.22, 1, 0.36, 1] as const;
 export const spring: Transition = { type: 'spring', stiffness: 260, damping: 24, mass: 0.6 };
 
 export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 40, filter: 'blur(8px)' },
+  hidden: { opacity: 0, y: 40 },
   show: {
     opacity: 1,
     y: 0,
-    filter: 'blur(0px)',
     transition: { duration: 0.9, ease: EASE_SILK },
   },
 };

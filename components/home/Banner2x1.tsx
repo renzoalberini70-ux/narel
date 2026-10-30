@@ -62,14 +62,9 @@ export function Banner2x1() {
       >
         {/* ── fondo ambiental: la misma foto, desenfocada ── */}
         <motion.div style={{ y: imgY }} className="absolute inset-0 -z-20">
-          <Image
-            src="/images/promo-2x1.jpg"
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="scale-125 object-cover opacity-35 blur-2xl"
-          />
+          {/* imagen chiquita ya desenfocada (1 KB): mismo look, cero costo de GPU */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/promo-2x1-blur.jpg" alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40" />
           <div className="absolute inset-0 bg-gradient-to-b from-void/40 via-void/70 to-void" />
           <div className="absolute inset-0 bg-grid bg-grid-cell opacity-60 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
         </motion.div>
@@ -116,7 +111,7 @@ export function Banner2x1() {
             {/* barrido de luz al hover */}
             <motion.div
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-sheen mix-blend-overlay"
+              className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-sheen opacity-60"
               variants={{ rest: { x: '0%', opacity: 0 }, hover: { x: '400%', opacity: 1 } }}
               transition={{ duration: 1.1, ease: EASE_SILK }}
             />
@@ -194,17 +189,6 @@ export function Banner2x1() {
           </motion.div>
         </div>
 
-        {/* indicador de scroll */}
-        <motion.div
-          aria-hidden
-          style={{ opacity: fade }}
-          className="absolute bottom-4 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 md:flex"
-        >
-          <span className="font-grotesk text-micro uppercase text-silver-500">Scroll</span>
-          <span className="relative h-10 w-px overflow-hidden bg-silver-800">
-            <span className="absolute inset-x-0 top-0 h-1/2 animate-scan bg-bone" />
-          </span>
-        </motion.div>
       </motion.a>
     </section>
   );

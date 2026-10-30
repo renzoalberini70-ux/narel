@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { PRODUCTS, getProduct } from '@/lib/catalog';
+import { GRID_PRODUCTS, PRODUCTS, getProduct } from '@/lib/catalog';
 import { ProductDetail } from '@/components/product/ProductDetail';
 import { ProductCard } from '@/components/product/ProductCard';
 
@@ -18,8 +18,9 @@ export default function ProductPage({ params }: { params: { slug: string } }) {
   const product = getProduct(params.slug);
   if (!product) notFound();
 
-  const related = PRODUCTS.filter((p) => p.id !== product.id && (p.category === product.category || product.includes?.includes(p.id))).slice(0, 4);
-  const fill = related.length < 4 ? PRODUCTS.filter((p) => p.id !== product.id && !related.includes(p)).slice(0, 4 - related.length) : [];
+  const pool = GRID_PRODUCTS();
+  const related = pool.filter((p) => p.id !== product.id && (p.category === product.category || product.includes?.includes(p.id))).slice(0, 4);
+  const fill = related.length < 4 ? pool.filter((p) => p.id !== product.id && !related.includes(p)).slice(0, 4 - related.length) : [];
 
   return (
     <>

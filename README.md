@@ -45,7 +45,16 @@ public/brand          narel-mark.png (logo NL recortado, fondo transparente para
 - **WhatsApp** +54 9 3425 90-3077: botón flotante, ficha, carrito, footer. Número en `WHATSAPP_NUMBER`.
 - Las tarjetas del Sector 2x1 filtran el catálogo por combo.
 
+## Novedades v3
+
+- **Instagram @narel_local**: ícono en el menú, tarjeta compacta al final de la home (sin feed), link en el footer y en la barra de anuncios. URL en `INSTAGRAM_URL`.
+- **Drop destacado en video** (`components/home/VideoDrop.tsx`, `VIDEO_DROP_ID`): sección propia en la home, después del Sector 2x1, con video vertical con marco técnico (sin textos encima), fondo con grilla + halo + haz de luz, y compra directa. No aparece en la grilla del catálogo.
+- **Producto con video** (`Zip Pink Dark Moon`): la sección y la ficha reproducen los videos en cadena (`components/ui/VideoCycler.tsx`), con barras de progreso tipo historias. Para sumar videos a cualquier producto: agregá `videos: ['/videos/x.mp4', ...]` y las portadas en `images`.
+- Videos optimizados en `public/videos` (sin audio, faststart para que arranquen rápido).
+
 ## Cosas para ajustar
+
+- Precio de la Zip Pink Dark Moon (puse $52.000, marcado con TODO).
 
 - `TRANSFER_DISCOUNT` en `lib/catalog.ts` (está en 20%). Cambia la card, el banner y la barra de anuncios.
 - Precios de lista: son de ejemplo, reemplazalos por los reales.
@@ -58,3 +67,13 @@ public/brand          narel-mark.png (logo NL recortado, fondo transparente para
 `ProductMedia` ya tiene contenedor con aspect-ratio fijo + `isolate`, y el gesto de `Tilt` imita la rotación de un visor.
 Para activar: `npm i three @react-three/fiber @react-three/drei`, crear `ProductModel3D.tsx` y descomentar el
 `dynamic(() => import('./ProductModel3D'), { ssr: false })`. Cargar `model3d: '/models/x.glb'` en el producto.
+
+## Rendimiento
+
+- **Probar siempre en modo producción**: `npm run preview` (build + start, accesible desde el celu). `npm run dev` es lento a propósito (compila cada página al vuelo).
+- Sin `filter: blur` animado, sin `mix-blend-mode`, sin filtros SVG en vivo: el grano y el fondo desenfocado del hero son imágenes pre-renderizadas.
+- Animaciones en loop pausadas fuera de pantalla (`components/perf/OffscreenPauser.tsx`).
+- Brillos de las tarjetas sólo al pasar el mouse.
+- Logo 3D con capas pre-oscurecidas (sin filtros por frame).
+- Videos: no se descargan hasta que están por entrar en pantalla.
+- **Modo liviano** automático (≤4 núcleos, ≤4 GB RAM o ahorro de datos): apaga grano, scanlines y brillos en loop.

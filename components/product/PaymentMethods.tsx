@@ -1,18 +1,36 @@
-import { FREE_SHIPPING_FROM, PAYMENT_METHODS, SHIPPING_METHODS, formatARS } from '@/lib/catalog';
+/* eslint-disable @next/next/no-img-element */
+import { FREE_SHIPPING_FROM, PAYMENT_LOGOS, PAYMENT_METHODS, SHIPPING_METHODS, formatARS } from '@/lib/catalog';
 
-/** Medios de pago como chips técnicos (sin logos de marca, coherente con la estética). */
+/** Fila compacta de logos de medios de pago (tarjetas de producto). */
+export function PaymentLogos({ className = '' }: { className?: string }) {
+  return (
+    <ul className={`flex items-center gap-2.5 md:gap-3 ${className}`} aria-label="Medios de pago">
+      {PAYMENT_LOGOS.map((m) => (
+        <li key={m.id}>
+          <img src={m.logo} alt={m.label} title={m.label} className="h-3.5 w-auto object-contain md:h-4" loading="lazy" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Medios de pago detallados (ficha / footer): logo + detalle. */
 export function PaymentMethods({ compact = false }: { compact?: boolean }) {
   return (
     <ul className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
       {PAYMENT_METHODS.map((m) => (
         <li
           key={m.id}
-          className={`flex flex-col gap-0.5 rounded-sm px-3 py-2 ${
-            m.highlight ? 'bg-chrome-x bg-chrome-wide text-void shadow-chrome-inset' : 'border border-silver-800 bg-carbon text-bone'
+          className={`flex min-h-[64px] flex-col justify-between gap-1.5 rounded-sm border px-3 py-2.5 ${
+            m.highlight ? 'border-silver-400/60 bg-graphite' : 'border-silver-800 bg-carbon'
           }`}
         >
-          <span className="font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">{m.label}</span>
-          <span className={`font-grotesk text-[10px] uppercase tracking-[0.1em] ${m.highlight ? 'text-void/75' : 'text-silver-500'}`}>{m.detail}</span>
+          {m.logo ? (
+            <img src={m.logo} alt={m.label} className="h-5 w-auto max-w-[110px] self-start object-contain md:h-6" loading="lazy" />
+          ) : (
+            <span className="font-grotesk text-[11px] font-bold uppercase tracking-[0.14em] text-bone">{m.label}</span>
+          )}
+          <span className={`font-grotesk text-[10px] uppercase tracking-[0.1em] ${m.highlight ? 'text-bone' : 'text-silver-500'}`}>{m.detail}</span>
         </li>
       ))}
     </ul>
