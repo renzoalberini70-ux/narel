@@ -8,6 +8,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local'),
   ('00000000-0000-0000-0000-0000000000b1', 'user@test.local');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000a1';
+-- que el admin de prueba sea el único (puede haber otros creados con db:admin)
+update public.profiles set role = 'user' where role = 'admin' and id <> '00000000-0000-0000-0000-0000000000a1';
 
 -- un producto oculto
 update public.products set active = false where slug = 'baggy-smoke';

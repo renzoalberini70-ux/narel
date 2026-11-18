@@ -68,7 +68,6 @@ create table public.products (
   sku          text,
   promo_id     uuid references public.promos (id) on delete set null,
   model3d_url  text,
-  sold_out     boolean not null default false,
   active       boolean not null default true,
   added_at     timestamptz not null default now(),
   created_at   timestamptz not null default now(),
@@ -78,7 +77,6 @@ comment on column public.products.price       is 'Precio de lista (tarjeta / Mer
 comment on column public.products.compare_at  is 'Precio "antes" tachado (conjuntos / rebajas).';
 comment on column public.products.cost        is 'Costo por unidad (solo panel, para ver el margen). La tienda no lo puede leer.';
 comment on column public.products.details     is 'Detalles en lista (uno por renglón en el panel).';
-comment on column public.products.sold_out    is 'Agotado manual de toda la prenda. Por talle se usa product_variants.stock = 0.';
 comment on column public.products.active      is 'false = oculto de la tienda (borrador / dado de baja). Sin fotos tampoco se muestra.';
 comment on column public.products.added_at    is 'Fecha de alta: define la etiqueta NUEVO (store_settings.new_days).';
 

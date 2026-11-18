@@ -34,7 +34,7 @@ grant select on public.categories, public.promos, public.product_media,
 
 -- la tienda no ve costo ni SKU, ni el alias/CBU ni el nombre del dueño
 grant select (id, slug, name, variant, description, details, category_id, price, compare_at, installments,
-              promo_id, model3d_url, sold_out, active, added_at, created_at, updated_at)
+              promo_id, model3d_url, active, added_at, created_at, updated_at)
   on public.products to anon;
 grant select on public.products to authenticated;
 

@@ -203,14 +203,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "active": boolean,"added_at": string,"category_id": string,"compare_at": number | null,"cost": number | null,"created_at": string,"description": string,"details": (string)[],"id": string,"installments": number | null,"model3d_url": string | null,"name": string,"price": number,"promo_id": string | null,"sku": string | null,"slug": string,"sold_out": boolean,"updated_at": string,"variant": string
+                    "active": boolean,"added_at": string,"category_id": string,"compare_at": number | null,"cost": number | null,"created_at": string,"description": string,"details": (string)[],"id": string,"installments": number | null,"model3d_url": string | null,"name": string,"price": number,"promo_id": string | null,"sku": string | null,"slug": string,"updated_at": string,"variant": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"added_at"?: string,"category_id": string,"compare_at"?: number | null,"cost"?: number | null,"created_at"?: string,"description"?: string,"details"?: (string)[],"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name": string,"price": number,"promo_id"?: string | null,"sku"?: string | null,"slug": string,"sold_out"?: boolean,"updated_at"?: string,"variant"?: string
+                    "active"?: boolean,"added_at"?: string,"category_id": string,"compare_at"?: number | null,"cost"?: number | null,"created_at"?: string,"description"?: string,"details"?: (string)[],"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name": string,"price": number,"promo_id"?: string | null,"sku"?: string | null,"slug": string,"updated_at"?: string,"variant"?: string
                   }
                   Update: {
-                    "active"?: boolean,"added_at"?: string,"category_id"?: string,"compare_at"?: number | null,"cost"?: number | null,"created_at"?: string,"description"?: string,"details"?: (string)[],"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name"?: string,"price"?: number,"promo_id"?: string | null,"sku"?: string | null,"slug"?: string,"sold_out"?: boolean,"updated_at"?: string,"variant"?: string
+                    "active"?: boolean,"added_at"?: string,"category_id"?: string,"compare_at"?: number | null,"cost"?: number | null,"created_at"?: string,"description"?: string,"details"?: (string)[],"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name"?: string,"price"?: number,"promo_id"?: string | null,"sku"?: string | null,"slug"?: string,"updated_at"?: string,"variant"?: string
                   }
                   Relationships: [
                     {

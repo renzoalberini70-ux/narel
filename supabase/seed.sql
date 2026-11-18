@@ -23,46 +23,46 @@ insert into public.promos (slug, qty, title, kicker, total, image_url, image_pos
   ('bermudas', 2, 'Bermudas Baggies', 'Corte ancho · tiro bajo',           40000, '/images/baggy-jaque-mate-duo.jpg', '50% 78%', 2), -- TODO foto real
   ('boxys',    2, 'Boxys',            'Remeras boxy fit · algodón pesado', 26000, '/images/zip-sx-store-2.jpg',       '50% 30%', 3); -- TODO foto real
 
-insert into public.products (slug, name, variant, description, category_id, price, compare_at, installments, promo_id, sold_out, added_at)
-select v.slug, v.name, v.variant, v.description, c.id, v.price, v.compare_at, v.installments, pr.id, v.sold_out, now() - make_interval(days => v.days_ago)
+insert into public.products (slug, name, variant, description, category_id, price, compare_at, installments, promo_id, added_at)
+select v.slug, v.name, v.variant, v.description, c.id, v.price, v.compare_at, v.installments, pr.id, now() - make_interval(days => v.days_ago)
 from (values
   ('stroye-logan-puff', 'Stroye Logan Puff', 'Negro / blanco · llamas',
    'Zapatilla skate de gamuza y lona negra con llamas blancas aplicadas, cordones puff extra anchos y suela vulcanizada blanca.',
-   'zapatillas', 75000, null::numeric, 3, null::text, false, 0),
+   'zapatillas', 75000, null::numeric, 3, null::text, 0),
   ('dc-court-graffik-white', 'DC Court Graffik White', 'Blanco / negro',
    'La clásica DC Court Graffik en cuero blanco con detalles negros texturados, capellada acolchada y cordones anchos.',
-   'zapatillas', 95000, null, 3, null, false, 0),
+   'zapatillas', 95000, null, 3, null, 0),
   ('zip-pink-dark-moon', 'Zip Pink Dark Moon', 'Rosa · bordado Dark Moon',
    'Campera zip rosa de frisa pesada, capucha amplia y bordado "Dark Moon" en el frente. De la campaña "Narel si garpa": rompiendo estereotipos con el color más bardeado del streetwear.',
-   'camperas', 52000, null, 3, null, false, 0),
+   'camperas', 52000, null, 3, null, 0),
   ('conjunto-cross-jaque-mate', 'Conjunto Cross × Jaque Mate', 'Campera zip gris + baggy negro',
    'El combo de la temporada: campera zip Cross gris con bordado gótico y vivos blancos, más el baggy Jaque Mate en denim negro con bordado en los bolsillos. Elegí el talle de cada prenda.',
-   'conjuntos', 85000, 97000, 3, null, false, 2),
+   'conjuntos', 85000, 97000, 3, null, 2),
   ('baggy-jaque-mate', 'Baggy Jaque Mate', 'Negro denim · bordado',
    'Denim negro de peso medio, calce baggy de tiro medio y botamanga ancha. Bordado "Jaque / Mate" en ambos bolsillos traseros.',
-   'baggies', 45000, null, 3, 'baggies', false, 5),
+   'baggies', 45000, null, 3, 'baggies', 5),
   ('baggy-savaige', 'Baggy Savaige', 'Gris nevado · carpenter',
    'Lavado nevado con desgaste en muslos, presilla carpenter lateral y estampa "Savaige" en los bolsillos traseros.',
-   'baggies', 45000, null, 3, 'baggies', false, 40),
+   'baggies', 45000, null, 3, 'baggies', 40),
   ('zip-cross-plk', 'Campera Zip Cross', 'Gris / negro · bordado',
    'Frisa pesada, cierre doble de dos vías, vivos blancos en mangas y bordado gótico Cross en el frente. Calce oversize cropped.',
-   'camperas', 52000, null, 3, null, false, 8),
+   'camperas', 52000, null, 3, null, 8),
   ('hoodie-thorn-blanco', 'Hoodie Thorn', 'Blanco hueso · paneles negros',
    'Buzo canguro de frisa con paneles laterales en contraste, estampa tribal Thorn en pecho, espalda y mangas.',
-   'buzos', 38000, null, 3, null, false, 30),
+   'buzos', 38000, null, 3, null, 30),
   ('baggy-smoke', 'Baggy Smoke', 'Gris gastado · carpenter',
    'Lavado gris humo con efecto gastado, calce extra ancho y presilla carpenter.',
-   'baggies', 43000, null, 3, 'baggies', false, 45),
+   'baggies', 43000, null, 3, 'baggies', 45),
   ('hoodie-thorn-negro', 'Hoodie Thorn', 'Negro · paneles blancos',
    'Buzo canguro negro con paneles laterales blancos y estampa tribal Thorn en blanco.',
-   'buzos', 38000, null, 3, null, false, 12),
+   'buzos', 38000, null, 3, null, 12),
   ('zip-sx-negra', 'Campera Zip SX', 'Negro · print plata',
    'Campera de frisa con print SX plateado de gran tamaño, paneles laterales grises y puños elastizados.',
-   'camperas', 50000, null, 3, null, false, 50),
+   'camperas', 50000, null, 3, null, 50),
   ('zip-sx-gris', 'Campera Zip SX', 'Gris · print negro',
    'Versión gris de la Zip SX con print negro.',
-   'camperas', 50000, null, 3, null, true, 60)
-) as v(slug, name, variant, description, category, price, compare_at, installments, promo, sold_out, days_ago)
+   'camperas', 50000, null, 3, null, 60)
+) as v(slug, name, variant, description, category, price, compare_at, installments, promo, days_ago)
 join public.categories c on c.slug = v.category
 left join public.promos pr on pr.slug = v.promo;
 
@@ -101,7 +101,7 @@ from (values
   ('baggy-smoke',            array['38','40','42','44','46','48'],           array[]::text[]),
   ('hoodie-thorn-negro',     array['S','M','L','XL','XXL'],                  array['S']),
   ('zip-sx-negra',           array['S','M','L','XL','XXL'],                  array[]::text[]),
-  ('zip-sx-gris',            array['S','M','L','XL','XXL'],                  array[]::text[])
+  ('zip-sx-gris',            array['S','M','L','XL','XXL'],                  array['S','M','L','XL','XXL'])  -- agotada
 ) as x(slug, sizes, sold)
 join public.products p on p.slug = x.slug
 cross join lateral unnest(x.sizes) with ordinality as s(size, ord);

@@ -54,77 +54,62 @@ Siempre tiene que quedar al menos un admin activo: la base no deja sacar el rol 
 
 | Tabla | Para qué |
 |---|---|
-| `categories` | filtros del catálogo (`slug` = el `Category` del front) |
+| `categories` | filtros del catálogo (`slug` = id de categoría del panel). `active=false` oculta la categoría y sus productos; `default_sizes` = talles que propone el panel |
 | `promos` | combos 2x1 (Sector 2x1) |
-| `products` | prendas y conjuntos. `price` = lista; `compare_at` = tachado; `active=false` = oculto; `sold_out` = agotado manual |
+| `products` | prendas y conjuntos. `price` = lista; `compare_at` = tachado; `active=false` = oculto; `cost` y `sku` solo los ve el panel |
 | `product_media` | fotos (`kind='image'`) y videos (`kind='video'`) por `position` (0 principal, 1 hover) |
 | `product_variants` | talles con `stock` (0 = agotado). Agrupados por `group_label` |
-| `product_set_items` | prendas que forman un conjunto; `group_label` es el selector ("Campera", "Baggy"). Un conjunto **no** tiene talles propios |
-| `store_settings` | una fila: descuento transferencia, días de NUEVO, envío gratis, cuotas, WhatsApp, Instagram, conjunto destacado y drop en video |
-| `orders` / `order_items` / `order_item_units` | pedidos, líneas y el talle exacto de cada prenda |
+| `product_set_items` | prendas que forman un conjunto; `group_label` es el selector ("Campera", "Baggy"). Un conjunto **no** tiene talles propios: usa el stock de sus prendas |
+| `store_settings` | una fila: descuento, envío gratis, cuotas, WhatsApp, Instagram, anuncios, medios de envío con precio, secciones de la home, destacados. `transfer_info` (alias/CBU) y `owner_name` son privados |
+| `orders` / `order_items` / `order_item_units` | pedidos, renglones y el talle exacto que mueve cada renglón (un conjunto: uno por prenda) |
+| `order_events` | historial de cada pedido, con quién hizo cada cambio |
+| `return_requests` / `return_events` | arrepentimientos (Res. 424/2020) y su historial |
 | `profiles` | usuarios del panel; `role` `user` (sin permisos) o `admin` |
 
-Storage: bucket público **`products`**, rutas `products/<slug>/<archivo>`. Solo el admin sube y borra.
+Storage: bucket público **`products`**, rutas `products/<producto>/<archivo>`. Solo el admin sube y borra.
 
 ## Quién puede qué (RLS)
 
-- **Visitante (anon):** lee categorías, promos, productos, medios, talles y conjuntos **activos**, y `store_settings`. Nada más.
-- **Admin:** todo el catálogo y la configuración; ve y edita contacto/envío/notas de los pedidos.
-- **Estado, montos y stock de un pedido** no se editan directo: solo por las funciones de abajo.
-
-## Tiempo real
-
-`orders` y `order_items` están publicados en Realtime (solo los admins reciben los cambios, por RLS):
-
-```ts
-supabase.channel('pedidos')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (p) => { /* refrescar lista */ })
-  .subscribe();
-```
+- **Visitante (anon):** lee el catálogo activo y la configuración pública (sin costo, SKU ni alias/CBU). Crea pedidos web y arrepentimientos solo con las funciones de abajo.
+- **Admin:** todo el catálogo y la configuración, pedidos y arrepentimientos.
+- **Renglones, montos, estado y stock de un pedido** no se editan directo: solo con las funciones `admin_*`. Directo solo la nota interna, y borrar pedidos cancelados.
 
 ## Funciones (RPC)
 
-### `create_order(p_customer, p_items)` — tienda, sin login
+### Tienda (sin login)
+
+| Función | Qué hace |
+|---|---|
+| `create_web_order(p_code, p_items)` | carrito → WhatsApp. `p_code`: 8 letras/números que arma el navegador. `p_items`: `[{ productId, size: "M" | "Campera L / Baggy 42", qty }]`. Precios de la base, rechaza talles sin stock, no duplica si se reintenta |
+| `create_return(p)` | formulario de arrepentimiento: `{ name, email, phone, dni, orderCode?, purchaseDate?, reason? }` → devuelve el código |
+
+### Panel (solo admin)
+
+| Función | Qué hace |
+|---|---|
+| `admin_save_product(p)` | alta / edición con fotos, talles, stock y prendas del conjunto, todo junto |
+| `admin_save_products(p_list)` | varios de una vez (importar stock): si uno falla no se guarda ninguno |
+| `admin_update_stock(p_product_id, p_stock)` | stock `{ "Talle|M": 3 }`; en un conjunto, `"Campera|L"` cambia el de la campera |
+| `admin_set_product_images(id, urls, 'replace'|'append')` | fotos masivas |
+| `admin_delete_product(id)` | no deja borrar una prenda que está en un conjunto |
+| `admin_move_category(slug, ±1)` | orden de categorías |
+| `admin_save_order(p_id, p)` | crea (`p_id` null) o edita un pedido; si ya estaba pagado y cambian las prendas, mueve la diferencia de stock |
+| `admin_set_order_status(id, status, tracking?)` | estados del local; descuenta al pasar a pagado/despachado/entregado y devuelve al volver o cancelar |
+| `admin_set_order_payment(id, method)` | medio de pago (transferencia/efectivo aplican el descuento) |
+| `admin_set_return_status(id, status)` | estado de un arrepentimiento |
+
+Totales de un pedido: `subtotal − redondeo a $100 de (subtotal × descuento) − descuento manual + envío`.
+
+## Tiempo real
+
+`orders` y `return_requests` están publicados en Realtime (solo los admins reciben los cambios, por RLS), por si el panel quiere avisar de pedidos nuevos sin recargar:
 
 ```ts
-const { data, error } = await supabase.rpc('create_order', {
-  p_customer: {
-    name: 'Juan', phone: '+54 9 342 555-1234', email: null, notes: null, address: 'Santa Fe',
-    payment_method: 'transfer',        // transfer | cash | mercadopago | card
-    shipping_method: 'via_cargo',      // correo_argentino | via_cargo | pickup
-  },
-  p_items: [
-    { product_id: '<uuid>', qty: 2, sizes: { Talle: 'M' } },
-    { product_id: '<uuid conjunto>', qty: 1, sizes: { Campera: 'L', Baggy: '42' } },
-  ],
-});
-// data: { id, code: 'NRL-0001', total, subtotal_list, subtotal_transfer, free_shipping, items[] }
-// error.message ya viene en castellano para mostrar ("De X talle L quedan solo 2").
+supabase.channel('pedidos')
+  .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, () => router.refresh())
+  .subscribe();
 ```
 
-Los precios los calcula la base (mismo redondeo que `transferPrice()`). **No reserva stock**, solo verifica que haya.
-`total` es el precio de transferencia si paga por transferencia/efectivo, si no el de lista. El envío se cotiza aparte (`shipping_cost`).
+## Tests
 
-### `update_order_status(p_order_id, p_status)` — solo admin
-
-```
-pending   → confirmed (descuenta stock) | cancelled
-confirmed → shipped | delivered | cancelled (devuelve stock)
-shipped   → delivered
-```
-
-Si no hay stock al confirmar, devuelve un error y no cambia nada.
-
-## Consultas útiles para el front / panel
-
-```ts
-// catálogo con todo lo que usa ProductCard
-supabase.from('products')
-  .select('*, category:categories(slug,name), promo:promos(slug), media:product_media(kind,url,position), variants:product_variants(group_label,group_position,size,position,stock), set_items:product_set_items!set_id(group_label,position,item:products!item_id(id,name,variants:product_variants(size,position,stock)))')
-  .order('added_at', { ascending: false });
-
-// pedidos para el panel
-supabase.from('orders')
-  .select('*, items:order_items(*, units:order_item_units(*))')
-  .order('created_at', { ascending: false });
-```
+`npm run db:test` corre `supabase/tests/database/`: permisos, pedidos (web, manual, estados y stock) y catálogo del panel.
