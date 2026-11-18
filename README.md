@@ -89,3 +89,7 @@ Panel para el dueño, con login. Secciones: **Resumen**, **Pedidos**, **Producto
 - **Pedidos web**: al tocar "Finalizar pedido por WhatsApp" el carrito registra el pedido (con código) en "Esperando pago". El stock se descuenta al marcarlo **pagado** y vuelve si se cancela.
 - **Arrepentimiento**: página pública `/arrepentimiento` (link en el footer, obligatorio por Res. 424/2020). Las solicitudes llegan al panel.
 - Stock por talle: si un talle llega a 0 se muestra tachado; si todo llega a 0, "Agotado". Productos sin fotos u ocultos no aparecen en la tienda.
+## Base de datos (Supabase)
+
+Esquema, seguridad (RLS), funciones de pedidos y cómo conectarse: ver [`supabase/README.md`](supabase/README.md).
+Variables: copiar `.env.example` a `.env.local`.
