@@ -18,7 +18,6 @@ import {
   type CategoryDef,
   type Db,
   type DbProduct,
-  type HomeConfig,
   type Order,
   type OrderOrigin,
   type OrderStatus,
@@ -367,26 +366,6 @@ export async function deleteCategory(id: string) {
       const n = db.products.filter((p) => p.category === id).length;
       if (n > 0) throw new Error(`Tiene ${n} producto${n === 1 ? '' : 's'}: movelos a otra categoría antes de borrarla`);
       db.categories = db.categories.filter((c) => c.id !== id);
-      return {};
-    }),
-  );
-}
-
-export async function saveHome(home: HomeConfig) {
-  return run(async () =>
-    mutateDb((db) => {
-      const bool = (v: unknown) => !!v;
-      db.home = {
-        banner: bool(home.banner),
-        promos: bool(home.promos),
-        videoDrop: bool(home.videoDrop),
-        featuredSet: bool(home.featuredSet),
-        catalog: bool(home.catalog),
-        lookbook: bool(home.lookbook),
-        instagram: bool(home.instagram),
-        videoDropId: str(home.videoDropId, 60),
-        featuredSetId: str(home.featuredSetId, 60),
-      };
       return {};
     }),
   );

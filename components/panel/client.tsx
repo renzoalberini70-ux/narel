@@ -14,9 +14,9 @@ export function Toggle({ checked, onChange, disabled, label }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cls('relative inline-flex h-7 w-12 shrink-0 items-center rounded-full disabled:opacity-50', checked ? 'bg-emerald-800' : 'bg-line')}
+      className={cls('relative inline-flex h-7 w-12 shrink-0 items-center rounded-full disabled:opacity-50', checked ? 'bg-chrome shadow-chrome-inset' : 'border border-edge bg-raised')}
     >
-      <span className={cls('absolute h-5 w-5 rounded-full bg-white shadow', checked ? 'left-6' : 'left-1')} />
+      <span className={cls('absolute h-5 w-5 rounded-full', checked ? 'left-6 bg-void' : 'left-1 bg-silver-600')} />
     </button>
   );
 }
@@ -37,7 +37,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="pointer-events-none fixed bottom-4 right-4 z-[100] flex max-w-sm flex-col gap-2" aria-live="polite">
         {list.map((t) => (
-          <div key={t.id} className={cls('pointer-events-auto px-4 py-3 font-grotesk text-sm shadow-lg', t.bad ? 'bg-red-700 text-white' : 'bg-coal text-paper')}>
+          <div key={t.id} className={cls('pointer-events-auto rounded-md border px-4 py-3 font-grotesk text-sm shadow-2xl', t.bad ? 'border-red-500/50 bg-red-950 text-red-100' : 'border-silver-600 bg-raised text-fg')}>
             {t.text}
           </div>
         ))}

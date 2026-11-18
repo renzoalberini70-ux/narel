@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { readDb } from '@/lib/db';
 import { RETURN_STATUS_LABEL, type ReturnStatus } from '@/lib/store-types';
-import { Empty, PageHeader, cls } from '@/components/panel/ui';
+import { Empty, PageHeader, cls, tabCls } from '@/components/panel/ui';
 import { ReturnCard } from '@/components/panel/ReturnCard';
 
 const TABS: (ReturnStatus | 'todos')[] = ['pendiente', 'en_proceso', 'resuelto', 'rechazado', 'todos'];
@@ -28,7 +28,7 @@ export default async function ArrepentimientosPage({ searchParams }: { searchPar
           <Link
             key={t}
             href={`/panel/arrepentimientos?estado=${t}`}
-            className={cls('border px-4 py-3 font-mono text-[11px] uppercase tracking-[0.16em]', estado === t ? 'border-coal bg-coal text-paper' : 'border-coal/20 bg-white hover:border-coal')}
+            className={tabCls(estado === t)}
           >
             {t === 'todos' ? 'Todas' : RETURN_STATUS_LABEL[t]}
             {count(t) > 0 && ` (${count(t)})`}

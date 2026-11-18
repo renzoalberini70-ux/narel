@@ -19,6 +19,15 @@
   ::selection {
     @apply bg-bone text-void;
   }
+  /* Panel: campos oscuros por defecto (las clases utilitarias los pueden pisar) */
+  .panel-root :where(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+    background-color: #0d0d0f;
+    border-radius: 6px;
+    color: #ececee;
+  }
+  .panel-root :where(input[type='checkbox'], input[type='radio']) {
+    accent-color: #d9d9dd;
+  }
   :focus-visible {
     outline: 1px solid #ececee;
     outline-offset: 3px;

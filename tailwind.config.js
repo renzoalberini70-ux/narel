@@ -11,12 +11,13 @@ module.exports = {
         ink: '#060606',       // secciones alternas
         carbon: '#0c0c0d',    // tarjetas
         graphite: '#161618',  // hover de superficies
-        // Panel del local (fondo claro tipo papel)
-        paper: '#f3f1ec',
-        sand: '#e9e5dd',
-        line: '#dcd6cb',
-        mute: '#77736b',
-        coal: '#141414',
+        // Panel del local: grafito oscuro con acentos plateados (primo de la tienda, no igual)
+        canvas: '#0d0d0f',  // fondo de página
+        surface: '#151518', // tarjetas
+        raised: '#1d1d21',  // hover / fondos sutiles
+        edge: '#2b2b31',    // bordes
+        fg: '#ececee',      // texto
+        dim: '#8e8f96',     // texto secundario
         // Texto
         bone: '#ffffff',
         // Plata / cromo — usar como acento, bordes y brillos
@@ -41,7 +42,7 @@ module.exports = {
         // Técnico: cuerpo, labels, UI
         grotesk: ['var(--font-grotesk)', 'Space Grotesk', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         // Panel: títulos condensados + etiquetas monoespaciadas
-        display: ['var(--font-display)', 'Anton', 'Impact', 'sans-serif'],
+        display: ['var(--font-sync)', 'Syncopate', 'sans-serif'],
         mono: ['var(--font-mono)', 'IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
       fontSize: {

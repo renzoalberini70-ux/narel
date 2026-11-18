@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { readDb } from '@/lib/db';
 import { normName, type OrderStatus } from '@/lib/store-types';
-import { Empty, PageHeader, btn, cls } from '@/components/panel/ui';
+import { Empty, PageHeader, btn, cls, tabCls } from '@/components/panel/ui';
 import { OrderCard } from '@/components/panel/orders/OrderCard';
 import { RefreshButton } from '@/components/panel/RefreshButton';
 
@@ -52,10 +52,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: { es
               <Link
                 key={t.id}
                 href={href(t.id)}
-                className={cls(
-                  'border px-4 py-3 font-mono text-[11px] uppercase tracking-[0.16em] md:px-5',
-                  active ? 'border-coal bg-coal text-paper' : 'border-coal/20 bg-white text-coal hover:border-coal',
-                )}
+                className={tabCls(active)}
               >
                 {t.label}
                 {n > 0 && ` (${n})`}
@@ -69,7 +66,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: { es
             name="q"
             defaultValue={q}
             placeholder="Buscar código, nombre, teléfono…"
-            className="w-full min-w-0 border border-line bg-white px-4 py-3 font-grotesk text-[14px] focus:border-coal focus:outline-none xl:w-72"
+            className="w-full min-w-0 rounded-lg border border-edge bg-surface px-4 py-3 font-grotesk text-[14px] focus:border-fg focus:outline-none xl:w-72"
           />
           <button className={btn.outline}>Buscar</button>
         </form>

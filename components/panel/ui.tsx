@@ -1,29 +1,39 @@
-// Piezas visuales del panel. Sin animaciones: es una herramienta de trabajo.
+// Piezas visuales del panel. Estética: grafito oscuro + plata, primo de la tienda pero más sobrio.
+// Sin animaciones: es una herramienta de trabajo.
 
 export const cls = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
 // ── botones ─────────────────────────────────────────────────
 export const btn = {
+  /** Acción principal: plata cromada (estático, sin brillo animado). */
   primary:
-    'inline-flex items-center justify-center gap-2 bg-coal px-5 py-3 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-paper hover:bg-black disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-pill bg-chrome-x bg-chrome-wide px-6 py-3 font-grotesk text-[12px] font-bold uppercase tracking-[0.14em] text-void shadow-chrome-inset hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40',
   outline:
-    'inline-flex items-center justify-center gap-2 border border-coal/25 bg-white px-5 py-3 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-coal hover:border-coal disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-pill border border-silver-700 px-6 py-3 font-grotesk text-[12px] font-medium uppercase tracking-[0.14em] text-fg hover:border-silver-300 hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40',
   small:
-    'inline-flex items-center justify-center gap-1.5 border border-coal/20 bg-white px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-coal hover:border-coal disabled:opacity-50',
-  link: 'font-grotesk text-sm text-coal underline decoration-coal/30 underline-offset-4 hover:decoration-coal disabled:opacity-50',
-  danger: 'font-grotesk text-sm text-red-700 underline decoration-red-700/30 underline-offset-4 hover:decoration-red-700 disabled:opacity-50',
+    'inline-flex items-center justify-center gap-1.5 rounded-pill border border-silver-700 px-3.5 py-1.5 font-grotesk text-[11px] uppercase tracking-[0.12em] text-fg hover:border-silver-300 hover:bg-raised disabled:opacity-40',
+  link: 'font-grotesk text-sm text-silver-200 underline decoration-silver-600 underline-offset-4 hover:text-fg hover:decoration-silver-300 disabled:opacity-40',
+  danger: 'font-grotesk text-sm text-red-400 underline decoration-red-400/30 underline-offset-4 hover:decoration-red-400 disabled:opacity-40',
 };
 
+/** Pestañas / filtros tipo píldora (la activa en plata, como los filtros de la tienda pero más chicos). */
+export const tabCls = (active: boolean) =>
+  cls(
+    'inline-flex items-center rounded-pill border px-4 py-2 font-grotesk text-[12px] uppercase tracking-[0.12em]',
+    active ? 'border-transparent bg-chrome text-void font-bold shadow-chrome-inset' : 'border-edge text-silver-300 hover:border-silver-500 hover:text-fg',
+  );
+
 export const inputCls =
-  'w-full border border-line bg-white px-4 py-3 font-grotesk text-[15px] text-coal placeholder:text-mute/70 focus:border-coal focus:outline-none disabled:bg-sand/40';
+  'w-full rounded-md border border-edge bg-canvas px-4 py-3 font-grotesk text-[15px] text-fg placeholder:text-dim/60 focus:border-silver-400 focus:outline-none disabled:opacity-50';
 
 // ── encabezado de página ───────────────────────────────────
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 md:mb-10 md:flex-row md:items-end md:justify-between">
-      <div>
-        <h1 className="font-display text-5xl uppercase leading-none tracking-tight md:text-7xl">{title}</h1>
-        {subtitle && <div className="mt-3 max-w-2xl font-grotesk text-[15px] text-mute">{subtitle}</div>}
+    <header className="mb-8 flex flex-col gap-5 border-b border-edge pb-7 md:mb-10 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0">
+        <p className="mb-2 font-grotesk text-micro uppercase text-dim">Narel · panel</p>
+        <h1 className="text-chrome font-display text-2xl font-bold uppercase leading-tight md:text-4xl">{title}</h1>
+        {subtitle && <div className="mt-3 max-w-2xl font-grotesk text-[15px] leading-relaxed text-dim">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
     </header>
@@ -32,59 +42,68 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <div className="mb-4 mt-10 flex items-end justify-between gap-4 border-b border-line pb-3 first:mt-0">
-      <h2 className="font-display text-2xl uppercase leading-none md:text-3xl">{children}</h2>
+    <div className="mb-4 mt-12 flex items-center justify-between gap-4 first:mt-0">
+      <h2 className="flex items-center gap-3 font-display text-sm font-bold uppercase tracking-[0.08em] text-fg md:text-base">
+        <span aria-hidden className="h-px w-6 bg-silver-500" />
+        {children}
+      </h2>
       {aside}
     </div>
   );
 }
 
 export function Card({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cls('border border-line bg-white', className)}>{children}</div>;
+  return <div className={cls('rounded-lg border border-edge bg-surface', className)}>{children}</div>;
 }
 
 export function StatCard({ value, label, hint, tone }: { value: React.ReactNode; label: string; hint?: string; tone?: 'warn' | 'bad' }) {
   return (
-    <div className={cls('bg-sand p-5 md:p-6', tone === 'warn' && 'bg-amber-100', tone === 'bad' && 'bg-red-100')}>
-      <p className="font-display text-4xl leading-none md:text-5xl">{value}</p>
-      <p className="mt-3 font-grotesk text-[15px] font-semibold">{label}</p>
-      {hint && <p className="mt-1 font-grotesk text-[13px] text-mute">{hint}</p>}
+    <div
+      className={cls(
+        'relative h-full overflow-hidden rounded-lg border bg-surface p-5 md:p-6',
+        tone === 'warn' ? 'border-amber-400/40' : tone === 'bad' ? 'border-red-500/40' : 'border-edge',
+      )}
+    >
+      <span aria-hidden className={cls('absolute inset-x-0 top-0 h-px', tone === 'warn' ? 'bg-amber-400/70' : tone === 'bad' ? 'bg-red-500/70' : 'bg-hairline-x')} />
+      <p className={cls('font-display text-3xl font-bold leading-none tabular-nums md:text-4xl', tone === 'warn' ? 'text-amber-200' : tone === 'bad' ? 'text-red-300' : 'text-chrome')}>{value}</p>
+      <p className="mt-4 font-grotesk text-[14px] font-semibold uppercase tracking-[0.06em]">{label}</p>
+      {hint && <p className="mt-1 font-grotesk text-[13px] text-dim">{hint}</p>}
     </div>
   );
 }
 
 // ── etiquetas ───────────────────────────────────────────────
 const TONES = {
-  neutral: 'border border-line bg-white text-coal',
-  dark: 'bg-coal text-paper',
-  green: 'bg-emerald-100 text-emerald-900',
-  amber: 'bg-amber-100 text-amber-900',
-  red: 'bg-red-100 text-red-800',
-  blue: 'bg-sky-100 text-sky-900',
-  gray: 'bg-neutral-500 text-white',
+  neutral: 'border border-edge text-silver-200',
+  dark: 'bg-chrome text-void font-bold',
+  green: 'bg-emerald-400/15 text-emerald-300',
+  amber: 'bg-amber-400/15 text-amber-200',
+  red: 'bg-red-500/15 text-red-300',
+  blue: 'bg-sky-400/15 text-sky-300',
+  gray: 'bg-silver-800 text-silver-300',
 } as const;
 export type Tone = keyof typeof TONES;
 
 export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: React.ReactNode }) {
-  return <span className={cls('inline-flex items-center whitespace-nowrap px-2 py-0.5 font-mono text-[11px]', TONES[tone])}>{children}</span>;
+  return <span className={cls('inline-flex items-center whitespace-nowrap rounded-pill px-2.5 py-0.5 font-grotesk text-[11px] uppercase tracking-[0.08em]', TONES[tone])}>{children}</span>;
 }
 
 // ── formularios ─────────────────────────────────────────────
 export function Field({ label, hint, children, className }: { label: string; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <label className={cls('block', className)}>
-      <span className="mb-2 block font-mono text-[11px] uppercase tracking-[0.16em] text-mute">{label}</span>
+      <span className="mb-2 block font-grotesk text-micro uppercase text-dim">{label}</span>
       {children}
-      {hint && <span className="mt-1.5 block font-grotesk text-[12px] text-mute">{hint}</span>}
+      {hint && <span className="mt-1.5 block font-grotesk text-[12px] text-dim">{hint}</span>}
     </label>
   );
 }
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="border border-dashed border-coal/25 px-6 py-14 text-center">
-      <p className="font-display text-2xl uppercase">{title}</p>
-      {children && <div className="mx-auto mt-2 max-w-md font-grotesk text-sm text-mute">{children}</div>}
+    <div className="rounded-lg border border-dashed border-edge px-6 py-14 text-center">
+      <p className="font-display text-base font-bold uppercase tracking-[0.08em] text-silver-300">{title}</p>
+      {children && <div className="mx-auto mt-3 max-w-md font-grotesk text-sm text-dim">{children}</div>}
     </div>
   );
 }

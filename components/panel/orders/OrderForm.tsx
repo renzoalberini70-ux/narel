@@ -163,17 +163,17 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
       <div className="relative">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto por nombre o color para agregarlo…" className={inputCls} />
         {results.length > 0 && (
-          <ul className="absolute inset-x-0 z-20 border border-t-0 border-line bg-white shadow-lg">
+          <ul className="absolute inset-x-0 z-20 border border-t-0 border-edge bg-surface shadow-lg">
             {results.map((p) => {
               const total = p.sizeGroups.reduce((a, g) => a + g.sizes.reduce((b, s) => b + (p.stock[stockKey(g.label, s)] ?? 0), 0), 0);
               return (
                 <li key={p.id}>
-                  <button type="button" onClick={() => addProduct(p)} className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-paper">
-                    <span className="h-10 w-8 shrink-0 overflow-hidden bg-sand">{p.image && <img src={p.image} alt="" className="h-full w-full object-cover" />}</span>
+                  <button type="button" onClick={() => addProduct(p)} className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-canvas">
+                    <span className="h-10 w-8 shrink-0 overflow-hidden bg-raised">{p.image && <img src={p.image} alt="" className="h-full w-full object-cover" />}</span>
                     <span className="flex-1 font-grotesk text-[14px]">
-                      <strong>{p.name}</strong> <span className="text-mute">· {p.variant}</span>
+                      <strong>{p.name}</strong> <span className="text-dim">· {p.variant}</span>
                     </span>
-                    <span className="font-mono text-[12px] text-mute">{total} u. · {money(p.price)}</span>
+                    <span className="font-mono text-[12px] text-dim">{total} u. · {money(p.price)}</span>
                   </button>
                 </li>
               );
@@ -183,23 +183,23 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
       </div>
 
       {lines.length > 0 && (
-        <ul className="mt-4 divide-y divide-line border-y border-line bg-white">
+        <ul className="mt-4 divide-y divide-edge rounded-lg border border-edge bg-surface">
           {lines.map((l) => {
             const p = byId.get(l.productId);
-            if (!p) return <li key={l.key} className="px-4 py-3 text-sm text-red-700">Producto borrado</li>;
+            if (!p) return <li key={l.key} className="px-4 py-3 text-sm text-red-400">Producto borrado</li>;
             return (
               <li key={l.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="h-12 w-10 shrink-0 overflow-hidden bg-sand">{p.image && <img src={p.image} alt="" className="h-full w-full object-cover" />}</span>
+                <span className="h-12 w-10 shrink-0 overflow-hidden bg-raised">{p.image && <img src={p.image} alt="" className="h-full w-full object-cover" />}</span>
                 <span className="min-w-[160px] flex-1 font-grotesk text-[14px]">
                   <strong>{p.name}</strong>
-                  <span className="block text-mute">{p.variant}</span>
+                  <span className="block text-dim">{p.variant}</span>
                 </span>
                 {p.sizeGroups.map((g) => (
                   <select
                     key={g.label}
                     value={l.sizes[g.label] ?? ''}
                     onChange={(e) => patchLine(l.key, { sizes: { ...l.sizes, [g.label]: e.target.value } })}
-                    className={cls('border bg-white px-2 py-2 font-mono text-[12px]', l.sizes[g.label] ? 'border-line' : 'border-amber-500')}
+                    className={cls('border bg-surface px-2 py-2 font-mono text-[12px]', l.sizes[g.label] ? 'border-edge' : 'border-amber-400/60')}
                   >
                     <option value="">{p.sizeGroups.length > 1 ? g.label : 'Talle'}</option>
                     {g.sizes.map((s) => {
@@ -212,15 +212,15 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
                     })}
                   </select>
                 ))}
-                <label className="flex items-center gap-1 font-mono text-[11px] text-mute">
+                <label className="flex items-center gap-1 font-mono text-[11px] text-dim">
                   CANT
-                  <input type="number" min={1} max={99} value={l.qty} onChange={(e) => patchLine(l.key, { qty: Math.max(1, Number(e.target.value) || 1) })} className="w-14 border border-line px-2 py-2 text-coal" />
+                  <input type="number" min={1} max={99} value={l.qty} onChange={(e) => patchLine(l.key, { qty: Math.max(1, Number(e.target.value) || 1) })} className="w-14 border border-edge px-2 py-2 text-fg" />
                 </label>
-                <label className="flex items-center gap-1 font-mono text-[11px] text-mute">
+                <label className="flex items-center gap-1 font-mono text-[11px] text-dim">
                   $
-                  <input type="number" min={0} step={100} value={l.unitPrice} onChange={(e) => patchLine(l.key, { unitPrice: Math.max(0, Number(e.target.value) || 0) })} className="w-24 border border-line px-2 py-2 text-coal" />
+                  <input type="number" min={0} step={100} value={l.unitPrice} onChange={(e) => patchLine(l.key, { unitPrice: Math.max(0, Number(e.target.value) || 0) })} className="w-24 border border-edge px-2 py-2 text-fg" />
                 </label>
-                <button type="button" onClick={() => { setDirty(true); setLines((ls) => ls.filter((x) => x.key !== l.key)); }} className="font-mono text-[18px] leading-none text-mute hover:text-red-700" aria-label="Quitar">
+                <button type="button" onClick={() => { setDirty(true); setLines((ls) => ls.filter((x) => x.key !== l.key)); }} className="font-mono text-[18px] leading-none text-dim hover:text-red-400" aria-label="Quitar">
                   ×
                 </button>
               </li>
@@ -299,22 +299,22 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
             <Field label="Nota interna" className="sm:col-span-2"><textarea value={internalNote} onChange={(e) => touch(setInternalNote)(e.target.value)} rows={2} className={inputCls} /></Field>
           </div>
 
-          <dl className="mt-6 space-y-1.5 border border-line bg-white p-5 font-grotesk text-[14px]">
-            <div className="flex justify-between text-mute"><dt>Subtotal</dt><dd className="tabular-nums">{money(totals.subtotal)}</dd></div>
-            {totals.discount > 0 && <div className="flex justify-between text-mute"><dt>Descuento {Math.round(effectivePct * 100)}%</dt><dd className="tabular-nums">− {money(totals.discount)}</dd></div>}
-            {extraDiscount > 0 && <div className="flex justify-between text-mute"><dt>Descuento manual</dt><dd className="tabular-nums">− {money(extraDiscount)}</dd></div>}
-            {method && !method.pickup && <div className="flex justify-between text-mute"><dt>Envío</dt><dd className="tabular-nums">{shippingCost ? money(shippingCost) : 'Gratis'}</dd></div>}
-            <div className="flex justify-between border-t border-line pt-2 text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(totals.total)}</dd></div>
+          <dl className="mt-6 space-y-1.5 rounded-lg border border-edge bg-surface p-5 font-grotesk text-[14px]">
+            <div className="flex justify-between text-dim"><dt>Subtotal</dt><dd className="tabular-nums">{money(totals.subtotal)}</dd></div>
+            {totals.discount > 0 && <div className="flex justify-between text-dim"><dt>Descuento {Math.round(effectivePct * 100)}%</dt><dd className="tabular-nums">− {money(totals.discount)}</dd></div>}
+            {extraDiscount > 0 && <div className="flex justify-between text-dim"><dt>Descuento manual</dt><dd className="tabular-nums">− {money(extraDiscount)}</dd></div>}
+            {method && !method.pickup && <div className="flex justify-between text-dim"><dt>Envío</dt><dd className="tabular-nums">{shippingCost ? money(shippingCost) : 'Gratis'}</dd></div>}
+            <div className="flex justify-between border-t border-edge pt-2 text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(totals.total)}</dd></div>
           </dl>
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 py-4 backdrop-blur lg:left-64 md:px-10 xl:px-14">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-edge bg-canvas/95 px-4 py-4 backdrop-blur lg:left-64 md:px-10 xl:px-14">
         <div className="flex max-w-5xl items-center gap-4">
           <button onClick={submit} disabled={pending} className={btn.primary}>
             {pending ? 'Guardando…' : order ? 'Guardar cambios' : 'Crear pedido'}
           </button>
-          <span className="font-mono text-[12px] text-mute">
+          <span className="font-mono text-[12px] text-dim">
             {lines.reduce((a, l) => a + l.qty, 0)} prendas · {money(totals.total)}
           </span>
           <button type="button" onClick={() => router.back()} className={`${btn.link} ml-auto`}>Volver</button>

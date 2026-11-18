@@ -162,7 +162,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
   return (
     <div className="max-w-5xl">
       {/* FOTOS */}
-      <SectionTitle aside={<span className="font-mono text-[11px] text-mute">la primera es la principal · la segunda se ve al pasar el mouse</span>}>Fotos</SectionTitle>
+      <SectionTitle aside={<span className="font-mono text-[11px] text-dim">la primera es la principal · la segunda se ve al pasar el mouse</span>}>Fotos</SectionTitle>
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -173,19 +173,19 @@ export function ProductForm({ product, categories, promos, allProducts, settings
       >
         {f.images.map((src, i) => (
           <div key={src} className="group relative">
-            <div className={cls('aspect-[4/5] overflow-hidden bg-sand', i === 0 && 'outline outline-2 outline-coal')}>
+            <div className={cls('aspect-[4/5] overflow-hidden bg-raised', i === 0 && 'outline outline-2 outline-fg')}>
               <img src={src} alt="" className="h-full w-full object-cover" />
             </div>
-            {i === 0 && <span className="absolute left-1 top-1 bg-coal px-1.5 py-0.5 font-mono text-[9px] uppercase text-paper">Principal</span>}
+            {i === 0 && <span className="absolute left-1 top-1 bg-fg px-1.5 py-0.5 font-mono text-[9px] uppercase text-canvas">Principal</span>}
             <div className="mt-1 flex items-center justify-between font-mono text-[12px]">
-              <button type="button" onClick={() => moveImage(i, -1)} disabled={i === 0} className="px-1.5 hover:bg-sand disabled:opacity-30" aria-label="Mover a la izquierda">←</button>
+              <button type="button" onClick={() => moveImage(i, -1)} disabled={i === 0} className="px-1.5 hover:bg-raised disabled:opacity-30" aria-label="Mover a la izquierda">←</button>
               {i !== 0 && (
-                <button type="button" onClick={() => set({ images: [src, ...f.images.filter((x) => x !== src)] })} className="text-[10px] uppercase text-mute hover:text-coal">
+                <button type="button" onClick={() => set({ images: [src, ...f.images.filter((x) => x !== src)] })} className="text-[10px] uppercase text-dim hover:text-fg">
                   Principal
                 </button>
               )}
-              <button type="button" onClick={() => moveImage(i, 1)} disabled={i === f.images.length - 1} className="px-1.5 hover:bg-sand disabled:opacity-30" aria-label="Mover a la derecha">→</button>
-              <button type="button" onClick={() => set({ images: f.images.filter((x) => x !== src) })} className="px-1.5 text-red-700 hover:bg-red-50" aria-label="Quitar foto">×</button>
+              <button type="button" onClick={() => moveImage(i, 1)} disabled={i === f.images.length - 1} className="px-1.5 hover:bg-raised disabled:opacity-30" aria-label="Mover a la derecha">→</button>
+              <button type="button" onClick={() => set({ images: f.images.filter((x) => x !== src) })} className="px-1.5 text-red-400 hover:bg-red-500/10" aria-label="Quitar foto">×</button>
             </div>
           </div>
         ))}
@@ -193,15 +193,15 @@ export function ProductForm({ product, categories, promos, allProducts, settings
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={!!uploading}
-          className="flex aspect-[4/5] flex-col items-center justify-center gap-2 border border-dashed border-coal/30 bg-white p-2 text-center hover:border-coal"
+          className="flex aspect-[4/5] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-silver-700 bg-surface p-2 text-center hover:border-fg"
         >
           <span className="text-2xl">⇪</span>
           <span className="font-grotesk text-[12px] font-semibold">{uploading || 'Agregar fotos'}</span>
-          {!uploading && <span className="font-grotesk text-[11px] text-mute">o arrastralas acá</span>}
+          {!uploading && <span className="font-grotesk text-[11px] text-dim">o arrastralas acá</span>}
         </button>
       </div>
       <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => e.target.files && addFiles(e.target.files)} />
-      {f.images.length === 0 && <p className="mt-3 font-grotesk text-[13px] text-amber-800">Sin fotos el producto no se muestra en la tienda.</p>}
+      {f.images.length === 0 && <p className="mt-3 font-grotesk text-[13px] text-amber-200">Sin fotos el producto no se muestra en la tienda.</p>}
 
       {/* DATOS */}
       <SectionTitle>Datos</SectionTitle>
@@ -293,7 +293,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
           />
         ))}
         {f.sizeGroups.length > 1 && (
-          <p className="font-grotesk text-[13px] text-mute">En conjuntos cada venta descuenta una unidad de cada grupo (ej: una campera y un baggy).</p>
+          <p className="font-grotesk text-[13px] text-dim">En conjuntos cada venta descuenta una unidad de cada grupo (ej: una campera y un baggy).</p>
         )}
       </div>
 
@@ -301,14 +301,14 @@ export function ProductForm({ product, categories, promos, allProducts, settings
       {showSet && (
         <>
           <SectionTitle>Prendas que incluye</SectionTitle>
-          <p className="mb-3 font-grotesk text-[13px] text-mute">Se muestran en la ficha como “Incluye”, con link a cada prenda.</p>
+          <p className="mb-3 font-grotesk text-[13px] text-dim">Se muestran en la ficha como “Incluye”, con link a cada prenda.</p>
           <ul className="mb-3 flex flex-wrap gap-2">
             {f.includes.map((id) => {
               const p = allProducts.find((x) => x.id === id);
               return (
-                <li key={id} className="flex items-center gap-2 border border-line bg-white px-3 py-1.5 font-grotesk text-[13px]">
+                <li key={id} className="flex items-center gap-2 rounded-lg border border-edge bg-surface px-3 py-1.5 font-grotesk text-[13px]">
                   {p ? `${p.name} · ${p.variant}` : 'Producto borrado'}
-                  <button type="button" onClick={() => set({ includes: f.includes.filter((x) => x !== id) })} className="text-mute hover:text-red-700">×</button>
+                  <button type="button" onClick={() => set({ includes: f.includes.filter((x) => x !== id) })} className="text-dim hover:text-red-400">×</button>
                 </li>
               );
             })}
@@ -316,11 +316,11 @@ export function ProductForm({ product, categories, promos, allProducts, settings
           <div className="relative max-w-md">
             <input value={includeSearch} onChange={(e) => setIncludeSearch(e.target.value)} placeholder="Buscar prenda para sumar…" className={inputCls} />
             {includeResults.length > 0 && (
-              <ul className="absolute inset-x-0 z-20 border border-t-0 border-line bg-white shadow-lg">
+              <ul className="absolute inset-x-0 z-20 border border-t-0 border-edge bg-surface shadow-lg">
                 {includeResults.map((p) => (
                   <li key={p.id}>
-                    <button type="button" onClick={() => { set({ includes: [...f.includes, p.id] }); setIncludeSearch(''); }} className="block w-full px-4 py-2 text-left font-grotesk text-[14px] hover:bg-paper">
-                      {p.name} <span className="text-mute">· {p.variant}</span>
+                    <button type="button" onClick={() => { set({ includes: [...f.includes, p.id] }); setIncludeSearch(''); }} className="block w-full px-4 py-2 text-left font-grotesk text-[14px] hover:bg-canvas">
+                      {p.name} <span className="text-dim">· {p.variant}</span>
                     </button>
                   </li>
                 ))}
@@ -331,19 +331,19 @@ export function ProductForm({ product, categories, promos, allProducts, settings
       )}
 
       <details className="mt-10">
-        <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.16em] text-mute hover:text-coal">Avanzado: videos</summary>
+        <summary className="cursor-pointer font-grotesk text-micro uppercase text-dim hover:text-fg">Avanzado: videos</summary>
         <Field label="Videos (uno por línea)" hint="Rutas de archivos .mp4 en /public/videos (ej: /videos/drop.mp4). Las fotos funcionan como portada de cada video." className="mt-4">
           <textarea value={videosText} onChange={(e) => { setDirty(true); setVideosText(e.target.value); }} rows={2} className={`${inputCls} font-mono text-[13px]`} />
         </Field>
       </details>
 
       {/* barra fija */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 py-4 backdrop-blur md:px-10 lg:left-64 xl:px-14">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-edge bg-canvas/95 px-4 py-4 backdrop-blur md:px-10 lg:left-64 xl:px-14">
         <div className="flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2">
           <button onClick={submit} disabled={pending || !!uploading} className={btn.primary}>
             {pending ? 'Guardando…' : product ? 'Guardar cambios' : 'Crear producto'}
           </button>
-          <span className="font-mono text-[12px] text-mute">{totalUnits} unidades en total{dirty ? ' · sin guardar' : ''}</span>
+          <span className="font-mono text-[12px] text-dim">{totalUnits} unidades en total{dirty ? ' · sin guardar' : ''}</span>
           {product && published && (
             <Link href={`/producto/${product.slug}`} target="_blank" className={btn.link}>Ver en la tienda ↗</Link>
           )}
@@ -408,15 +408,15 @@ function SizeGroupEditor({
   };
   const total = group.sizes.reduce((a, s) => a + (stock[stockKey(group.label, s)] ?? 0), 0);
   return (
-    <div className="border border-line bg-white p-4 md:p-5">
+    <div className="rounded-lg border border-edge bg-surface p-4 md:p-5">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         {multiple ? (
-          <input value={group.label} onChange={(e) => onRename(e.target.value)} className="w-40 border border-line px-3 py-2 font-grotesk text-[14px] font-semibold" aria-label="Nombre del grupo" />
+          <input value={group.label} onChange={(e) => onRename(e.target.value)} className="w-40 border border-edge px-3 py-2 font-grotesk text-[14px] font-semibold" aria-label="Nombre del grupo" />
         ) : (
-          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-mute">Stock por talle</span>
+          <span className="font-grotesk text-micro uppercase text-dim">Stock por talle</span>
         )}
-        <span className="font-mono text-[12px] text-mute">{total} u.</span>
-        {onRemove && <button type="button" onClick={onRemove} className="ml-auto font-mono text-[11px] text-red-700 hover:underline">Quitar grupo</button>}
+        <span className="font-mono text-[12px] text-dim">{total} u.</span>
+        {onRemove && <button type="button" onClick={onRemove} className="ml-auto font-mono text-[11px] text-red-400 hover:underline">Quitar grupo</button>}
       </div>
       <div className="flex flex-wrap gap-3">
         {group.sizes.map((s, i) => {
@@ -424,9 +424,9 @@ function SizeGroupEditor({
           return (
             <div key={s} className="flex flex-col items-center">
               <div className="mb-1 flex items-center gap-1">
-                <button type="button" disabled={i === 0} onClick={() => { const a = [...group.sizes]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; onSizes(a); }} className="font-mono text-[10px] text-mute disabled:opacity-0" aria-label="Mover talle">‹</button>
+                <button type="button" disabled={i === 0} onClick={() => { const a = [...group.sizes]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; onSizes(a); }} className="font-mono text-[10px] text-dim disabled:opacity-0" aria-label="Mover talle">‹</button>
                 <span className="font-mono text-[12px] font-medium">{s}</span>
-                <button type="button" onClick={() => onSizes(group.sizes.filter((x) => x !== s))} className="font-mono text-[11px] text-mute hover:text-red-700" aria-label={`Quitar talle ${s}`}>×</button>
+                <button type="button" onClick={() => onSizes(group.sizes.filter((x) => x !== s))} className="font-mono text-[11px] text-dim hover:text-red-400" aria-label={`Quitar talle ${s}`}>×</button>
               </div>
               <input
                 type="number"
@@ -434,7 +434,7 @@ function SizeGroupEditor({
                 value={stock[k] ?? 0}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => onStock(k, Number(e.target.value))}
-                className={cls('w-16 border px-2 py-2 text-center font-mono text-[14px] focus:border-coal focus:outline-none', (stock[k] ?? 0) === 0 ? 'border-red-200 bg-red-50' : 'border-line')}
+                className={cls('w-16 border px-2 py-2 text-center font-mono text-[14px] focus:border-fg focus:outline-none', (stock[k] ?? 0) === 0 ? 'border-red-500/40 bg-red-500/10' : 'border-edge')}
               />
             </div>
           );
@@ -446,9 +446,9 @@ function SizeGroupEditor({
               onChange={(e) => setAdd(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addSize())}
               placeholder="+ talle"
-              className="w-20 border border-line px-2 py-2 font-mono text-[13px] uppercase"
+              className="w-20 border border-edge px-2 py-2 font-mono text-[13px] uppercase"
             />
-            <button type="button" onClick={addSize} className="border border-l-0 border-line px-3 font-mono text-[13px] hover:bg-paper">OK</button>
+            <button type="button" onClick={addSize} className="border border-l-0 border-edge px-3 font-mono text-[13px] hover:bg-canvas">OK</button>
           </div>
         </div>
       </div>

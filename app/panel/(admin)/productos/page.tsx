@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { readDb, isPublished } from '@/lib/db';
 import { normName, sellableStock } from '@/lib/store-types';
-import { Empty, PageHeader, btn, cls } from '@/components/panel/ui';
+import { Empty, PageHeader, btn, cls, tabCls } from '@/components/panel/ui';
 import { StockTable, type StockRow } from '@/components/panel/products/StockTable';
 import { ExportStockButton } from '@/components/panel/products/ExportStockButton';
 
@@ -75,7 +75,7 @@ export default async function ProductosPage({ searchParams }: { searchParams: { 
             <Link
               key={f.id}
               href={qs({ filtro: f.id })}
-              className={cls('border px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em]', filtro === f.id ? 'border-coal bg-coal text-paper' : 'border-coal/20 bg-white hover:border-coal')}
+              className={tabCls(filtro === f.id)}
             >
               {f.label}
             </Link>
@@ -83,11 +83,11 @@ export default async function ProductosPage({ searchParams }: { searchParams: { 
         </div>
         <form className="flex flex-wrap gap-2" action="/panel/productos">
           {filtro !== 'todos' && <input type="hidden" name="filtro" value={filtro} />}
-          <select name="cat" defaultValue={cat} className="border border-line bg-white px-3 py-2.5 font-grotesk text-[14px]">
+          <select name="cat" defaultValue={cat} className="rounded-lg border border-edge bg-surface px-3 py-2.5 font-grotesk text-[14px]">
             <option value="">Todas las categorías</option>
             {db.categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
-          <input name="q" defaultValue={searchParams.q ?? ''} placeholder="Buscar…" className="min-w-0 flex-1 border border-line bg-white px-4 py-2.5 font-grotesk text-[14px] focus:border-coal focus:outline-none xl:w-60" />
+          <input name="q" defaultValue={searchParams.q ?? ''} placeholder="Buscar…" className="min-w-0 flex-1 rounded-lg border border-edge bg-surface px-4 py-2.5 font-grotesk text-[14px] focus:border-fg focus:outline-none xl:w-60" />
           <button className={btn.outline}>Filtrar</button>
         </form>
       </div>

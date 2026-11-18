@@ -36,7 +36,7 @@ export function StockTable({ rows, lowThreshold }: { rows: StockRow[]; lowThresh
     });
 
   return (
-    <div className="border border-line bg-white">
+    <div className="rounded-lg border border-edge bg-surface">
       {rows.map((r) => (
         <Row key={r.id} row={r} lowThreshold={lowThreshold} onDirty={(d) => mark(r.id, d)} />
       ))}
@@ -63,12 +63,12 @@ function Row({ row: r, lowThreshold, onDirty }: { row: StockRow; lowThreshold: n
   };
 
   return (
-    <div className={cls('flex flex-col gap-4 border-b border-line px-4 py-4 last:border-b-0 xl:flex-row xl:items-center', dirty && 'bg-amber-50')}>
+    <div className={cls('flex flex-col gap-4 border-b border-edge px-4 py-4 last:border-b-0 xl:flex-row xl:items-center', dirty && 'bg-amber-400/10')}>
       <Link href={`/panel/productos/${r.id}`} className="flex min-w-0 items-center gap-4 xl:w-[340px] xl:shrink-0">
-        <span className="h-16 w-12 shrink-0 overflow-hidden bg-sand">{r.image && <img src={r.image} alt="" className="h-full w-full object-cover" />}</span>
+        <span className="h-16 w-12 shrink-0 overflow-hidden bg-raised">{r.image && <img src={r.image} alt="" className="h-full w-full object-cover" />}</span>
         <span className="min-w-0">
           <span className="block truncate font-grotesk text-[15px] font-semibold hover:underline">{r.name}</span>
-          <span className="block truncate font-grotesk text-[13px] text-mute">{r.variant} · {r.categoryLabel}</span>
+          <span className="block truncate font-grotesk text-[13px] text-dim">{r.variant} · {r.categoryLabel}</span>
           <span className="mt-1 flex flex-wrap items-center gap-2">
             <span className="font-mono text-[12px]">{money(r.price)}</span>
             {r.hiddenReason && <Pill tone="amber">{r.hiddenReason}</Pill>}
@@ -79,13 +79,13 @@ function Row({ row: r, lowThreshold, onDirty }: { row: StockRow; lowThreshold: n
       <div className="flex flex-1 flex-wrap gap-x-5 gap-y-3">
         {r.sizeGroups.map((g) => (
           <div key={g.label} className="flex flex-wrap items-end gap-1.5">
-            {r.sizeGroups.length > 1 && <span className="mb-2 mr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-mute">{g.label}</span>}
+            {r.sizeGroups.length > 1 && <span className="mb-2 mr-1 font-grotesk text-micro uppercase text-dim">{g.label}</span>}
             {g.sizes.map((s) => {
               const k = stockKey(g.label, s);
               const v = stock[k] ?? 0;
               return (
                 <label key={k} className="flex flex-col items-center">
-                  <span className="mb-1 font-mono text-[10px] text-mute">{s}</span>
+                  <span className="mb-1 font-mono text-[10px] text-dim">{s}</span>
                   <input
                     type="number"
                     min={0}
@@ -93,8 +93,8 @@ function Row({ row: r, lowThreshold, onDirty }: { row: StockRow; lowThreshold: n
                     onChange={(e) => set(k, Math.floor(Number(e.target.value) || 0))}
                     onFocus={(e) => e.target.select()}
                     className={cls(
-                      'w-12 border px-1 py-1.5 text-center font-mono text-[13px] tabular-nums focus:border-coal focus:outline-none',
-                      v === 0 ? 'border-red-200 bg-red-50 text-red-700' : 'border-line',
+                      'w-12 border px-1 py-1.5 text-center font-mono text-[13px] tabular-nums focus:border-fg focus:outline-none',
+                      v === 0 ? 'border-red-500/40 bg-red-500/10 text-red-400' : 'border-edge',
                     )}
                   />
                 </label>
@@ -109,7 +109,7 @@ function Row({ row: r, lowThreshold, onDirty }: { row: StockRow; lowThreshold: n
         {dirty ? (
           <>
             <button onClick={save} disabled={pending} className={btn.small}>{pending ? '…' : 'Guardar'}</button>
-            <button onClick={() => { setStock(r.stock); onDirty(false); }} className="font-mono text-[11px] text-mute hover:text-coal">Deshacer</button>
+            <button onClick={() => { setStock(r.stock); onDirty(false); }} className="font-mono text-[11px] text-dim hover:text-fg">Deshacer</button>
           </>
         ) : (
           <>
@@ -121,11 +121,11 @@ function Row({ row: r, lowThreshold, onDirty }: { row: StockRow; lowThreshold: n
                 const res = await exec(() => duplicateProduct(r.id), 'Copia creada');
                 if (res?.ok && 'id' in res) router.push(`/panel/productos/${res.id}`);
               }}
-              className="font-mono text-[11px] uppercase tracking-[0.12em] text-mute hover:text-coal"
+              className="font-grotesk text-micro uppercase text-dim hover:text-fg"
             >
               Duplicar
             </button>
-            <Link href={`/panel/productos/${r.id}`} className="font-mono text-[11px] uppercase tracking-[0.12em] hover:underline">Editar</Link>
+            <Link href={`/panel/productos/${r.id}`} className="font-grotesk text-micro uppercase hover:underline">Editar</Link>
           </>
         )}
       </div>

@@ -81,12 +81,12 @@ export function ImportView({ products, categories }: { products: P[]; categories
               Subir archivo CSV
               <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
             </label>
-            {fileName && <span className="font-mono text-[12px] text-mute">{fileName}</span>}
+            {fileName && <span className="font-mono text-[12px] text-dim">{fileName}</span>}
             {text && <button onClick={() => { setText(''); setFileName(''); }} className={btn.link}>Limpiar</button>}
           </div>
         </div>
 
-        <aside className="space-y-5 border border-line bg-white p-5">
+        <aside className="space-y-5 rounded-lg border border-edge bg-surface p-5">
           <Field label="¿Qué hacer con las cantidades?">
             <div className="space-y-2 font-grotesk text-[14px]">
               <label className="flex gap-2">
@@ -110,7 +110,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
               </select>
             </Field>
           )}
-          <div className="space-y-2 border-t border-line pt-4">
+          <div className="space-y-2 border-t border-edge pt-4">
             <button onClick={() => downloadText('planilla-modelo-narel.csv', '﻿' + TEMPLATE)} className={`${btn.small} w-full`}>Descargar planilla modelo</button>
             <button onClick={() => downloadText(`narel-stock-${new Date().toISOString().slice(0, 10)}.csv`, stockToCsv(products, categories))} className={`${btn.small} w-full`}>
               Descargar stock actual
@@ -119,17 +119,17 @@ export function ImportView({ products, categories }: { products: P[]; categories
         </aside>
       </div>
 
-      <details className="mt-6 border border-line bg-white px-5 py-4">
-        <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.16em]">Cómo armar la planilla</summary>
-        <div className="mt-3 space-y-2 font-grotesk text-[14px] leading-relaxed text-mute">
-          <p><strong className="text-coal">Columnas que entiende:</strong> Producto (obligatoria), Color, Categoría, Precio, Precio anterior, Costo, SKU, y una columna por talle (S, M, L, 40, 42…).</p>
-          <p>También sirve el formato “largo”: una fila por talle con columnas <strong className="text-coal">Producto · Color · Talle · Stock</strong>.</p>
-          <p>Los productos se reconocen por <strong className="text-coal">Producto + Color</strong> (sin importar mayúsculas ni tildes), igual que las carpetas de Fotos masivas. Las celdas vacías no cambian nada.</p>
+      <details className="mt-6 rounded-lg border border-edge bg-surface px-5 py-4">
+        <summary className="cursor-pointer font-grotesk text-micro uppercase">Cómo armar la planilla</summary>
+        <div className="mt-3 space-y-2 font-grotesk text-[14px] leading-relaxed text-dim">
+          <p><strong className="text-fg">Columnas que entiende:</strong> Producto (obligatoria), Color, Categoría, Precio, Precio anterior, Costo, SKU, y una columna por talle (S, M, L, 40, 42…).</p>
+          <p>También sirve el formato “largo”: una fila por talle con columnas <strong className="text-fg">Producto · Color · Talle · Stock</strong>.</p>
+          <p>Los productos se reconocen por <strong className="text-fg">Producto + Color</strong> (sin importar mayúsculas ni tildes), igual que las carpetas de Fotos masivas. Las celdas vacías no cambian nada.</p>
           <p>Para conjuntos usá encabezados como “Campera M” o “Baggy 42”.</p>
         </div>
       </details>
 
-      {done && <p className="mt-6 bg-emerald-100 px-5 py-4 font-grotesk text-[15px] text-emerald-900">{done}</p>}
+      {done && <p className="mt-6 bg-emerald-400/15 px-5 py-4 font-grotesk text-[15px] text-emerald-300">{done}</p>}
 
       {parsed && (
         <>
@@ -149,19 +149,19 @@ export function ImportView({ products, categories }: { products: P[]; categories
           </SectionTitle>
 
           {parsed.errors.length > 0 && (
-            <ul className="mb-4 space-y-1 bg-red-50 px-5 py-3 font-grotesk text-[13px] text-red-800">
+            <ul className="mb-4 space-y-1 bg-red-500/10 px-5 py-3 font-grotesk text-[13px] text-red-400">
               {parsed.errors.slice(0, 12).map((e) => <li key={e}>{e}</li>)}
               {parsed.errors.length > 12 && <li>…y {parsed.errors.length - 12} más</li>}
             </ul>
           )}
 
           {parsed.plan.length === 0 ? (
-            <p className="font-grotesk text-[14px] text-mute">No se encontraron filas con productos. Revisá que la primera fila tenga los títulos.</p>
+            <p className="font-grotesk text-[14px] text-dim">No se encontraron filas con productos. Revisá que la primera fila tenga los títulos.</p>
           ) : (
-            <div className="overflow-x-auto border border-line bg-white">
+            <div className="overflow-x-auto rounded-lg border border-edge bg-surface">
               <table className="w-full min-w-[720px] font-grotesk text-[14px]">
                 <thead>
-                  <tr className="border-b border-line text-left font-mono text-[10px] uppercase tracking-[0.14em] text-mute">
+                  <tr className="border-b border-edge text-left font-grotesk text-micro uppercase text-dim">
                     <th className="px-4 py-3">Fila</th>
                     <th className="px-4 py-3">Producto</th>
                     <th className="px-4 py-3">Qué pasa</th>
@@ -170,21 +170,21 @@ export function ImportView({ products, categories }: { products: P[]; categories
                 </thead>
                 <tbody>
                   {parsed.plan.map((p) => (
-                    <tr key={`${p.row}-${p.label}`} className={cls('border-b border-line align-top last:border-0', p.status === 'error' && 'bg-red-50/60')}>
-                      <td className="px-4 py-3 font-mono text-[12px] text-mute">{p.row}</td>
+                    <tr key={`${p.row}-${p.label}`} className={cls('border-b border-edge align-top last:border-0', p.status === 'error' && 'bg-red-500/5')}>
+                      <td className="px-4 py-3 font-mono text-[12px] text-dim">{p.row}</td>
                       <td className="px-4 py-3 font-semibold">{p.label}</td>
                       <td className="px-4 py-3">
                         <Pill tone={p.status === 'update' ? 'blue' : p.status === 'create' ? 'green' : p.status === 'error' ? 'red' : 'neutral'}>
                           {p.status === 'update' ? 'Actualiza' : p.status === 'create' ? 'Nuevo' : p.status === 'error' ? 'No se importa' : 'Igual'}
                         </Pill>
-                        {p.message && <p className="mt-1 text-[12px] text-mute">{p.message}</p>}
+                        {p.message && <p className="mt-1 text-[12px] text-dim">{p.message}</p>}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1.5">
-                          {p.price && <span className="bg-sand px-2 py-0.5 font-mono text-[11px]">precio {money(p.price.before)} → {money(p.price.after)}</span>}
-                          {p.status === 'create' && p.line.price && <span className="bg-sand px-2 py-0.5 font-mono text-[11px]">{money(p.line.price)}</span>}
+                          {p.price && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">precio {money(p.price.before)} → {money(p.price.after)}</span>}
+                          {p.status === 'create' && p.line.price && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">{money(p.line.price)}</span>}
                           {p.changes.map((c) => (
-                            <span key={c.key} className={cls('px-2 py-0.5 font-mono text-[11px]', c.added ? 'bg-amber-100' : 'bg-sand')}>
+                            <span key={c.key} className={cls('px-2 py-0.5 font-mono text-[11px]', c.added ? 'bg-amber-400/15' : 'bg-raised')}>
                               {c.size}: {p.status === 'create' ? c.after : `${c.before} → ${c.after}`}
                               {c.added && ' (talle nuevo)'}
                             </span>
@@ -202,7 +202,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
             <button onClick={apply} disabled={pending || !counts || counts.update + counts.create === 0} className={btn.primary}>
               {pending ? 'Guardando…' : `Aplicar ${counts ? counts.update + counts.create : 0} cambios`}
             </button>
-            {counts && counts.error > 0 && <span className="font-grotesk text-[13px] text-mute">Las filas con error se saltean.</span>}
+            {counts && counts.error > 0 && <span className="font-grotesk text-[13px] text-dim">Las filas con error se saltean.</span>}
           </div>
         </>
       )}

@@ -65,21 +65,21 @@ export default async function ResumenPage() {
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Link href="/panel/pedidos?estado=pagado" className="block hover:outline hover:outline-1 hover:outline-coal">
+        <Link href="/panel/pedidos?estado=pagado" className="block hover:outline hover:outline-1 hover:outline-fg">
           <StatCard value={toPrepare.length} label="pedidos para preparar" hint="pagados, falta despachar" tone={toPrepare.length ? 'warn' : undefined} />
         </Link>
-        <Link href="/panel/pedidos?estado=esperando_pago" className="block hover:outline hover:outline-1 hover:outline-coal">
+        <Link href="/panel/pedidos?estado=esperando_pago" className="block hover:outline hover:outline-1 hover:outline-fg">
           <StatCard value={waiting.length} label="esperando pago" hint="todavía no descuentan stock" />
         </Link>
         <StatCard value={money(monthTotal)} label="vendido este mes" hint={`${monthOrders.length} pedidos · ${monthUnits} prendas`} />
-        <Link href="/panel/arrepentimientos" className="block hover:outline hover:outline-1 hover:outline-coal">
+        <Link href="/panel/arrepentimientos" className="block hover:outline hover:outline-1 hover:outline-fg">
           <StatCard value={pendingReturns.length} label="arrepentimientos" hint="pendientes de responder" tone={pendingReturns.length ? 'bad' : undefined} />
         </Link>
       </div>
 
       {noPhotos.length > 0 && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-amber-300 bg-amber-50 px-5 py-4">
-          <p className="font-grotesk text-[15px] text-amber-900">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-amber-400/30 bg-amber-400/10 px-5 py-4">
+          <p className="font-grotesk text-[15px] text-amber-200">
             <strong>{noPhotos.length} producto{noPhotos.length === 1 ? '' : 's'} sin fotos</strong> — no aparecen en la tienda hasta que les cargues al menos una.
           </p>
           <Link href="/panel/fotos" className={btn.small}>Subir fotos</Link>
@@ -92,19 +92,19 @@ export default async function ResumenPage() {
           {restock.length === 0 ? (
             <Empty title="Todo con stock">Ningún producto tiene {low} unidades o menos.</Empty>
           ) : (
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="divide-y divide-edge border-y border-edge">
               {restock.map((p) => {
                 const n = sellableStock(p);
                 const out = p.sizeGroups.flatMap((g) => g.sizes.filter((s) => (p.stock[stockKey(g.label, s)] ?? 0) <= 0).map((s) => (p.sizeGroups.length > 1 ? `${g.label} ${s}` : s)));
                 return (
                   <li key={p.id}>
-                    <Link href={`/panel/productos/${p.id}`} className="flex items-center gap-4 py-3 hover:bg-white/60">
-                      <span className="h-16 w-12 shrink-0 overflow-hidden bg-sand">
+                    <Link href={`/panel/productos/${p.id}`} className="flex items-center gap-4 py-3 hover:bg-raised">
+                      <span className="h-16 w-12 shrink-0 overflow-hidden bg-raised">
                         {p.images[0] && <img src={p.images[0]} alt="" className="h-full w-full object-cover" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-grotesk text-[15px] font-semibold">{p.name}</span>
-                        <span className="block truncate font-grotesk text-[13px] text-mute">
+                        <span className="block truncate font-grotesk text-[13px] text-dim">
                           {p.variant} · {catLabel(p.category)}
                           {out.length > 0 && n > 0 && <> · sin {out.join(', ')}</>}
                         </span>
@@ -123,16 +123,16 @@ export default async function ResumenPage() {
           {orders.length === 0 ? (
             <Empty title="Sin pedidos todavía">Los pedidos del carrito de la web aparecen solos acá. Las ventas por WhatsApp o en el local las cargás con “+ Cargar venta”.</Empty>
           ) : (
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="divide-y divide-edge border-y border-edge">
               {orders.slice(0, 7).map((o) => (
                 <li key={o.id}>
-                  <Link href={`/panel/pedidos?q=${o.code}`} className="flex items-center gap-3 py-3 hover:bg-white/60">
+                  <Link href={`/panel/pedidos?q=${o.code}`} className="flex items-center gap-3 py-3 hover:bg-raised">
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="font-mono text-[13px] font-medium">{o.code}</span>
                         <Pill tone={statusTone(o.status)}>{ORDER_STATUS_LABEL[o.status]}</Pill>
                       </span>
-                      <span className="mt-0.5 block truncate font-grotesk text-[13px] text-mute">
+                      <span className="mt-0.5 block truncate font-grotesk text-[13px] text-dim">
                         {o.customer.name || 'Sin datos del cliente'} · {PAYMENT_LABEL[o.paymentMethod]} · {fmtDateTime(o.createdAt)}
                       </span>
                     </span>
@@ -147,12 +147,12 @@ export default async function ResumenPage() {
             <>
               <SectionTitle>Más vendidos</SectionTitle>
               <Card>
-                <ol className="divide-y divide-line">
+                <ol className="divide-y divide-edge">
                   {top.map(([id, s], i) => (
                     <li key={id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="w-5 font-mono text-[12px] text-mute">{i + 1}</span>
+                      <span className="w-5 font-mono text-[12px] text-dim">{i + 1}</span>
                       <span className="min-w-0 flex-1 truncate font-grotesk text-[14px]">
-                        <strong>{s.name}</strong> <span className="text-mute">· {s.variant}</span>
+                        <strong>{s.name}</strong> <span className="text-dim">· {s.variant}</span>
                       </span>
                       <span className="font-mono text-[12px]">{s.qty} u.</span>
                     </li>

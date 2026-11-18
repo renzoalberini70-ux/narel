@@ -19,10 +19,10 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action} className="mt-10 space-y-4">
       <input type="hidden" name="next" value={next} />
       <label className="block">
-        <span className="mb-2 block font-mono text-[11px] uppercase tracking-[0.16em] text-mute">Contraseña</span>
+        <span className="mb-2 block font-grotesk text-micro uppercase text-dim">Contraseña</span>
         <input name="password" type="password" required autoFocus autoComplete="current-password" className={inputCls} />
       </label>
-      {state.error && <p className="font-grotesk text-sm text-red-700">{state.error}</p>}
+      {state.error && <p className="font-grotesk text-sm text-red-400">{state.error}</p>}
       <Submit />
     </form>
   );

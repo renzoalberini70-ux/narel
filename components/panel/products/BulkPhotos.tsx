@@ -141,11 +141,11 @@ export function BulkPhotos({ products }: { products: P[] }) {
         onClick={() => inputRef.current?.click()}
         role="button"
         tabIndex={0}
-        className={cls('flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-16 text-center', over ? 'border-coal bg-white' : 'border-coal/25 bg-white/40 hover:bg-white')}
+        className={cls('flex cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-16 text-center', over ? 'border-fg bg-surface' : 'border-fg/25 bg-surface/60 hover:bg-raised')}
       >
         <span className="text-2xl">⇪</span>
         <p className="mt-3 font-grotesk text-[16px] font-semibold">Arrastrá la carpeta de fotos acá</p>
-        <p className="mt-1 font-grotesk text-[13px] text-mute">o tocá para elegirla · si tenés un ZIP, primero “Extraer todo”</p>
+        <p className="mt-1 font-grotesk text-[13px] text-dim">o tocá para elegirla · si tenés un ZIP, primero “Extraer todo”</p>
       </div>
       <input
         ref={inputRef}
@@ -163,9 +163,9 @@ export function BulkPhotos({ products }: { products: P[] }) {
             <p className="font-grotesk text-[15px]">
               <strong>{groups.length}</strong> carpetas · <strong>{groups.filter((g) => g.productId).length}</strong> reconocidas
             </p>
-            <div className="flex gap-1 border border-line bg-white p-1">
+            <div className="flex gap-1 rounded-lg border border-edge bg-surface p-1">
               {(['replace', 'append'] as const).map((m) => (
-                <button key={m} onClick={() => setMode(m)} className={cls('px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em]', mode === m ? 'bg-coal text-paper' : 'hover:bg-paper')}>
+                <button key={m} onClick={() => setMode(m)} className={cls('px-3 py-1.5 font-grotesk text-micro uppercase', mode === m ? 'bg-fg text-canvas' : 'hover:bg-canvas')}>
                   {m === 'replace' ? 'Reemplazar fotos' : 'Agregar al final'}
                 </button>
               ))}
@@ -173,11 +173,11 @@ export function BulkPhotos({ products }: { products: P[] }) {
             <button onClick={() => { freePreviews(); setGroups([]); }} disabled={running} className={btn.link}>Empezar de nuevo</button>
           </div>
 
-          <ul className="mt-4 divide-y divide-line border border-line bg-white">
+          <ul className="mt-4 divide-y divide-edge rounded-lg border border-edge bg-surface">
             {groups.map((g) => {
               const p = products.find((x) => x.id === g.productId);
               return (
-                <li key={g.folder} className={cls('flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center', !g.productId && 'bg-amber-50/60')}>
+                <li key={g.folder} className={cls('flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center', !g.productId && 'bg-amber-400/5')}>
                   <div className="flex shrink-0 gap-1">
                     {g.previews.map((u) => (
                       <img key={u} src={u} alt="" className="h-14 w-11 object-cover" />
@@ -185,7 +185,7 @@ export function BulkPhotos({ products }: { products: P[] }) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-grotesk text-[15px] font-semibold">📁 {g.folder}</p>
-                    <p className="font-grotesk text-[13px] text-mute">
+                    <p className="font-grotesk text-[13px] text-dim">
                       {g.files.length} foto{g.files.length === 1 ? '' : 's'}
                       {p && ` · el producto tiene ${p.images.length} ahora`}
                     </p>
@@ -194,7 +194,7 @@ export function BulkPhotos({ products }: { products: P[] }) {
                     value={g.productId}
                     disabled={running || g.state === 'done'}
                     onChange={(e) => patch(g.folder, { productId: e.target.value, auto: false })}
-                    className={cls('w-full border bg-white px-3 py-2 font-grotesk text-[14px] lg:w-80', g.productId ? 'border-line' : 'border-amber-500')}
+                    className={cls('w-full border bg-surface px-3 py-2 font-grotesk text-[14px] lg:w-80', g.productId ? 'border-edge' : 'border-amber-400/60')}
                   >
                     <option value="">— No reconocida: elegí el producto —</option>
                     {products.map((x) => (
@@ -205,7 +205,7 @@ export function BulkPhotos({ products }: { products: P[] }) {
                     {g.state === 'idle' && (g.productId ? <Pill tone={g.auto ? 'green' : 'blue'}>{g.auto ? 'Reconocida' : 'Elegida'}</Pill> : <Pill tone="amber">Se saltea</Pill>)}
                     {g.state === 'uploading' && <Pill tone="blue">Subiendo {g.message}</Pill>}
                     {g.state === 'done' && <Pill tone="green">✓ {g.message}</Pill>}
-                    {g.state === 'error' && <span className="font-grotesk text-[12px] text-red-700">{g.message}</span>}
+                    {g.state === 'error' && <span className="font-grotesk text-[12px] text-red-400">{g.message}</span>}
                   </div>
                 </li>
               );
@@ -216,7 +216,7 @@ export function BulkPhotos({ products }: { products: P[] }) {
             <button onClick={uploadAll} disabled={running || ready.length === 0} className={btn.primary}>
               {running ? 'Subiendo…' : `Subir ${totalPhotos} fotos a ${ready.length} productos`}
             </button>
-            {mode === 'replace' && <span className="font-grotesk text-[13px] text-mute">Las fotos actuales de esos productos se reemplazan.</span>}
+            {mode === 'replace' && <span className="font-grotesk text-[13px] text-dim">Las fotos actuales de esos productos se reemplazan.</span>}
           </div>
         </>
       )}

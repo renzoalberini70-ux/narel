@@ -11,8 +11,8 @@ export default async function FotosPage() {
         title="Fotos masivas"
         subtitle={
           <>
-            Arrastrá <strong className="text-coal">una carpeta</strong> que tenga <strong className="text-coal">una subcarpeta por prenda y color</strong>, con el mismo nombre que en el Excel:
-            <code className="mt-2 block font-mono text-[13px] text-coal">Fotos / Buzo Frizado GU - Negro / foto1.jpg, foto2.jpg…</code>
+            Arrastrá <strong className="text-fg">una carpeta</strong> que tenga <strong className="text-fg">una subcarpeta por prenda y color</strong>, con el mismo nombre que en el Excel:
+            <code className="mt-2 block font-mono text-[13px] text-fg">Fotos / Buzo Frizado GU - Negro / foto1.jpg, foto2.jpg…</code>
             <span className="mt-1 block">El orden de las fotos es el orden alfabético (la primera es la principal). Las fotos se achican solas al subirlas.</span>
           </>
         }
