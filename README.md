@@ -85,7 +85,7 @@ Panel para el dueño, con login. Secciones: **Resumen**, **Pedidos**, **Producto
 - **Login**: cada persona entra con su mail y contraseña (usuarios de Supabase con rol admin). Para crear uno: `npm run db:admin -- mail@narel.com UnaClaveLarga "Nombre"`. El historial de cada pedido muestra quién hizo cada cambio.
 - **Datos**: todo vive en Supabase (ver abajo). `lib/db.ts` arma lo que leen las pantallas; las escrituras están en `app/panel/actions.ts` y las reglas de stock y totales, en la base.
 - **Fotos**: se suben al bucket `products` de Supabase Storage.
-- **Pedidos web**: al tocar "Finalizar pedido por WhatsApp" el carrito registra el pedido (con código) en "Esperando pago". El stock se descuenta al marcarlo **pagado** (o despachado / entregado) y vuelve si se cancela.
+- **Pedidos web**: el carrito pide nombre, teléfono, envío (con dirección si no retira) y medio de pago, muestra el total real (descuento por transferencia/efectivo, costo de envío o envío gratis) y registra el pedido en "Esperando pago" con todos los datos. Recién ahí abre WhatsApp con el resumen y el código. Los datos se recuerdan en el navegador para la próxima compra. El stock se descuenta al marcarlo **pagado** (o despachado / entregado) y vuelve si se cancela.
 - **Conjuntos**: usan el stock de las prendas que los forman. Vender un conjunto descuenta una unidad de cada prenda; cambiar su stock desde el conjunto cambia el de la prenda.
 - **Arrepentimiento**: página pública `/arrepentimiento` (link en el footer, obligatorio por Res. 424/2020). Las solicitudes llegan al panel.
 - Stock por talle: si un talle llega a 0 se muestra tachado; si todo llega a 0, "Agotado". Productos sin fotos, ocultos o de una categoría oculta no aparecen en la tienda.
