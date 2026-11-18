@@ -12,8 +12,14 @@ npm run db:start      # levanta Supabase local + aplica migraciones + seed
 npx supabase status   # muestra URL y publishable key → copialas a .env.local
 npm run db:reset      # borra todo y vuelve a aplicar migraciones + seed
 npm run db:types      # regenera lib/supabase/types.ts después de cambiar el esquema
+npm run db:test       # tests de permisos y pedidos (pgTAP, supabase/tests/)
+npm run db:lint       # revisa funciones y políticas
+npm run db:admin -- admin@narel.local narel-admin-local "Admin local"   # usuario para entrar al panel
 npm run db:stop
 ```
+
+Después de cada `db:reset` hay que volver a crear el admin local (el reset borra los usuarios).
+Studio local: http://127.0.0.1:55323 · mails de Auth (invitaciones, reset de clave): http://127.0.0.1:55324
 
 Los puertos locales son **553xx** (API `55321`, DB `55322`, Studio `55323`) para no chocar con otros proyectos.
 
@@ -27,12 +33,22 @@ npx supabase db push --include-seed      # SOLO la primera vez, para cargar los 
 npm run db:types:remote
 ```
 
-En el dashboard: **Authentication → Sign In / Providers → desactivar "Allow new users to sign up"**. Los admins se invitan
-desde **Authentication → Users → Invite user**, y después se les da el rol:
+En el dashboard: **Authentication → Sign In / Providers → desactivar "Allow new users to sign up"**.
+
+Admins del panel (crea el usuario o le cambia la clave, y le da el rol):
+
+```bash
+# la secret key: Dashboard → Project Settings → API Keys. Solo en la terminal, nunca en el repo.
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY=sb_secret_xxx npm run db:admin -- mail@del-admin.com UnaClaveLarga "Nombre"
+```
+
+También se puede invitar desde **Authentication → Users → Invite user** y después darle el rol:
 
 ```sql
 update public.profiles set role = 'admin' where email = 'mail@del-admin.com';
 ```
+
+Siempre tiene que quedar al menos un admin activo: la base no deja sacar el rol (ni desactivar) al último.
 
 ## Tablas
 
@@ -55,6 +71,16 @@ Storage: bucket público **`products`**, rutas `products/<slug>/<archivo>`. Solo
 - **Visitante (anon):** lee categorías, promos, productos, medios, talles y conjuntos **activos**, y `store_settings`. Nada más.
 - **Admin:** todo el catálogo y la configuración; ve y edita contacto/envío/notas de los pedidos.
 - **Estado, montos y stock de un pedido** no se editan directo: solo por las funciones de abajo.
+
+## Tiempo real
+
+`orders` y `order_items` están publicados en Realtime (solo los admins reciben los cambios, por RLS):
+
+```ts
+supabase.channel('pedidos')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (p) => { /* refrescar lista */ })
+  .subscribe();
+```
 
 ## Funciones (RPC)
 

@@ -11,6 +11,9 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "db:lint": "supabase db lint --level warning",
+    "db:admin": "node scripts/create-admin.mjs",
     "db:push": "supabase db push",
     "db:types": "supabase gen types typescript --local > lib/supabase/types.ts",
     "db:types:remote": "supabase gen types typescript --linked > lib/supabase/types.ts"
