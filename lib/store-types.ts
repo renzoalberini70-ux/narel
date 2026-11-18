@@ -260,5 +260,26 @@ export const normName = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
+/** Prenda que se puede sumar a un conjunto: el conjunto usa sus talles y su stock. */
+export type SetCandidate = { id: string; name: string; variant: string; image?: string; categoryLabel: string; sizes: string[]; stock: Record<string, number> };
+
+/** Prendas que se pueden sumar a un conjunto (formulario de producto del panel). */
+export function setCandidates(products: DbProduct[], categories: CategoryDef[]): SetCandidate[] {
+  return products
+    .filter((p) => !p.includes?.length && p.sizeGroups.length === 1)
+    .map((p) => {
+      const g = p.sizeGroups[0];
+      return {
+        id: p.id,
+        name: p.name,
+        variant: p.variant,
+        image: p.images[0],
+        categoryLabel: categories.find((c) => c.id === p.category)?.label ?? 'Prenda',
+        sizes: g.sizes,
+        stock: Object.fromEntries(g.sizes.map((s) => [s, p.stock[stockKey(g.label, s)] ?? 0])),
+      };
+    });
+}
+
 /** Nombre completo para Excel / carpetas de fotos: "Nombre - Variante". */
 export const fullName = (p: { name: string; variant: string }) => (p.variant ? `${p.name} - ${p.variant}` : p.name);

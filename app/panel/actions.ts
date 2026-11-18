@@ -1,22 +1,19 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
-import { mutateDb, newId, randomCode } from '@/lib/db';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { STORE_TAG, readDb } from '@/lib/db';
 import { requireAdmin } from '@/lib/admin/session';
-import { SESSION_COOKIE, SESSION_DAYS, checkPassword, sessionToken } from '@/lib/admin/auth';
+import { createClient } from '@/lib/supabase/server';
+import { SUPABASE_URL } from '@/lib/supabase/env';
 import { rateLimit } from '@/lib/rate-limit';
-import { buildItems, changeStatus, log, moveStock, nowIso, recalc, type ItemInput } from '@/lib/admin/orders';
+import type { ItemInput } from '@/lib/admin/orders';
 import { planImport, type ImportLine, type ImportOptions } from '@/lib/admin/importer';
 import {
-  DISCOUNTED_PAYMENTS,
   ORDER_STATUS_LABEL,
   RETURN_STATUS_LABEL,
   slugify,
   stockKey,
-  type CategoryDef,
-  type Db,
   type DbProduct,
   type Order,
   type OrderOrigin,
@@ -31,11 +28,14 @@ import {
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-/** Corre una acción del panel: verifica sesión, captura errores y refresca tienda + panel. */
-async function run<T extends object>(fn: () => Promise<T>): Promise<ActionResult<T>> {
-  await requireAdmin();
+type Sb = Awaited<ReturnType<typeof requireAdmin>>['supabase'];
+
+/** Corre una acción del panel: verifica que sea admin, captura errores y refresca tienda + panel. */
+async function run<T extends object>(fn: (sb: Sb) => Promise<T>): Promise<ActionResult<T>> {
+  const { supabase } = await requireAdmin();
   try {
-    const r = await fn();
+    const r = await fn(supabase);
+    revalidateTag(STORE_TAG);
     revalidatePath('/', 'layout');
     return { ok: true, ...r };
   } catch (e) {
@@ -43,43 +43,45 @@ async function run<T extends object>(fn: () => Promise<T>): Promise<ActionResult
   }
 }
 
+/** Corta con el mensaje de la base (ya viene en castellano) si la operación falló. */
+function must<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data;
+}
+
 const str = (v: unknown, max = 500) => String(v ?? '').trim().slice(0, max);
 const money = (v: unknown) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) && n >= 0 ? n : 0;
 };
-const findProduct = (db: Db, id: string) => {
-  const p = db.products.find((x) => x.id === id);
-  if (!p) throw new Error('El producto no existe (¿lo borraron?)');
-  return p;
-};
-const findOrder = (db: Db, id: string) => {
-  const o = db.orders.find((x) => x.id === id);
-  if (!o) throw new Error('El pedido no existe');
-  return o;
-};
+
+/** Fotos y videos válidos: archivos del sitio (/images/...) o del bucket de Supabase. */
+const STORAGE_PREFIX = `${SUPABASE_URL}/storage/v1/object/public/`;
+const isMediaUrl = (u: unknown): u is string => typeof u === 'string' && (u.startsWith('/') || u.startsWith(STORAGE_PREFIX));
 
 // ── sesión ──────────────────────────────────────────────────
 
 export async function login(_prev: { error: string }, form: FormData): Promise<{ error: string }> {
   if (!rateLimit('login', 8, 10 * 60 * 1000)) return { error: 'Demasiados intentos. Esperá unos minutos.' };
-  const ok = await checkPassword(String(form.get('password') ?? ''));
-  if (!ok) return { error: 'Contraseña incorrecta' };
-  const token = await sessionToken();
-  if (!token) return { error: 'Falta configurar ADMIN_PASSWORD en el servidor' };
-  cookies().set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: SESSION_DAYS * 86400,
-  });
+  const email = str(form.get('email'), 160);
+  const password = String(form.get('password') ?? '');
+  if (!email || !password) return { error: 'Completá mail y contraseña' };
+
+  const supabase = createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: 'Mail o contraseña incorrectos' };
+
+  const { data: isAdmin } = await supabase.rpc('is_admin');
+  if (!isAdmin) {
+    await supabase.auth.signOut();
+    return { error: 'Tu usuario no tiene permiso para entrar al panel' };
+  }
   const next = String(form.get('next') ?? '');
   redirect(next.startsWith('/panel') ? next : '/panel');
 }
 
 export async function logout() {
-  cookies().delete(SESSION_COOKIE);
+  await createClient().auth.signOut();
   redirect('/panel/login');
 }
 
@@ -107,317 +109,310 @@ export type ProductInput = {
   includes: string[];
 };
 
-function uniqueSlug(db: Db, base: string, selfId?: string) {
-  const root = slugify(base) || 'producto';
-  let slug = root;
-  let n = 2;
-  while (db.products.some((p) => p.slug === slug && p.id !== selfId)) slug = `${root}-${n++}`;
-  return slug;
+function cleanGroups(groups: SizeGroupDef[], isSet: boolean): SizeGroupDef[] {
+  const out = (groups ?? []).map((g) => ({
+    label: str(g.label, 30) || 'Talle',
+    sizes: Array.from(new Set((g.sizes ?? []).map((s) => str(s, 12).toUpperCase()).filter(Boolean))),
+  }));
+  if (isSet) return out; // en un conjunto los talles salen de cada prenda: solo importan los nombres
+  const filled = out.filter((g) => g.sizes.length > 0);
+  if (filled.length === 0) throw new Error('Cargá al menos un talle');
+  if (new Set(filled.map((g) => g.label)).size !== filled.length) throw new Error('Hay dos grupos de talles con el mismo nombre');
+  return filled;
 }
 
-function cleanGroups(groups: SizeGroupDef[]): SizeGroupDef[] {
-  const out = (groups ?? [])
-    .map((g) => ({
-      label: str(g.label, 30) || 'Talle',
-      sizes: Array.from(new Set((g.sizes ?? []).map((s) => str(s, 12).toUpperCase()).filter(Boolean))),
-    }))
-    .filter((g) => g.sizes.length > 0);
-  if (out.length === 0) throw new Error('Cargá al menos un talle');
-  if (new Set(out.map((g) => g.label)).size !== out.length) throw new Error('Hay dos grupos de talles con el mismo nombre');
-  return out;
+/** Arma lo que recibe admin_save_product() en la base. */
+function productPayload(input: ProductInput) {
+  const name = str(input.name, 120);
+  if (!name) throw new Error('Falta el nombre');
+  if (!money(input.price)) throw new Error('Falta el precio');
+  const isSet = (input.includes ?? []).length > 0;
+  const variant = str(input.variant, 120);
+  return {
+    id: input.id || null,
+    name,
+    variant,
+    slugBase: slugify(`${name} ${variant}`),
+    category: input.category,
+    addedAt: input.addedAt || null,
+    description: str(input.description, 3000),
+    details: (input.details ?? []).map((d) => str(d, 200)).filter(Boolean),
+    price: money(input.price),
+    compareAt: input.compareAt ? money(input.compareAt) : null,
+    cost: input.cost ? money(input.cost) : null,
+    installments: input.installments ? Math.floor(Number(input.installments)) : null,
+    promoId: input.promoId || null,
+    sku: str(input.sku, 60),
+    visible: !!input.visible,
+    images: (input.images ?? []).map((s) => str(s, 500)).filter(isMediaUrl),
+    videos: (input.videos ?? []).map((s) => str(s, 500)).filter(isMediaUrl),
+    sizeGroups: cleanGroups(input.sizeGroups, isSet),
+    stock: input.stock ?? {},
+    includes: input.includes ?? [],
+  };
+}
+
+/** Producto de la base → formulario (para duplicar e importar). */
+function toInput(p: DbProduct): ProductInput {
+  return {
+    id: p.id,
+    name: p.name,
+    variant: p.variant,
+    category: p.category,
+    addedAt: p.addedAt,
+    description: p.description,
+    details: p.details ?? [],
+    price: p.price,
+    compareAt: p.compareAt ?? null,
+    cost: p.cost ?? null,
+    installments: p.installments ?? null,
+    promoId: p.promoId ?? null,
+    sku: p.sku ?? '',
+    visible: p.visible,
+    images: p.images,
+    videos: p.videos ?? [],
+    sizeGroups: p.sizeGroups.map((g) => ({ label: g.label, sizes: [...g.sizes] })),
+    stock: { ...p.stock },
+    includes: p.includes ?? [],
+  };
 }
 
 export async function saveProduct(input: ProductInput) {
-  return run(async () => {
-    const name = str(input.name, 120);
-    if (!name) throw new Error('Falta el nombre');
-    const price = money(input.price);
-    if (!price) throw new Error('Falta el precio');
-    const sizeGroups = cleanGroups(input.sizeGroups);
-    const stock: StockMap = {};
-    for (const g of sizeGroups) for (const s of g.sizes) {
-      const k = stockKey(g.label, s);
-      stock[k] = Math.max(0, Math.floor(Number(input.stock?.[k] ?? 0)) || 0);
-    }
-    const compareAt = input.compareAt ? money(input.compareAt) : 0;
-    const installments = input.installments ? Math.min(24, Math.max(0, Math.floor(Number(input.installments)))) : 0;
-
-    return mutateDb((db) => {
-      if (!db.categories.some((c) => c.id === input.category)) throw new Error('Elegí una categoría');
-      const now = nowIso();
-      const existing = input.id ? findProduct(db, input.id) : undefined;
-      const variant = str(input.variant, 120);
-      const data: DbProduct = {
-        id: existing?.id ?? `p-${randomCode(6).toLowerCase()}`,
-        slug: existing && existing.name === name && existing.variant === variant ? existing.slug : uniqueSlug(db, `${name} ${variant}`, existing?.id),
-        name,
-        variant,
-        description: str(input.description, 3000),
-        details: (input.details ?? []).map((d) => str(d, 200)).filter(Boolean),
-        category: input.category,
-        price,
-        ...(compareAt > price ? { compareAt } : {}),
-        ...(installments > 1 ? { installments } : {}),
-        ...(input.cost ? { cost: money(input.cost) } : {}),
-        ...(input.promoId && db.promos.some((p) => p.id === input.promoId) ? { promoId: input.promoId } : {}),
-        ...(str(input.sku, 60) ? { sku: str(input.sku, 60) } : {}),
-        images: (input.images ?? []).map((s) => str(s, 300)).filter((s) => s.startsWith('/')),
-        ...(input.videos?.length ? { videos: input.videos.map((s) => str(s, 300)).filter((s) => s.startsWith('/')) } : {}),
-        ...(existing?.model3d ? { model3d: existing.model3d } : {}),
-        sizeGroups,
-        stock,
-        ...(input.includes?.length ? { includes: input.includes.filter((id) => db.products.some((p) => p.id === id)) } : {}),
-        addedAt: input.addedAt ? new Date(`${input.addedAt.slice(0, 10)}T12:00:00-03:00`).toISOString() : existing?.addedAt ?? now,
-        visible: !!input.visible,
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-      };
-      if (existing) Object.keys(existing).forEach((k) => delete (existing as Record<string, unknown>)[k]);
-      if (existing) Object.assign(existing, data);
-      else db.products.unshift(data);
-      return { id: data.id, slug: data.slug };
-    });
+  return run(async (sb) => {
+    const r = must(await sb.rpc('admin_save_product', { p: productPayload(input) })) as { id: string; slug: string };
+    return { id: r.id, slug: r.slug };
   });
 }
 
 export async function deleteProduct(id: string) {
-  return run(async () =>
-    mutateDb((db) => {
-      findProduct(db, id);
-      db.products = db.products.filter((p) => p.id !== id);
-      db.products.forEach((p) => p.includes && (p.includes = p.includes.filter((x) => x !== id)));
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.rpc('admin_delete_product', { p_product_id: id }));
+    return {};
+  });
 }
 
 export async function duplicateProduct(id: string) {
-  return run(async () =>
-    mutateDb((db) => {
-      const src = findProduct(db, id);
-      const now = nowIso();
-      const copy: DbProduct = {
-        ...structuredClone(src),
-        id: `p-${randomCode(6).toLowerCase()}`,
-        variant: `${src.variant} (copia)`,
-        slug: uniqueSlug(db, `${src.name} ${src.variant} copia`),
-        images: [],
-        videos: undefined,
-        stock: Object.fromEntries(Object.keys(src.stock).map((k) => [k, 0])),
-        visible: false,
-        addedAt: now,
-        createdAt: now,
-        updatedAt: now,
-      };
-      db.products.splice(db.products.indexOf(src) + 1, 0, copy);
-      return { id: copy.id };
-    }),
-  );
+  return run(async (sb) => {
+    const db = await readDb();
+    const src = db.products.find((p) => p.id === id);
+    if (!src) throw new Error('El producto no existe (¿lo borraron?)');
+    const copy = toInput(src);
+    const isSet = copy.includes.length > 0;
+    const r = must(
+      await sb.rpc('admin_save_product', {
+        p: {
+          ...productPayload({
+            ...copy,
+            id: undefined,
+            variant: `${src.variant} (copia)`,
+            addedAt: new Date().toISOString(),
+            images: [],
+            videos: [],
+            visible: false,
+            // la copia de una prenda arranca sin stock; un conjunto comparte el de sus prendas
+            stock: isSet ? {} : Object.fromEntries(Object.keys(src.stock).map((k) => [k, 0])),
+          }),
+          slugBase: slugify(`${src.name} ${src.variant} copia`),
+        },
+      }),
+    ) as { id: string };
+    return { id: r.id };
+  });
 }
 
 export async function updateStock(id: string, stock: StockMap) {
-  return run(async () =>
-    mutateDb((db) => {
-      const p = findProduct(db, id);
-      for (const g of p.sizeGroups) for (const s of g.sizes) {
-        const k = stockKey(g.label, s);
-        if (k in stock) p.stock[k] = Math.max(0, Math.floor(Number(stock[k])) || 0);
-      }
-      p.updatedAt = nowIso();
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.rpc('admin_update_stock', { p_product_id: id, p_stock: stock }));
+    return {};
+  });
 }
 
 export async function setProductVisible(id: string, visible: boolean) {
-  return run(async () =>
-    mutateDb((db) => {
-      const p = findProduct(db, id);
-      p.visible = visible;
-      p.updatedAt = nowIso();
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.from('products').update({ active: visible }).eq('id', id));
+    return {};
+  });
 }
 
 export async function setProductImages(id: string, urls: string[], mode: 'replace' | 'append') {
-  return run(async () =>
-    mutateDb((db) => {
-      const p = findProduct(db, id);
-      const clean = urls.filter((u) => typeof u === 'string' && u.startsWith('/media/'));
-      p.images = mode === 'replace' ? clean : [...p.images, ...clean];
-      p.updatedAt = nowIso();
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.rpc('admin_set_product_images', { p_product_id: id, p_urls: urls.filter(isMediaUrl), p_mode: mode }));
+    return {};
+  });
 }
 
 // ── importar stock ──────────────────────────────────────────
 
 export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
-  return run(async () =>
-    mutateDb((db) => {
-      const plan = planImport(lines, db.products, db.categories, opts);
-      let updated = 0;
-      let created = 0;
-      const now = nowIso();
-      for (const item of plan) {
-        if (item.status === 'update' && item.productId) {
-          const p = findProduct(db, item.productId);
-          for (const c of item.changes) {
-            if (c.added) {
-              const [group, size] = c.key.split('|');
-              const g = p.sizeGroups.find((x) => x.label === group);
-              if (g && !g.sizes.includes(size)) g.sizes.push(size);
-            }
-            p.stock[c.key] = c.after;
+  return run(async (sb) => {
+    const db = await readDb();
+    const plan = planImport(lines, db.products, db.categories, opts);
+    const list: ReturnType<typeof productPayload>[] = [];
+    let updated = 0;
+    let created = 0;
+
+    for (const item of plan) {
+      if (item.status === 'update' && item.productId) {
+        const src = db.products.find((p) => p.id === item.productId);
+        if (!src) continue;
+        const p = toInput(src);
+        for (const c of item.changes) {
+          if (c.added) {
+            const [group, size] = c.key.split('|');
+            const g = p.sizeGroups.find((x) => x.label === group);
+            if (g && !g.sizes.includes(size)) g.sizes.push(size);
           }
-          if (item.price) p.price = item.price.after;
-          if (item.line.compareAt) p.compareAt = item.line.compareAt;
-          if (item.line.cost) p.cost = item.line.cost;
-          if (item.line.sku) p.sku = item.line.sku;
-          p.updatedAt = now;
-          updated++;
+          p.stock[c.key] = c.after;
         }
-        if (item.status === 'create' && item.categoryId) {
-          const cat = db.categories.find((c) => c.id === item.categoryId)!;
-          const lineSizes = item.changes.map((c) => c.size.toUpperCase());
-          const sizes = [...cat.sizes.filter((s) => lineSizes.includes(s.toUpperCase()) || lineSizes.length === 0), ...lineSizes.filter((s) => !cat.sizes.map((x) => x.toUpperCase()).includes(s))];
-          const stock: StockMap = {};
-          for (const s of sizes) stock[stockKey('Talle', s)] = item.changes.find((c) => c.size.toUpperCase() === s.toUpperCase())?.after ?? 0;
-          db.products.unshift({
-            id: `p-${randomCode(6).toLowerCase()}`,
-            slug: uniqueSlug(db, `${item.line.name} ${item.line.variant}`),
+        if (item.price) p.price = item.price.after;
+        if (item.line.compareAt) p.compareAt = item.line.compareAt;
+        if (item.line.cost) p.cost = item.line.cost;
+        if (item.line.sku) p.sku = item.line.sku;
+        list.push(productPayload(p));
+        updated++;
+      }
+      if (item.status === 'create' && item.categoryId) {
+        const cat = db.categories.find((c) => c.id === item.categoryId)!;
+        const lineSizes = item.changes.map((c) => c.size.toUpperCase());
+        const sizes = [
+          ...cat.sizes.filter((s) => lineSizes.includes(s.toUpperCase()) || lineSizes.length === 0),
+          ...lineSizes.filter((s) => !cat.sizes.map((x) => x.toUpperCase()).includes(s)),
+        ];
+        const stock: StockMap = {};
+        for (const s of sizes) stock[stockKey('Talle', s)] = item.changes.find((c) => c.size.toUpperCase() === s.toUpperCase())?.after ?? 0;
+        list.push(
+          productPayload({
             name: item.line.name,
             variant: item.line.variant,
-            description: '',
             category: cat.id,
+            addedAt: '',
+            description: '',
+            details: [],
             price: item.line.price ?? 0,
-            ...(item.line.compareAt ? { compareAt: item.line.compareAt } : {}),
-            ...(item.line.cost ? { cost: item.line.cost } : {}),
-            ...(item.line.sku ? { sku: item.line.sku } : {}),
+            compareAt: item.line.compareAt ?? null,
+            cost: item.line.cost ?? null,
+            installments: db.settings.maxInstallments > 1 ? db.settings.maxInstallments : null,
+            sku: item.line.sku ?? '',
+            visible: true,
             images: [],
+            videos: [],
             sizeGroups: [{ label: 'Talle', sizes }],
             stock,
-            addedAt: now,
-            visible: true,
-            createdAt: now,
-            updatedAt: now,
-          });
-          created++;
-        }
+            includes: [],
+          }),
+        );
+        created++;
       }
-      return { updated, created };
-    }),
-  );
+    }
+    // todo junto: si un producto falla, no se guarda ninguno
+    if (list.length) must(await sb.rpc('admin_save_products', { p_list: list }));
+    return { updated, created };
+  });
 }
 
 // ── secciones / categorías ──────────────────────────────────
 
 export async function setCategoryVisible(id: string, visible: boolean) {
-  return run(async () =>
-    mutateDb((db) => {
-      const c = db.categories.find((x) => x.id === id);
-      if (!c) throw new Error('La categoría no existe');
-      c.visible = visible;
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    const r = must(await sb.from('categories').update({ active: visible }).eq('slug', id).select('id'));
+    if (!r?.length) throw new Error('La categoría no existe');
+    return {};
+  });
 }
 
 export async function saveCategory(input: { id?: string; label: string; sizes: string[] }) {
-  return run(async () =>
-    mutateDb((db) => {
-      const label = str(input.label, 40);
-      if (!label) throw new Error('Falta el nombre de la categoría');
-      const sizes = Array.from(new Set((input.sizes ?? []).map((s) => str(s, 12).toUpperCase()).filter(Boolean)));
-      if (input.id) {
-        const c = db.categories.find((x) => x.id === input.id);
-        if (!c) throw new Error('La categoría no existe');
-        c.label = label;
-        c.sizes = sizes;
-        return {};
-      }
-      const id = slugify(label);
-      if (!id) throw new Error('Nombre inválido');
-      if (db.categories.some((c) => c.id === id)) throw new Error('Ya existe una categoría con ese nombre');
-      const cat: CategoryDef = { id, label, visible: true, sizes };
-      db.categories.push(cat);
+  return run(async (sb) => {
+    const label = str(input.label, 40);
+    if (!label) throw new Error('Falta el nombre de la categoría');
+    const sizes = Array.from(new Set((input.sizes ?? []).map((s) => str(s, 12).toUpperCase()).filter(Boolean)));
+    if (input.id) {
+      const r = must(await sb.from('categories').update({ name: label, default_sizes: sizes }).eq('slug', input.id).select('id'));
+      if (!r?.length) throw new Error('La categoría no existe');
       return {};
-    }),
-  );
+    }
+    const slug = slugify(label);
+    if (!slug) throw new Error('Nombre inválido');
+    const { data: last } = await sb.from('categories').select('position').order('position', { ascending: false }).limit(1).maybeSingle();
+    const { error } = await sb.from('categories').insert({ slug, name: label, default_sizes: sizes, position: (last?.position ?? 0) + 1 });
+    if (error) throw new Error(error.code === '23505' ? 'Ya existe una categoría con ese nombre' : error.message);
+    return {};
+  });
 }
 
 export async function moveCategory(id: string, dir: -1 | 1) {
-  return run(async () =>
-    mutateDb((db) => {
-      const i = db.categories.findIndex((c) => c.id === id);
-      const j = i + dir;
-      if (i < 0 || j < 0 || j >= db.categories.length) return {};
-      [db.categories[i], db.categories[j]] = [db.categories[j], db.categories[i]];
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.rpc('admin_move_category', { p_slug: id, p_dir: dir }));
+    return {};
+  });
 }
 
 export async function deleteCategory(id: string) {
-  return run(async () =>
-    mutateDb((db) => {
-      const n = db.products.filter((p) => p.category === id).length;
-      if (n > 0) throw new Error(`Tiene ${n} producto${n === 1 ? '' : 's'}: movelos a otra categoría antes de borrarla`);
-      db.categories = db.categories.filter((c) => c.id !== id);
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    const { data: cat } = await sb.from('categories').select('id').eq('slug', id).maybeSingle();
+    if (!cat) throw new Error('La categoría no existe');
+    const { count } = await sb.from('products').select('id', { count: 'exact', head: true }).eq('category_id', cat.id);
+    if (count) throw new Error(`Tiene ${count} producto${count === 1 ? '' : 's'}: movelos a otra categoría antes de borrarla`);
+    must(await sb.from('categories').delete().eq('id', cat.id));
+    return {};
+  });
 }
 
 export async function savePromos(promos: PromoDef[]) {
-  return run(async () =>
-    mutateDb((db) => {
-      for (const input of promos) {
-        const p = db.promos.find((x) => x.id === input.id);
-        if (!p) continue;
-        p.title = str(input.title, 40) || p.title;
-        p.kicker = str(input.kicker, 80);
-        p.qty = Math.max(1, Math.floor(Number(input.qty)) || 2);
-        p.total = money(input.total) || p.total;
-        p.visible = !!input.visible;
-      }
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    const { data: current } = await sb.from('promos').select('slug, title, total');
+    for (const input of promos) {
+      const p = current?.find((x) => x.slug === input.id);
+      if (!p) continue;
+      must(
+        await sb
+          .from('promos')
+          .update({
+            title: str(input.title, 40) || p.title,
+            kicker: str(input.kicker, 80),
+            qty: Math.max(2, Math.floor(Number(input.qty)) || 2),
+            total: money(input.total) || Number(p.total),
+            active: !!input.visible,
+          })
+          .eq('slug', input.id),
+      );
+    }
+    return {};
+  });
 }
 
 // ── configuración ───────────────────────────────────────────
 
 export async function saveSettings(input: Settings) {
-  return run(async () =>
-    mutateDb((db) => {
-      const pct = Number(input.transferDiscount);
-      if (!(pct >= 0 && pct < 0.9)) throw new Error('El descuento por transferencia tiene que estar entre 0% y 90%');
-      const wa = str(input.whatsappNumber, 20).replace(/\D/g, '');
-      if (wa.length < 10) throw new Error('El número de WhatsApp tiene que ir con código de país, sin + ni espacios (ej: 5493425903077)');
-      const methods = (input.shippingMethods ?? [])
-        .map((m) => ({ id: str(m.id, 30) || slugify(m.label) || randomCode(4), label: str(m.label, 40), price: money(m.price), ...(m.pickup ? { pickup: true } : {}) }))
-        .filter((m) => m.label);
-      db.settings = {
-        transferDiscount: Math.round(pct * 1000) / 1000,
-        freeShippingFrom: money(input.freeShippingFrom),
-        maxInstallments: Math.max(1, Math.min(24, Math.floor(Number(input.maxInstallments)) || 1)),
-        newDays: Math.max(0, Math.min(365, Math.floor(Number(input.newDays)) || 0)),
-        lowStockThreshold: Math.max(0, Math.min(100, Math.floor(Number(input.lowStockThreshold)) || 0)),
-        whatsappNumber: wa,
-        whatsappDisplay: str(input.whatsappDisplay, 40) || `+${wa}`,
-        instagramUrl: str(input.instagramUrl, 200),
-        instagramHandle: str(input.instagramHandle, 60),
-        announcements: (input.announcements ?? []).map((a) => str(a, 120)).filter(Boolean).slice(0, 20),
-        shippingMethods: methods,
-        transferInfo: str(input.transferInfo, 600),
-        ownerName: str(input.ownerName, 60) || 'Narel',
-      };
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    const pct = Number(input.transferDiscount);
+    if (!(pct >= 0 && pct < 0.9)) throw new Error('El descuento por transferencia tiene que estar entre 0% y 90%');
+    const wa = str(input.whatsappNumber, 20).replace(/\D/g, '');
+    if (wa.length < 10) throw new Error('El número de WhatsApp tiene que ir con código de país, sin + ni espacios (ej: 5493425903077)');
+    const methods = (input.shippingMethods ?? [])
+      .map((m) => ({ id: str(m.id, 30) || slugify(m.label) || Math.random().toString(36).slice(2, 6), label: str(m.label, 40), price: money(m.price), ...(m.pickup ? { pickup: true } : {}) }))
+      .filter((m) => m.label);
+    must(
+      await sb
+        .from('store_settings')
+        .update({
+          transfer_discount: Math.round(pct * 1000) / 1000,
+          free_shipping_from: money(input.freeShippingFrom),
+          max_installments: Math.max(1, Math.min(24, Math.floor(Number(input.maxInstallments)) || 1)),
+          new_days: Math.max(0, Math.min(365, Math.floor(Number(input.newDays)) || 0)),
+          low_stock_threshold: Math.max(0, Math.min(100, Math.floor(Number(input.lowStockThreshold)) || 0)),
+          whatsapp_number: wa,
+          whatsapp_display: str(input.whatsappDisplay, 40) || `+${wa}`,
+          instagram_url: str(input.instagramUrl, 200),
+          instagram_handle: str(input.instagramHandle, 60),
+          announcements: (input.announcements ?? []).map((a) => str(a, 120)).filter(Boolean).slice(0, 20),
+          shipping_methods: methods,
+          transfer_info: str(input.transferInfo, 600),
+          owner_name: str(input.ownerName, 60) || 'Narel',
+        })
+        .eq('id', true),
+    );
+    return {};
+  });
 }
 
 // ── pedidos ─────────────────────────────────────────────────
@@ -436,158 +431,63 @@ export type OrderInput = {
   internalNote: string;
 };
 
-function applyOrderInput(db: Db, o: Order, input: OrderInput) {
-  const method = db.settings.shippingMethods.find((m) => m.id === input.shipping?.methodId);
-  o.origin = (['web', 'whatsapp', 'instagram', 'local'] as const).includes(input.origin) ? input.origin : 'whatsapp';
-  o.paymentMethod = (['a_definir', 'transferencia', 'efectivo', 'mercadopago', 'tarjeta'] as const).includes(input.paymentMethod) ? input.paymentMethod : 'a_definir';
-  o.customer = {
-    name: str(input.customer?.name, 120),
-    phone: str(input.customer?.phone, 40),
-    email: str(input.customer?.email, 160),
-    dni: str(input.customer?.dni, 20),
-  };
-  o.shipping = {
-    methodId: method?.id ?? '',
-    methodLabel: method?.label ?? '',
-    pickup: !!method?.pickup,
-    address: str(input.shipping?.address, 200),
-    city: str(input.shipping?.city, 80),
-    province: str(input.shipping?.province, 80),
-    zip: str(input.shipping?.zip, 12),
-    cost: method?.pickup ? 0 : money(input.shipping?.cost),
-    tracking: str(input.shipping?.tracking, 80),
-  };
-  o.discountPct =
-    input.discountPct == null
-      ? DISCOUNTED_PAYMENTS.includes(o.paymentMethod) ? db.settings.transferDiscount : 0
-      : Math.min(0.9, Math.max(0, Number(input.discountPct) || 0));
-  o.extraDiscount = money(input.extraDiscount);
-  o.note = str(input.note, 1000);
-  o.internalNote = str(input.internalNote, 2000);
-  recalc(o);
-}
-
 export async function createOrder(input: OrderInput) {
-  return run(async () =>
-    mutateDb((db) => {
-      const now = nowIso();
-      let code = randomCode();
-      while (db.orders.some((o) => o.code === code)) code = randomCode();
-      const o: Order = {
-        id: newId(),
-        code,
-        createdAt: now,
-        updatedAt: now,
-        origin: 'whatsapp',
-        status: 'esperando_pago',
-        paymentMethod: 'a_definir',
-        customer: { name: '', phone: '', email: '', dni: '' },
-        shipping: { methodId: '', methodLabel: '', pickup: false, address: '', city: '', province: '', zip: '', cost: 0, tracking: '' },
-        items: buildItems(db, input.items, true),
-        discountPct: 0,
-        extraDiscount: 0,
-        subtotal: 0,
-        total: 0,
-        note: '',
-        internalNote: '',
-        stockApplied: false,
-        history: [{ at: now, text: 'Pedido cargado desde el panel' }],
-      };
-      applyOrderInput(db, o, input);
-      const status = input.status && input.status in ORDER_STATUS_LABEL ? input.status : 'esperando_pago';
-      if (status !== 'esperando_pago') changeStatus(db, o, status);
-      db.orders.unshift(o);
-      return { id: o.id, code: o.code };
-    }),
-  );
+  return run(async (sb) => {
+    const r = must(await sb.rpc('admin_save_order', { p_id: null as unknown as string, p: input as never })) as { id: string; code: string };
+    return { id: r.id, code: r.code };
+  });
 }
 
 export async function updateOrder(id: string, input: OrderInput) {
-  return run(async () =>
-    mutateDb((db) => {
-      const o = findOrder(db, id);
-      const items = buildItems(db, input.items, true);
-      const changedItems = JSON.stringify(items.map((i) => [i.productId, i.size, i.qty, i.unitPrice])) !== JSON.stringify(o.items.map((i) => [i.productId, i.size, i.qty, i.unitPrice]));
-      if (changedItems && o.stockApplied) moveStock(db, o, 1);
-      if (changedItems) o.items = items;
-      if (changedItems && o.stockApplied) moveStock(db, o, -1).forEach((w) => log(o, `⚠ ${w}`));
-      applyOrderInput(db, o, input);
-      o.updatedAt = nowIso();
-      log(o, changedItems ? 'Se editaron los datos y las prendas' : 'Se editaron los datos');
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.rpc('admin_save_order', { p_id: id, p: input as never }));
+    return {};
+  });
 }
 
 export async function setOrderStatus(id: string, status: OrderStatus, tracking?: string) {
-  return run(async () =>
-    mutateDb((db) => {
-      const o = findOrder(db, id);
-      if (!(status in ORDER_STATUS_LABEL)) throw new Error('Estado inválido');
-      if (tracking != null) o.shipping.tracking = str(tracking, 80);
-      changeStatus(db, o, status, status === 'despachado' && o.shipping.tracking ? `seguimiento ${o.shipping.tracking}` : undefined);
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    if (!(status in ORDER_STATUS_LABEL)) throw new Error('Estado inválido');
+    must(await sb.rpc('admin_set_order_status', { p_id: id, p_status: status, ...(tracking != null ? { p_tracking: tracking } : {}) }));
+    return {};
+  });
 }
 
 export async function setOrderPayment(id: string, paymentMethod: PaymentMethodId) {
-  return run(async () =>
-    mutateDb((db) => {
-      const o = findOrder(db, id);
-      o.paymentMethod = paymentMethod;
-      o.discountPct = DISCOUNTED_PAYMENTS.includes(paymentMethod) ? db.settings.transferDiscount : 0;
-      recalc(o);
-      log(o, `Medio de pago: ${paymentMethod}`);
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.rpc('admin_set_order_payment', { p_id: id, p_method: paymentMethod }));
+    return {};
+  });
 }
 
 export async function saveOrderNote(id: string, note: string) {
-  return run(async () =>
-    mutateDb((db) => {
-      const o = findOrder(db, id);
-      o.internalNote = str(note, 2000);
-      o.updatedAt = nowIso();
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.from('orders').update({ internal_note: str(note, 2000) }).eq('id', id));
+    return {};
+  });
 }
 
 export async function deleteOrder(id: string) {
-  return run(async () =>
-    mutateDb((db) => {
-      const o = findOrder(db, id);
-      if (o.status !== 'cancelado') throw new Error('Solo se pueden borrar pedidos cancelados');
-      db.orders = db.orders.filter((x) => x.id !== id);
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    const r = must(await sb.from('orders').delete().eq('id', id).select('id'));
+    if (!r?.length) throw new Error('Solo se pueden borrar pedidos cancelados');
+    return {};
+  });
 }
 
 // ── arrepentimientos ───────────────────────────────────────
 
 export async function setReturnStatus(id: string, status: ReturnStatus) {
-  return run(async () =>
-    mutateDb((db) => {
-      const r = db.returns.find((x) => x.id === id);
-      if (!r) throw new Error('La solicitud no existe');
-      if (!(status in RETURN_STATUS_LABEL)) throw new Error('Estado inválido');
-      r.history.unshift({ at: nowIso(), text: `${RETURN_STATUS_LABEL[r.status]} → ${RETURN_STATUS_LABEL[status]}` });
-      r.status = status;
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    if (!(status in RETURN_STATUS_LABEL)) throw new Error('Estado inválido');
+    must(await sb.rpc('admin_set_return_status', { p_id: id, p_status: status }));
+    return {};
+  });
 }
 
 export async function saveReturnNote(id: string, note: string) {
-  return run(async () =>
-    mutateDb((db) => {
-      const r = db.returns.find((x) => x.id === id);
-      if (!r) throw new Error('La solicitud no existe');
-      r.internalNote = str(note, 2000);
-      return {};
-    }),
-  );
+  return run(async (sb) => {
+    must(await sb.from('return_requests').update({ internal_note: str(note, 2000) }).eq('id', id));
+    return {};
+  });
 }

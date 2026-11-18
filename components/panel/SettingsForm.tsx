@@ -7,7 +7,7 @@ import { useAction, useUnsavedWarning } from './client';
 import { Field, SectionTitle, btn, inputCls } from './ui';
 import { money } from './format';
 
-export function SettingsForm({ settings, defaultPassword }: { settings: Settings; defaultPassword: boolean }) {
+export function SettingsForm({ settings }: { settings: Settings }) {
   const { pending, exec } = useAction();
   const [s, setS] = useState(settings);
   const [ann, setAnn] = useState(settings.announcements.join('\n'));
@@ -91,14 +91,9 @@ export function SettingsForm({ settings, defaultPassword }: { settings: Settings
 
       <SectionTitle>Seguridad y respaldo</SectionTitle>
       <div className="space-y-4 font-grotesk text-[14px]">
-        {defaultPassword && (
-          <p className="border border-amber-400/30 bg-amber-400/10 p-4 text-amber-200">
-            Estás usando la contraseña de prueba. Para cambiarla, agregá <code className="font-mono">ADMIN_PASSWORD=tu-clave</code> en el archivo <code className="font-mono">.env.local</code> y reiniciá el servidor. En producción es obligatoria.
-          </p>
-        )}
-        <p className="text-dim">La contraseña del panel se configura en el servidor (<code className="font-mono">ADMIN_PASSWORD</code>). Al cambiarla se cierran todas las sesiones.</p>
+        <p className="text-dim">Cada persona entra con su propio mail y contraseña. Los usuarios se crean o se dan de baja desde Supabase (Authentication → Users) o con <code className="font-mono">npm run db:admin</code>. El historial de cada pedido muestra quién hizo cada cambio.</p>
         <a href="/api/panel/backup" className={btn.outline}>Descargar copia de seguridad</a>
-        <p className="text-dim">Incluye productos, stock, pedidos y configuración. Las fotos subidas están en la carpeta <code className="font-mono">data/uploads</code> del servidor.</p>
+        <p className="text-dim">Incluye productos, stock, pedidos, arrepentimientos y configuración. Las fotos están en Supabase Storage (bucket <code className="font-mono">products</code>), y Supabase también guarda sus propias copias de la base.</p>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-edge bg-canvas/95 px-4 py-4 backdrop-blur md:px-10 lg:left-64 xl:px-14">

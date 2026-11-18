@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { transferPrice } from '@/lib/catalog';
-import { normName, stockKey, type CategoryDef, type DbProduct, type PromoDef, type SizeGroupDef, type StockMap } from '@/lib/store-types';
+import { normName, stockKey, type CategoryDef, type DbProduct, type PromoDef, type SetCandidate, type SizeGroupDef, type StockMap } from '@/lib/store-types';
 import { deleteProduct, duplicateProduct, saveProduct, type ProductInput } from '@/app/panel/actions';
 import { isImageFile, uploadImages } from '@/lib/admin/upload-client';
 import { Toggle, useAction, useToast, useUnsavedWarning } from '../client';
@@ -16,8 +16,8 @@ type Props = {
   product?: DbProduct;
   categories: CategoryDef[];
   promos: PromoDef[];
-  /** Para armar conjuntos */
-  allProducts: { id: string; name: string; variant: string; image?: string }[];
+  /** Para armar conjuntos (sin otros conjuntos: no se pueden anidar) */
+  allProducts: SetCandidate[];
   settings: { transferDiscount: number; newDays: number; maxInstallments: number };
   published: boolean;
 };
@@ -90,7 +90,8 @@ export function ProductForm({ product, categories, promos, allProducts, settings
   const totalUnits = f.sizeGroups.reduce((a, g) => a + g.sizes.reduce((b, s) => b + (f.stock[stockKey(g.label, s)] ?? 0), 0), 0);
   const final = f.price ? transferPrice(f.price, settings.transferDiscount) : 0;
   const margin = f.cost && f.price ? Math.round(((final - f.cost) / final) * 100) : null;
-  const showSet = f.category === 'conjuntos' || f.sizeGroups.length > 1 || f.includes.length > 0;
+  const isSet = f.includes.length > 0;
+  const showSet = f.category === 'conjuntos' || isSet;
 
   // ── fotos ──
   const addFiles = async (list: FileList | File[]) => {
@@ -136,6 +137,23 @@ export function ProductForm({ product, categories, promos, allProducts, settings
     }
     setSizesTouched(true);
     set({ sizeGroups: f.sizeGroups.map((g, k) => (k === i ? { ...g, label } : g)), stock });
+  };
+
+  // ── conjunto: un grupo de talles por prenda, con el stock de esa prenda (compartido) ──
+  const addInclude = (p: SetCandidate) => {
+    const base = isSet ? f.sizeGroups : [];
+    let label = p.categoryLabel.replace(/s$/i, '') || 'Prenda';
+    if (base.some((g) => g.label === label)) label = `${label} ${base.length + 1}`;
+    const stock: StockMap = isSet ? { ...f.stock } : {};
+    for (const sz of p.sizes) stock[stockKey(label, sz)] = p.stock[sz] ?? 0;
+    setSizesTouched(true);
+    set({ includes: [...f.includes, p.id], sizeGroups: [...base, { label, sizes: p.sizes }], stock });
+    setIncludeSearch('');
+  };
+  const removeInclude = (i: number) => {
+    const includes = f.includes.filter((_, k) => k !== i);
+    if (includes.length === 0) set({ includes, sizeGroups: [{ label: 'Talle', sizes: category?.sizes ?? [] }], stock: {} });
+    else set({ includes, sizeGroups: f.sizeGroups.filter((_, k) => k !== i) });
   };
 
   const includeResults = useMemo(() => {
@@ -262,18 +280,11 @@ export function ProductForm({ product, categories, promos, allProducts, settings
       <SectionTitle
         aside={
           <div className="flex flex-wrap gap-2">
-            {category && (
+            {category && !isSet && (
               <button type="button" onClick={() => setGroups(f.sizeGroups.map((g, i) => (i === 0 ? { ...g, sizes: category.sizes } : g)))} className={btn.small}>
                 Usar talles de {category.label}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setGroups([...f.sizeGroups, { label: `Prenda ${f.sizeGroups.length + 1}`, sizes: category?.sizes ?? [] }])}
-              className={btn.small}
-            >
-              + Grupo (conjunto)
-            </button>
           </div>
         }
       >
@@ -285,30 +296,36 @@ export function ProductForm({ product, categories, promos, allProducts, settings
             key={gi}
             group={g}
             multiple={f.sizeGroups.length > 1}
+            locked={isSet}
             stock={f.stock}
             onRename={(l) => renameGroup(gi, l)}
             onSizes={(sizes) => setGroups(f.sizeGroups.map((x, k) => (k === gi ? { ...x, sizes } : x)))}
             onStock={setStock}
-            onRemove={f.sizeGroups.length > 1 ? () => setGroups(f.sizeGroups.filter((_, k) => k !== gi)) : undefined}
+            onRemove={!isSet && f.sizeGroups.length > 1 ? () => setGroups(f.sizeGroups.filter((_, k) => k !== gi)) : undefined}
           />
         ))}
-        {f.sizeGroups.length > 1 && (
-          <p className="font-grotesk text-[13px] text-dim">En conjuntos cada venta descuenta una unidad de cada grupo (ej: una campera y un baggy).</p>
+        {isSet && (
+          <p className="font-grotesk text-[13px] text-dim">
+            Los talles y el stock son los de cada prenda: cada venta del conjunto descuenta una unidad de cada una. Si cambiás el stock acá, cambia también en la prenda suelta.
+          </p>
+        )}
+        {showSet && !isSet && (
+          <p className="font-grotesk text-[13px] text-dim">Sumá abajo las prendas que forman el conjunto: se usan sus talles y su stock.</p>
         )}
       </div>
 
       {/* CONJUNTO */}
       {showSet && (
         <>
-          <SectionTitle>Prendas que incluye</SectionTitle>
-          <p className="mb-3 font-grotesk text-[13px] text-dim">Se muestran en la ficha como “Incluye”, con link a cada prenda.</p>
+          <SectionTitle>Prendas que forman el conjunto</SectionTitle>
+          <p className="mb-3 font-grotesk text-[13px] text-dim">Cada prenda es un selector de talle en la ficha (en este orden) y aparece en “Incluye”, con link.</p>
           <ul className="mb-3 flex flex-wrap gap-2">
-            {f.includes.map((id) => {
+            {f.includes.map((id, i) => {
               const p = allProducts.find((x) => x.id === id);
               return (
                 <li key={id} className="flex items-center gap-2 rounded-lg border border-edge bg-surface px-3 py-1.5 font-grotesk text-[13px]">
                   {p ? `${p.name} · ${p.variant}` : 'Producto borrado'}
-                  <button type="button" onClick={() => set({ includes: f.includes.filter((x) => x !== id) })} className="text-dim hover:text-red-400">×</button>
+                  <button type="button" onClick={() => removeInclude(i)} className="text-dim hover:text-red-400" aria-label="Sacar del conjunto">×</button>
                 </li>
               );
             })}
@@ -319,7 +336,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
               <ul className="absolute inset-x-0 z-20 border border-t-0 border-edge bg-surface shadow-lg">
                 {includeResults.map((p) => (
                   <li key={p.id}>
-                    <button type="button" onClick={() => { set({ includes: [...f.includes, p.id] }); setIncludeSearch(''); }} className="block w-full px-4 py-2 text-left font-grotesk text-[14px] hover:bg-canvas">
+                    <button type="button" onClick={() => addInclude(p)} className="block w-full px-4 py-2 text-left font-grotesk text-[14px] hover:bg-canvas">
                       {p.name} <span className="text-dim">· {p.variant}</span>
                     </button>
                   </li>
@@ -386,6 +403,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
 function SizeGroupEditor({
   group,
   multiple,
+  locked = false,
   stock,
   onRename,
   onSizes,
@@ -394,6 +412,8 @@ function SizeGroupEditor({
 }: {
   group: SizeGroupDef;
   multiple: boolean;
+  /** Conjunto: los talles vienen de la prenda, solo se edita el nombre y el stock. */
+  locked?: boolean;
   stock: StockMap;
   onRename: (l: string) => void;
   onSizes: (s: string[]) => void;
@@ -424,9 +444,9 @@ function SizeGroupEditor({
           return (
             <div key={s} className="flex flex-col items-center">
               <div className="mb-1 flex items-center gap-1">
-                <button type="button" disabled={i === 0} onClick={() => { const a = [...group.sizes]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; onSizes(a); }} className="font-mono text-[10px] text-dim disabled:opacity-0" aria-label="Mover talle">‹</button>
+                {!locked && <button type="button" disabled={i === 0} onClick={() => { const a = [...group.sizes]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; onSizes(a); }} className="font-mono text-[10px] text-dim disabled:opacity-0" aria-label="Mover talle">‹</button>}
                 <span className="font-mono text-[12px] font-medium">{s}</span>
-                <button type="button" onClick={() => onSizes(group.sizes.filter((x) => x !== s))} className="font-mono text-[11px] text-dim hover:text-red-400" aria-label={`Quitar talle ${s}`}>×</button>
+                {!locked && <button type="button" onClick={() => onSizes(group.sizes.filter((x) => x !== s))} className="font-mono text-[11px] text-dim hover:text-red-400" aria-label={`Quitar talle ${s}`}>×</button>}
               </div>
               <input
                 type="number"
@@ -439,7 +459,7 @@ function SizeGroupEditor({
             </div>
           );
         })}
-        <div className="flex flex-col justify-end">
+        {!locked && <div className="flex flex-col justify-end">
           <div className="flex">
             <input
               value={add}
@@ -450,7 +470,7 @@ function SizeGroupEditor({
             />
             <button type="button" onClick={addSize} className="border border-l-0 border-edge px-3 font-mono text-[13px] hover:bg-canvas">OK</button>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -82,13 +82,15 @@ Para activar: `npm i three @react-three/fiber @react-three/drei`, crear `Product
 
 Panel para el dueño, con login. Secciones: **Resumen**, **Pedidos**, **Productos y stock**, **Nuevo producto**, **Importar stock**, **Fotos masivas**, **Secciones**, **Arrepentimientos** y **Configuración**.
 
-- **Contraseña**: `ADMIN_PASSWORD` en `.env.local` (ver `.env.example`). En desarrollo, si no está, es `narel`. En producción es obligatoria.
-- **Base de datos**: `data/db.json` (se crea sola la primera vez copiando el catálogo de `lib/catalog.ts`). Las fotos subidas van a `data/uploads` y se sirven en `/media/...`. La carpeta `data/` no se sube a git (tiene datos de clientes): hacé copias desde Configuración → Descargar copia de seguridad.
-- Todo el acceso a datos pasa por `lib/db.ts`: para pasar a una base real (Postgres, Supabase…) se reescribe solo ese archivo.
-- **Hosting**: como guarda en disco, necesita un servidor con disco persistente (VPS, Railway/Render con volumen). En Vercel los cambios no persisten.
-- **Pedidos web**: al tocar "Finalizar pedido por WhatsApp" el carrito registra el pedido (con código) en "Esperando pago". El stock se descuenta al marcarlo **pagado** y vuelve si se cancela.
+- **Login**: cada persona entra con su mail y contraseña (usuarios de Supabase con rol admin). Para crear uno: `npm run db:admin -- mail@narel.com UnaClaveLarga "Nombre"`. El historial de cada pedido muestra quién hizo cada cambio.
+- **Datos**: todo vive en Supabase (ver abajo). `lib/db.ts` arma lo que leen las pantallas; las escrituras están en `app/panel/actions.ts` y las reglas de stock y totales, en la base.
+- **Fotos**: se suben al bucket `products` de Supabase Storage.
+- **Pedidos web**: al tocar "Finalizar pedido por WhatsApp" el carrito registra el pedido (con código) en "Esperando pago". El stock se descuenta al marcarlo **pagado** (o despachado / entregado) y vuelve si se cancela.
+- **Conjuntos**: usan el stock de las prendas que los forman. Vender un conjunto descuenta una unidad de cada prenda; cambiar su stock desde el conjunto cambia el de la prenda.
 - **Arrepentimiento**: página pública `/arrepentimiento` (link en el footer, obligatorio por Res. 424/2020). Las solicitudes llegan al panel.
-- Stock por talle: si un talle llega a 0 se muestra tachado; si todo llega a 0, "Agotado". Productos sin fotos u ocultos no aparecen en la tienda.
+- Stock por talle: si un talle llega a 0 se muestra tachado; si todo llega a 0, "Agotado". Productos sin fotos, ocultos o de una categoría oculta no aparecen en la tienda.
+- Los cambios del panel se ven en la tienda al instante (y como máximo en 60 s si algo no invalidó la caché).
+
 ## Base de datos (Supabase)
 
 Esquema, seguridad (RLS), funciones de pedidos y cómo conectarse: ver [`supabase/README.md`](supabase/README.md).

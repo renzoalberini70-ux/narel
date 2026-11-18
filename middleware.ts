@@ -1,13 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE, isValidSession } from '@/lib/admin/auth';
+import { sessionFromRequest } from '@/lib/admin/auth';
 
-/** Protege el panel y su API: sin sesión válida → login (o 401 en la API). */
+/**
+ * Protege el panel y su API: sin sesión → login (o 401 en la API).
+ * También refresca la sesión de Supabase (cookies) en cada request del panel.
+ * Que el usuario sea admin lo verifican requireAdmin() y la base (RLS).
+ */
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname === '/panel/login') return NextResponse.next();
-
-  const ok = await isValidSession(req.cookies.get(SESSION_COOKIE)?.value);
-  if (ok) return NextResponse.next();
+  const { user, res } = await sessionFromRequest(req);
+  if (pathname === '/panel/login' || user) return res();
 
   if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const url = req.nextUrl.clone();
