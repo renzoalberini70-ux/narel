@@ -1,3 +1,6 @@
 node_modules
 .next
 .env*.local
+
+# base de datos local del panel (pedidos con datos de clientes) y fotos subidas
+/data

@@ -12,7 +12,7 @@ export const NEW_DAYS = 21;
 /** WhatsApp de la tienda (formato internacional sin + ni espacios). */
 export const WHATSAPP_NUMBER = '5493425903077';
 export const WHATSAPP_DISPLAY = '+54 9 3425 90-3077';
-export const waLink = (text: string) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+export const waLink = (text: string, number: string = WHATSAPP_NUMBER) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 
 /** Instagram del local. */
 export const INSTAGRAM_URL = 'https://www.instagram.com/narel_local/';
@@ -22,8 +22,9 @@ export const INSTAGRAM_HANDLE = '@narel_local';
 export const FREE_SHIPPING_FROM = 100000;
 export const MAX_INSTALLMENTS = 3;
 
-export type Category = 'baggies' | 'bermudas' | 'boxys' | 'buzos' | 'camperas' | 'conjuntos' | 'zapatillas';
-export type PromoId = 'baggies' | 'bermudas' | 'boxys';
+/** Id de categoría (las categorías se administran desde el panel → Secciones). */
+export type Category = string;
+export type PromoId = string;
 
 export type SizeGroup = { label: string; sizes: string[]; soldOut?: string[] };
 
@@ -33,6 +34,8 @@ export type Product = {
   name: string;
   variant: string;
   description: string;
+  /** Detalles en lista (uno por renglón en el panel). */
+  details?: string[];
   category: Category;
   /** Precio de lista (tarjeta / Mercado Pago), en ARS. */
   price: number;
@@ -65,7 +68,8 @@ export type Promo = {
 };
 
 // Combos estrella — SOLO efectivo / transferencia
-export const PROMOS: Promo[] = [
+/** Valores iniciales: después se editan desde el panel (Secciones → Sector 2x1). */
+export const SEED_PROMOS: Promo[] = [
   { id: 'baggies', qty: 2, title: 'Baggies', kicker: 'Denim oversize · bordado', total: 58000, image: '/images/baggy-savaige-back.jpg', imagePosition: '50% 60%' },
   // TODO: reemplazar por foto real de bermudas
   { id: 'bermudas', qty: 2, title: 'Bermudas Baggies', kicker: 'Corte ancho · tiro bajo', total: 40000, image: '/images/baggy-jaque-mate-duo.jpg', imagePosition: '50% 78%' },
@@ -80,7 +84,8 @@ const SHOES = ['37', '38', '39', '40', '41', '42', '43', '44'];
 // fechas relativas para que la demo siempre tenga "nuevos"
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 
-export const PRODUCTS: Product[] = [
+/** Catálogo inicial: se copia a la base del panel la primera vez. Después se edita desde /panel. */
+export const SEED_PRODUCTS: Product[] = [
   {
     id: 'z1',
     slug: 'stroye-logan-puff',
@@ -254,22 +259,17 @@ export const PRODUCTS: Product[] = [
 export const FEATURED_SET_ID = 'p9';
 /** Drop destacado en video (sección propia en la home, no aparece en la grilla). */
 export const VIDEO_DROP_ID = 'p10';
-/** Productos para grillas (catálogo, relacionados): excluye el drop en video. */
-export const GRID_PRODUCTS = () => PRODUCTS.filter((p) => p.id !== VIDEO_DROP_ID);
-
-export const getProduct = (slug: string) => PRODUCTS.find((p) => p.slug === slug);
-export const getById = (id: string) => PRODUCTS.find((p) => p.id === id);
 
 // ── reglas ──────────────────────────────────────────────────
 
-export const isNew = (p: Product, now = Date.now()) => now - new Date(p.addedAt).getTime() < NEW_DAYS * 864e5;
+export const isNew = (p: Product, now = Date.now(), days = NEW_DAYS) => now - new Date(p.addedAt).getTime() < days * 864e5;
 
 export type Badge = { label: string; tone: 'chrome' | 'outline' | 'solid' };
 
 /** Etiquetas de la prenda: NUEVO, conjunto, 2x1, % OFF transferencia. */
-export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT): Badge[] {
+export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT, newDays = NEW_DAYS): Badge[] {
   const b: Badge[] = [];
-  if (isNew(p)) b.push({ label: 'Nuevo', tone: 'chrome' });
+  if (isNew(p, Date.now(), newDays)) b.push({ label: 'Nuevo', tone: 'chrome' });
   if (p.compareAt) b.push({ label: `Conjunto −${Math.round((1 - p.price / p.compareAt) * 100)}%`, tone: 'solid' });
   if (p.promoId) b.push({ label: 'Entra en 2x1', tone: 'outline' });
   if (!p.soldOut) b.push({ label: `${Math.round(discount * 100)}% OFF transf.`, tone: 'outline' });
@@ -280,13 +280,17 @@ export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT): Badge[] {
 
 export type PaymentMethod = { id: string; label: string; detail: string; highlight?: boolean; logo?: string };
 
-export const PAYMENT_METHODS: PaymentMethod[] = [
-  { id: 'transfer', label: 'Transferencia', detail: `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF`, highlight: true, logo: '/pay/transferencia.png' },
-  { id: 'cash', label: 'Efectivo', detail: `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF · en local`, highlight: true },
-  { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas', logo: '/pay/mercadopago.png' },
-  { id: 'master', label: 'Mastercard', detail: `${MAX_INSTALLMENTS} cuotas s/ interés`, logo: '/pay/mastercard.png' },
-  { id: 'naranja', label: 'Naranja X', detail: 'Plan Z', logo: '/pay/naranjax.png' },
-];
+export function paymentMethods(discount = TRANSFER_DISCOUNT, maxInstallments = MAX_INSTALLMENTS): PaymentMethod[] {
+  return [
+    { id: 'transfer', label: 'Transferencia', detail: `${Math.round(discount * 100)}% OFF`, highlight: true, logo: '/pay/transferencia.png' },
+    { id: 'cash', label: 'Efectivo', detail: `${Math.round(discount * 100)}% OFF · en local`, highlight: true },
+    { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas', logo: '/pay/mercadopago.png' },
+    { id: 'master', label: 'Mastercard', detail: `${maxInstallments} cuotas s/ interés`, logo: '/pay/mastercard.png' },
+    { id: 'naranja', label: 'Naranja X', detail: 'Plan Z', logo: '/pay/naranjax.png' },
+  ];
+}
+
+export const PAYMENT_METHODS = paymentMethods();
 
 /** Logos que se muestran en todas las tarjetas y fichas. */
 export const PAYMENT_LOGOS = PAYMENT_METHODS.filter((m) => m.logo) as (PaymentMethod & { logo: string })[];

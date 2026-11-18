@@ -1,4 +1,7 @@
+'use client';
+
 import { badgesFor, type Product } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 
 const TONE = {
   chrome: 'bg-chrome text-void shadow-chrome-inset',
@@ -8,9 +11,10 @@ const TONE = {
 
 /** Etiquetas: NUEVO (automático por fecha), conjunto, 2x1, % OFF transferencia. */
 export function Badges({ product, max = 3, compact = false, className = '' }: { product: Product; max?: number; compact?: boolean; className?: string }) {
+  const { settings } = useStore();
   return (
     <div className={`flex flex-wrap items-start gap-1.5 ${className}`}>
-      {badgesFor(product)
+      {badgesFor(product, settings.transferDiscount, settings.newDays)
         .slice(0, max)
         .map((b) => (
           <span

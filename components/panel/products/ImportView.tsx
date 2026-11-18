@@ -1,0 +1,211 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { parseTable, planImport, readLines, stockToCsv, type ImportOptions } from '@/lib/admin/importer';
+import type { CategoryDef, DbProduct } from '@/lib/store-types';
+import { applyImport } from '@/app/panel/actions';
+import { useAction } from '../client';
+import { Field, Pill, SectionTitle, btn, cls, inputCls } from '../ui';
+import { money } from '../format';
+import { downloadText } from './ExportStockButton';
+
+type P = Pick<DbProduct, 'id' | 'name' | 'variant' | 'category' | 'price' | 'sizeGroups' | 'stock'>;
+
+const TEMPLATE = [
+  'Producto;Color;Categoría;Precio;S;M;L;XL;XXL',
+  'Buzo Frizado GU;Negro;Buzos;38000;2;4;4;2;1',
+  'Buzo Frizado GU;Gris;Buzos;38000;1;3;3;1;0',
+].join('\r\n');
+
+export function ImportView({ products, categories }: { products: P[]; categories: CategoryDef[] }) {
+  const { pending, exec } = useAction();
+  const [text, setText] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [opts, setOpts] = useState<ImportOptions>({ mode: 'set', create: true, defaultCategory: categories[0]?.id ?? '' });
+  const [done, setDone] = useState('');
+
+  const parsed = useMemo(() => {
+    if (!text.trim()) return null;
+    const sheet = parseTable(text);
+    const { lines, errors } = readLines(sheet);
+    return { sheet, lines, errors, plan: planImport(lines, products, categories, opts) };
+  }, [text, products, categories, opts]);
+
+  const counts = parsed
+    ? {
+        update: parsed.plan.filter((p) => p.status === 'update').length,
+        create: parsed.plan.filter((p) => p.status === 'create').length,
+        error: parsed.plan.filter((p) => p.status === 'error').length,
+        same: parsed.plan.filter((p) => p.status === 'same').length,
+      }
+    : null;
+
+  const onFile = async (file: File) => {
+    setFileName(file.name);
+    if (/\.xlsx?$/i.test(file.name)) {
+      setText('');
+      alert('Ese archivo es un Excel (.xlsx). Abrilo en Excel y hacé "Guardar como → CSV", o copiá las celdas y pegalas en el cuadro.');
+      return;
+    }
+    const buf = await file.arrayBuffer();
+    // Excel en Windows guarda los CSV en Latin-1: si UTF-8 da caracteres rotos, reintentamos
+    let t = new TextDecoder('utf-8').decode(buf);
+    if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);
+    setText(t);
+    setDone('');
+  };
+
+  const apply = async () => {
+    if (!parsed) return;
+    const r = await exec(() => applyImport(parsed.lines, opts));
+    if (r?.ok && 'updated' in r) {
+      setDone(`Listo: ${r.updated} producto${r.updated === 1 ? '' : 's'} actualizado${r.updated === 1 ? '' : 's'} y ${r.created} nuevo${r.created === 1 ? '' : 's'}.`);
+      setText('');
+      setFileName('');
+    }
+  };
+
+  return (
+    <div className="max-w-6xl">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div>
+          <textarea
+            value={text}
+            onChange={(e) => { setText(e.target.value); setDone(''); }}
+            rows={10}
+            placeholder={'Pegá acá las celdas copiadas de Excel, por ejemplo:\n\nProducto\tColor\tCategoría\tPrecio\tS\tM\tL\nBuzo Frizado GU\tNegro\tBuzos\t38000\t2\t4\t4'}
+            className={`${inputCls} font-mono text-[13px]`}
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <label className={`${btn.outline} cursor-pointer`}>
+              Subir archivo CSV
+              <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+            </label>
+            {fileName && <span className="font-mono text-[12px] text-mute">{fileName}</span>}
+            {text && <button onClick={() => { setText(''); setFileName(''); }} className={btn.link}>Limpiar</button>}
+          </div>
+        </div>
+
+        <aside className="space-y-5 border border-line bg-white p-5">
+          <Field label="¿Qué hacer con las cantidades?">
+            <div className="space-y-2 font-grotesk text-[14px]">
+              <label className="flex gap-2">
+                <input type="radio" checked={opts.mode === 'set'} onChange={() => setOpts({ ...opts, mode: 'set' })} />
+                <span><strong>Reemplazar</strong> — la planilla es el stock real (conteo).</span>
+              </label>
+              <label className="flex gap-2">
+                <input type="radio" checked={opts.mode === 'add'} onChange={() => setOpts({ ...opts, mode: 'add' })} />
+                <span><strong>Sumar</strong> — es mercadería que entró.</span>
+              </label>
+            </div>
+          </Field>
+          <label className="flex gap-2 font-grotesk text-[14px]">
+            <input type="checkbox" checked={opts.create} onChange={(e) => setOpts({ ...opts, create: e.target.checked })} />
+            <span>Crear los productos que no existen</span>
+          </label>
+          {opts.create && (
+            <Field label="Categoría si la planilla no la dice">
+              <select value={opts.defaultCategory} onChange={(e) => setOpts({ ...opts, defaultCategory: e.target.value })} className={inputCls}>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </Field>
+          )}
+          <div className="space-y-2 border-t border-line pt-4">
+            <button onClick={() => downloadText('planilla-modelo-narel.csv', '﻿' + TEMPLATE)} className={`${btn.small} w-full`}>Descargar planilla modelo</button>
+            <button onClick={() => downloadText(`narel-stock-${new Date().toISOString().slice(0, 10)}.csv`, stockToCsv(products, categories))} className={`${btn.small} w-full`}>
+              Descargar stock actual
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <details className="mt-6 border border-line bg-white px-5 py-4">
+        <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.16em]">Cómo armar la planilla</summary>
+        <div className="mt-3 space-y-2 font-grotesk text-[14px] leading-relaxed text-mute">
+          <p><strong className="text-coal">Columnas que entiende:</strong> Producto (obligatoria), Color, Categoría, Precio, Precio anterior, Costo, SKU, y una columna por talle (S, M, L, 40, 42…).</p>
+          <p>También sirve el formato “largo”: una fila por talle con columnas <strong className="text-coal">Producto · Color · Talle · Stock</strong>.</p>
+          <p>Los productos se reconocen por <strong className="text-coal">Producto + Color</strong> (sin importar mayúsculas ni tildes), igual que las carpetas de Fotos masivas. Las celdas vacías no cambian nada.</p>
+          <p>Para conjuntos usá encabezados como “Campera M” o “Baggy 42”.</p>
+        </div>
+      </details>
+
+      {done && <p className="mt-6 bg-emerald-100 px-5 py-4 font-grotesk text-[15px] text-emerald-900">{done}</p>}
+
+      {parsed && (
+        <>
+          <SectionTitle
+            aside={
+              counts && (
+                <div className="flex flex-wrap gap-2">
+                  <Pill tone="blue">{counts.update} a actualizar</Pill>
+                  <Pill tone="green">{counts.create} nuevos</Pill>
+                  {counts.same > 0 && <Pill>{counts.same} sin cambios</Pill>}
+                  {counts.error > 0 && <Pill tone="red">{counts.error} con error</Pill>}
+                </div>
+              )
+            }
+          >
+            Vista previa
+          </SectionTitle>
+
+          {parsed.errors.length > 0 && (
+            <ul className="mb-4 space-y-1 bg-red-50 px-5 py-3 font-grotesk text-[13px] text-red-800">
+              {parsed.errors.slice(0, 12).map((e) => <li key={e}>{e}</li>)}
+              {parsed.errors.length > 12 && <li>…y {parsed.errors.length - 12} más</li>}
+            </ul>
+          )}
+
+          {parsed.plan.length === 0 ? (
+            <p className="font-grotesk text-[14px] text-mute">No se encontraron filas con productos. Revisá que la primera fila tenga los títulos.</p>
+          ) : (
+            <div className="overflow-x-auto border border-line bg-white">
+              <table className="w-full min-w-[720px] font-grotesk text-[14px]">
+                <thead>
+                  <tr className="border-b border-line text-left font-mono text-[10px] uppercase tracking-[0.14em] text-mute">
+                    <th className="px-4 py-3">Fila</th>
+                    <th className="px-4 py-3">Producto</th>
+                    <th className="px-4 py-3">Qué pasa</th>
+                    <th className="px-4 py-3">Cambios</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {parsed.plan.map((p) => (
+                    <tr key={`${p.row}-${p.label}`} className={cls('border-b border-line align-top last:border-0', p.status === 'error' && 'bg-red-50/60')}>
+                      <td className="px-4 py-3 font-mono text-[12px] text-mute">{p.row}</td>
+                      <td className="px-4 py-3 font-semibold">{p.label}</td>
+                      <td className="px-4 py-3">
+                        <Pill tone={p.status === 'update' ? 'blue' : p.status === 'create' ? 'green' : p.status === 'error' ? 'red' : 'neutral'}>
+                          {p.status === 'update' ? 'Actualiza' : p.status === 'create' ? 'Nuevo' : p.status === 'error' ? 'No se importa' : 'Igual'}
+                        </Pill>
+                        {p.message && <p className="mt-1 text-[12px] text-mute">{p.message}</p>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {p.price && <span className="bg-sand px-2 py-0.5 font-mono text-[11px]">precio {money(p.price.before)} → {money(p.price.after)}</span>}
+                          {p.status === 'create' && p.line.price && <span className="bg-sand px-2 py-0.5 font-mono text-[11px]">{money(p.line.price)}</span>}
+                          {p.changes.map((c) => (
+                            <span key={c.key} className={cls('px-2 py-0.5 font-mono text-[11px]', c.added ? 'bg-amber-100' : 'bg-sand')}>
+                              {c.size}: {p.status === 'create' ? c.after : `${c.before} → ${c.after}`}
+                              {c.added && ' (talle nuevo)'}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="mt-6 flex items-center gap-4">
+            <button onClick={apply} disabled={pending || !counts || counts.update + counts.create === 0} className={btn.primary}>
+              {pending ? 'Guardando…' : `Aplicar ${counts ? counts.update + counts.create : 0} cambios`}
+            </button>
+            {counts && counts.error > 0 && <span className="font-grotesk text-[13px] text-mute">Las filas con error se saltean.</span>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

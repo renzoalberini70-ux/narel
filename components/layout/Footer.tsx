@@ -1,8 +1,11 @@
+import Link from 'next/link';
 import { Logo3D } from '@/components/brand/Logo3D';
-import { INSTAGRAM_HANDLE, INSTAGRAM_URL, WHATSAPP_DISPLAY, waLink } from '@/lib/catalog';
+import { waLink } from '@/lib/catalog';
+import { getStorefront } from '@/lib/db';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
 
-export function Footer() {
+export async function Footer() {
+  const { settings } = await getStorefront();
   return (
     <footer className="relative overflow-hidden border-t border-silver-800 bg-void">
       <div className="mx-auto flex max-w-[1400px] flex-col items-center px-4 py-16 text-center md:px-8">
@@ -12,21 +15,28 @@ export function Footer() {
             Urban clothing. Baggies, hoodies y camperas con bordado y estampa propia.
           </p>
           <a
-            href={waLink('¡Hola Narel! Quería hacer una consulta.')}
+            href={waLink('¡Hola Narel! Quería hacer una consulta.', settings.whatsappNumber)}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-6 inline-flex items-center gap-2 rounded-pill border border-silver-700 px-4 py-2 font-grotesk text-label uppercase hover:border-bone"
           >
-            WhatsApp · {WHATSAPP_DISPLAY}
+            WhatsApp · {settings.whatsappDisplay}
           </a>
           <a
-            href={INSTAGRAM_URL}
+            href={settings.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-pill border border-silver-700 px-4 py-2 font-grotesk text-label uppercase hover:border-bone"
           >
-            <InstagramIcon className="h-4 w-4" /> {INSTAGRAM_HANDLE}
+            <InstagramIcon className="h-4 w-4" /> {settings.instagramHandle}
           </a>
+          {/* Botón de arrepentimiento: obligatorio y visible (Res. 424/2020) */}
+          <Link
+            href="/arrepentimiento"
+            className="mt-8 font-grotesk text-micro uppercase text-silver-400 underline underline-offset-4 hover:text-bone"
+          >
+            Botón de arrepentimiento
+          </Link>
         </div>
       </div>
       <p aria-hidden className="text-chrome pointer-events-none -mb-[0.18em] select-none text-center font-gothic text-mega opacity-20">

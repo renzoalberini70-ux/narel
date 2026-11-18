@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { getById, transferPrice, type Product } from './catalog';
+import { transferPrice, type Product } from './catalog';
+import { useStore } from './store-context';
 
 export type CartLine = {
   key: string; // productId + talle
@@ -30,6 +31,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [raw, setRaw] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const { getById, settings } = useStore();
 
   // hidratar desde localStorage (solo cliente)
   useEffect(() => {
@@ -72,7 +74,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       lines,
       count: lines.reduce((a, l) => a + l.qty, 0),
       subtotal: lines.reduce((a, l) => a + l.product.price * l.qty, 0),
-      subtotalTransfer: lines.reduce((a, l) => a + transferPrice(l.product.price) * l.qty, 0),
+      subtotalTransfer: lines.reduce((a, l) => a + transferPrice(l.product.price, settings.transferDiscount) * l.qty, 0),
       open,
       setOpen,
       add,
@@ -80,7 +82,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       remove,
       clear,
     };
-  }, [raw, open, add, setQty, remove, clear]);
+  }, [raw, open, add, setQty, remove, clear, getById, settings.transferDiscount]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

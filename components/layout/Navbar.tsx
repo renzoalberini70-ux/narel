@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Logo3D } from '@/components/brand/Logo3D';
 import { useCart } from '@/lib/cart';
 import { scrollToSection } from '@/lib/scroll';
-import { INSTAGRAM_URL } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
 
 const LINKS = [
@@ -58,7 +58,7 @@ export function Navbar() {
 
         <div className="flex items-center gap-2 justify-self-end">
         <a
-          href={INSTAGRAM_URL}
+          href={useStore().settings.instagramUrl}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Instagram de Narel"

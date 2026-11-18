@@ -1,13 +1,16 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { EASE_SILK } from '@/lib/motion';
 import { Logo3D } from '@/components/brand/Logo3D';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
 
 /** Tarjeta compacta de Instagram al final de la home: sin feed, solo el acceso al perfil. */
 export function InstagramFeed() {
+  const { settings } = useStore();
+  const INSTAGRAM_URL = settings.instagramUrl;
+  const INSTAGRAM_HANDLE = settings.instagramHandle;
   return (
     <section id="instagram" aria-label="Instagram" className="border-t border-silver-900 bg-ink px-4 py-16 md:py-20">
       <motion.a

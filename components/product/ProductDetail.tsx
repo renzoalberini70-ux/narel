@@ -7,13 +7,12 @@ import { useState } from 'react';
 import {
   discountLabel,
   formatARS,
-  getById,
   installmentValue,
   transferPrice,
-  waLink,
   type Product,
 } from '@/lib/catalog';
 import { useCart } from '@/lib/cart';
+import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Badges } from './Badges';
 import { PaymentMethods, ShippingInfo } from './PaymentMethods';
@@ -29,11 +28,13 @@ export function ProductDetail({ product }: { product: Product }) {
   const [qty, setQty] = useState(1);
   const [tried, setTried] = useState(false);
   const { add } = useCart();
+  const { getById, settings, wa, categories } = useStore();
+  const discount = settings.transferDiscount;
 
-  const final = transferPrice(product.price);
+  const final = transferPrice(product.price, discount);
   const perInstallment = installmentValue(product);
   const chosen = sizeLabel(product.sizeGroups, sizes);
-  const parts = product.includes?.map(getById).filter(Boolean) as Product[] | undefined;
+  const parts = product.includes?.map((id) => getById(id)).filter(Boolean) as Product[] | undefined;
 
   const onAdd = () => {
     setTried(true);
@@ -46,7 +47,7 @@ export function ProductDetail({ product }: { product: Product }) {
       <nav aria-label="Ruta" className="mb-6 font-grotesk text-micro uppercase text-silver-500">
         <Link href="/" className="hover:text-bone">Inicio</Link>
         <span className="mx-2">/</span>
-        <Link href="/#catalogo" className="hover:text-bone">{product.category}</Link>
+        <Link href="/#catalogo" className="hover:text-bone">{categories.find((c) => c.id === product.category)?.label ?? product.category}</Link>
         <span className="mx-2">/</span>
         <span className="text-silver-300">{product.name}</span>
       </nav>
@@ -149,7 +150,7 @@ export function ProductDetail({ product }: { product: Product }) {
             <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen opacity-50" />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel()}</span>
+                <span className="rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel(discount)}</span>
                 <p className="mt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia o efectivo</p>
               </div>
               <span className="font-sync text-xl font-bold tabular-nums sm:text-2xl md:text-4xl">{formatARS(final)}</span>
@@ -167,6 +168,16 @@ export function ProductDetail({ product }: { product: Product }) {
           </div>
 
           <p className="mt-6 font-grotesk text-sm leading-relaxed text-silver-300">{product.description}</p>
+          {product.details && product.details.length > 0 && (
+            <ul className="mt-4 space-y-1.5">
+              {product.details.map((d) => (
+                <li key={d} className="flex gap-2 font-grotesk text-sm text-silver-300">
+                  <span className="text-silver-600">—</span>
+                  {d}
+                </li>
+              ))}
+            </ul>
+          )}
 
           {parts && parts.length > 0 && (
             <div className="mt-5 border-y border-silver-800 py-4">
@@ -218,7 +229,7 @@ export function ProductDetail({ product }: { product: Product }) {
           </div>
 
           <a
-            href={waLink(`¡Hola Narel! Quiero consultar por: ${product.name} (${product.variant})${chosen ? ` — talle ${chosen}` : ''}`)}
+            href={wa(`¡Hola Narel! Quiero consultar por: ${product.name} (${product.variant})${chosen ? ` — talle ${chosen}` : ''}`)}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-3 flex items-center justify-center gap-3 rounded-sm border border-silver-700 py-3.5 font-grotesk text-label uppercase text-bone transition-colors hover:border-bone"

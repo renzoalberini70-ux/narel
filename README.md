@@ -77,3 +77,15 @@ Para activar: `npm i three @react-three/fiber @react-three/drei`, crear `Product
 - Logo 3D con capas pre-oscurecidas (sin filtros por frame).
 - Videos: no se descargan hasta que están por entrar en pantalla.
 - **Modo liviano** automático (≤4 núcleos, ≤4 GB RAM o ahorro de datos): apaga grano, scanlines y brillos en loop.
+
+## Panel del local (`/panel`)
+
+Panel para el dueño, con login. Secciones: **Resumen**, **Pedidos**, **Productos y stock**, **Nuevo producto**, **Importar stock**, **Fotos masivas**, **Secciones**, **Arrepentimientos** y **Configuración**.
+
+- **Contraseña**: `ADMIN_PASSWORD` en `.env.local` (ver `.env.example`). En desarrollo, si no está, es `narel`. En producción es obligatoria.
+- **Base de datos**: `data/db.json` (se crea sola la primera vez copiando el catálogo de `lib/catalog.ts`). Las fotos subidas van a `data/uploads` y se sirven en `/media/...`. La carpeta `data/` no se sube a git (tiene datos de clientes): hacé copias desde Configuración → Descargar copia de seguridad.
+- Todo el acceso a datos pasa por `lib/db.ts`: para pasar a una base real (Postgres, Supabase…) se reescribe solo ese archivo.
+- **Hosting**: como guarda en disco, necesita un servidor con disco persistente (VPS, Railway/Render con volumen). En Vercel los cambios no persisten.
+- **Pedidos web**: al tocar "Finalizar pedido por WhatsApp" el carrito registra el pedido (con código) en "Esperando pago". El stock se descuenta al marcarlo **pagado** y vuelve si se cancela.
+- **Arrepentimiento**: página pública `/arrepentimiento` (link en el footer, obligatorio por Res. 424/2020). Las solicitudes llegan al panel.
+- Stock por talle: si un talle llega a 0 se muestra tachado; si todo llega a 0, "Agotado". Productos sin fotos u ocultos no aparecen en la tienda.

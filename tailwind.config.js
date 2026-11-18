@@ -11,6 +11,12 @@ module.exports = {
         ink: '#060606',       // secciones alternas
         carbon: '#0c0c0d',    // tarjetas
         graphite: '#161618',  // hover de superficies
+        // Panel del local (fondo claro tipo papel)
+        paper: '#f3f1ec',
+        sand: '#e9e5dd',
+        line: '#dcd6cb',
+        mute: '#77736b',
+        coal: '#141414',
         // Texto
         bone: '#ffffff',
         // Plata / cromo — usar como acento, bordes y brillos
@@ -34,6 +40,9 @@ module.exports = {
         sync: ['var(--font-sync)', 'Syncopate', 'sans-serif'],
         // Técnico: cuerpo, labels, UI
         grotesk: ['var(--font-grotesk)', 'Space Grotesk', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        // Panel: títulos condensados + etiquetas monoespaciadas
+        display: ['var(--font-display)', 'Anton', 'Impact', 'sans-serif'],
+        mono: ['var(--font-mono)', 'IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
       fontSize: {
         // regla inversa de tracking: cuanto más chico, más espaciado
