@@ -77,3 +77,8 @@ Para activar: `npm i three @react-three/fiber @react-three/drei`, crear `Product
 - Logo 3D con capas pre-oscurecidas (sin filtros por frame).
 - Videos: no se descargan hasta que están por entrar en pantalla.
 - **Modo liviano** automático (≤4 núcleos, ≤4 GB RAM o ahorro de datos): apaga grano, scanlines y brillos en loop.
+
+## Base de datos (Supabase)
+
+Esquema, seguridad (RLS), funciones de pedidos y cómo conectarse: ver [`supabase/README.md`](supabase/README.md).
+Variables: copiar `.env.example` a `.env.local`.
