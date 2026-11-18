@@ -23,11 +23,14 @@ create table public.categories (
   id         uuid primary key default gen_random_uuid(),
   slug       text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   name       text not null check (length(btrim(name)) > 0),
-  position   integer not null default 0,
-  active     boolean not null default true,
-  created_at timestamptz not null default now()
+  position      integer not null default 0,
+  active        boolean not null default true,
+  default_sizes text[] not null default '{}',
+  created_at    timestamptz not null default now()
 );
 comment on table public.categories is 'Filtros del catálogo (baggies, bermudas, boxys, buzos, camperas, conjuntos, zapatillas).';
+comment on column public.categories.active is 'false = la categoría y sus productos no se muestran en la tienda.';
+comment on column public.categories.default_sizes is 'Talles que el panel propone al crear un producto de esta categoría.';
 
 -- ── combos 2x1 (solo efectivo / transferencia) ──────────────
 create table public.promos (
@@ -56,10 +59,13 @@ create table public.products (
   name         text not null check (length(btrim(name)) > 0),
   variant      text not null default '',
   description  text not null default '',
+  details      text[] not null default '{}',
   category_id  uuid not null references public.categories (id) on delete restrict,
-  price        numeric(12,2) not null check (price > 0),
+  price        numeric(12,2) not null check (price >= 0),
   compare_at   numeric(12,2) check (compare_at is null or compare_at > price),
   installments smallint check (installments is null or installments between 1 and 24),
+  cost         numeric(12,2) check (cost is null or cost >= 0),
+  sku          text,
   promo_id     uuid references public.promos (id) on delete set null,
   model3d_url  text,
   sold_out     boolean not null default false,
@@ -70,8 +76,10 @@ create table public.products (
 );
 comment on column public.products.price       is 'Precio de lista (tarjeta / Mercado Pago), ARS.';
 comment on column public.products.compare_at  is 'Precio "antes" tachado (conjuntos / rebajas).';
+comment on column public.products.cost        is 'Costo por unidad (solo panel, para ver el margen). La tienda no lo puede leer.';
+comment on column public.products.details     is 'Detalles en lista (uno por renglón en el panel).';
 comment on column public.products.sold_out    is 'Agotado manual de toda la prenda. Por talle se usa product_variants.stock = 0.';
-comment on column public.products.active      is 'false = oculto de la tienda (borrador / dado de baja).';
+comment on column public.products.active      is 'false = oculto de la tienda (borrador / dado de baja). Sin fotos tampoco se muestra.';
 comment on column public.products.added_at    is 'Fecha de alta: define la etiqueta NUEVO (store_settings.new_days).';
 
 create index products_category_id_idx on public.products (category_id);

@@ -1,6 +1,6 @@
--- Pedidos: create_order (tienda) y update_order_status (panel) con stock.
+-- Pedidos (modelo del panel): pedido web, pedido manual, estados y stock compartido de conjuntos.
 begin;
-select plan(17);
+select plan(24);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000a1';
@@ -8,66 +8,100 @@ update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00
 create temp table ids on commit drop as
 select
   (select id from public.products where slug = 'baggy-jaque-mate')          as baggy,
-  (select id from public.products where slug = 'conjunto-cross-jaque-mate') as conjunto,
-  (select id from public.products where slug = 'zip-sx-gris')               as agotado;
+  (select id from public.products where slug = 'zip-cross-plk')             as campera,
+  (select id from public.products where slug = 'conjunto-cross-jaque-mate') as conjunto;
 create temp table result (k text primary key, v jsonb) on commit drop;
 grant select on ids to anon, authenticated;
 grant all on result to anon, authenticated;
 
--- ── la tienda (anon) crea un pedido ──
+create function pg_temp.stock(p_slug text, p_size text) returns integer language sql as $$
+  select v.stock from public.product_variants v join public.products p on p.id = v.product_id
+   where p.slug = p_slug and v.size = p_size;
+$$;
+grant execute on function pg_temp.stock(text, text) to anon, authenticated;
+
+-- ── tienda (anon): carrito → WhatsApp ──
 set local role anon;
 
-insert into result
-select 'o1', public.create_order(
-  '{"name":"Juan Test","phone":"+54 9 342 555-1234","payment_method":"transfer","shipping_method":"via_cargo"}',
-  jsonb_build_array(
-    jsonb_build_object('product_id', (select baggy from ids), 'qty', 2, 'sizes', '{"Talle":"42"}'::jsonb),
-    jsonb_build_object('product_id', (select conjunto from ids), 'qty', 1, 'sizes', '{"Campera":"L","Baggy":"42"}'::jsonb)
-  ));
+select lives_ok($$ select public.create_web_order('WEBTEST2', jsonb_build_array(
+    jsonb_build_object('productId', (select baggy from ids), 'size', '42', 'qty', 2),
+    jsonb_build_object('productId', (select conjunto from ids), 'size', 'Campera L / Baggy 42', 'qty', 1))) $$,
+  'la tienda registra el pedido web');
+select is((public.create_web_order('WEBTEST2', '[]') ->> 'created')::boolean, false, 'reintentar con el mismo código no lo duplica');
+select throws_ok($$ select public.create_web_order('abc', '[]') $$, 'P0001', 'Código inválido', 'valida el código');
+select throws_ok($$ select public.create_web_order('WEBTEST3', jsonb_build_array(
+    jsonb_build_object('productId', (select conjunto from ids), 'size', 'Campera L', 'qty', 1))) $$,
+  'P0001', 'Talle inválido en Conjunto Cross × Jaque Mate', 'un conjunto exige el talle de cada prenda');
+select throws_ok($$ select public.create_web_order('WEBTEST4', jsonb_build_array(
+    jsonb_build_object('productId', (select baggy from ids), 'size', '48', 'qty', 1))) $$,
+  'P0001', 'Baggy Jaque Mate talle 48 está agotado', 'no registra un talle sin stock');
+select throws_ok($$ select public.create_return('{"name":"Ana","email":"mal","phone":"1","dni":"1","orderCode":"X"}') $$,
+  'P0001', 'Revisá el email.', 'el arrepentimiento valida el email');
+select matches(public.create_return('{"name":"Ana","email":"ana@test.com","phone":"3425551234","dni":"30111222","orderCode":"#webtest2"}'),
+  '^[A-Z2-9]{6}$', 'el arrepentimiento devuelve un código');
+select throws_ok($$ select public.admin_save_order(null, '{}') $$, '42501', null, 'anon no carga pedidos del panel');
 
-select matches((select v ->> 'code' from result where k = 'o1'), '^NRL-[0-9]{4,}$', 'el pedido tiene código NRL-0001…');
-select is((select (v ->> 'subtotal_list')::numeric from result where k = 'o1'), 175000::numeric, 'subtotal de lista = 2×45000 + 85000');
-select is((select (v ->> 'subtotal_transfer')::numeric from result where k = 'o1'), 140000::numeric, 'subtotal transferencia = 2×36000 + 68000');
-select is((select (v ->> 'total')::numeric from result where k = 'o1'), 140000::numeric, 'paga por transferencia → total con descuento');
-select is((select (v ->> 'free_shipping')::boolean from result where k = 'o1'), true, 'supera el envío gratis');
-select is((select v -> 'items' -> 1 ->> 'size_label' from result where k = 'o1'), 'Campera L / Baggy 42', 'el conjunto guarda el talle de cada prenda');
-
-select throws_ok($$ select public.create_order('{"name":"Juan","phone":"3425551234","payment_method":"card","shipping_method":"pickup"}',
-                     jsonb_build_array(jsonb_build_object('product_id', (select conjunto from ids), 'qty', 1, 'sizes', '{"Campera":"L"}'::jsonb))) $$,
-                 'P0001', 'Elegí el talle de Baggy (Conjunto Cross × Jaque Mate)', 'un conjunto exige el talle de cada prenda');
-select throws_ok($$ select public.create_order('{"name":"Juan","phone":"3425551234","payment_method":"card","shipping_method":"pickup"}',
-                     jsonb_build_array(jsonb_build_object('product_id', (select baggy from ids), 'qty', 11, 'sizes', '{"Talle":"42"}'::jsonb))) $$,
-                 'P0001', 'La cantidad tiene que ser entre 1 y 10', 'no acepta más de 10 unidades');
-select throws_ok($$ select public.create_order('{"name":"Juan","phone":"3425551234","payment_method":"card","shipping_method":"pickup"}',
-                     jsonb_build_array(jsonb_build_object('product_id', (select baggy from ids), 'qty', 1, 'sizes', '{"Talle":"48"}'::jsonb))) $$,
-                 'P0001', 'Baggy Jaque Mate talle 48 está agotado', 'no vende un talle sin stock');
-select throws_ok($$ select public.create_order('{"name":"Juan","phone":"3425551234","payment_method":"card","shipping_method":"pickup"}',
-                     jsonb_build_array(jsonb_build_object('product_id', (select agotado from ids), 'qty', 1, 'sizes', '{"Talle":"M"}'::jsonb))) $$,
-                 'P0001', 'Campera Zip SX está agotado', 'no vende un producto marcado agotado');
-select throws_ok($$ select public.create_order('{"name":"Juan","phone":"abc","payment_method":"card","shipping_method":"pickup"}',
-                     jsonb_build_array(jsonb_build_object('product_id', (select baggy from ids), 'qty', 1, 'sizes', '{"Talle":"42"}'::jsonb))) $$,
-                 'P0001', 'Ingresá un teléfono válido', 'valida el teléfono');
-
--- ── el panel (admin) confirma y cancela ──
+-- ── panel (admin) ──
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
-select is((select count(*) from public.orders)::int, 1, 'el admin ve el pedido (los fallidos no quedan guardados)');
+insert into result select 'web', to_jsonb(o) from public.orders o where code = 'WEBTEST2';
+select is((select v ->> 'status' from result where k = 'web'), 'esperando_pago', 'el pedido web queda esperando pago');
+select is((select (v ->> 'subtotal')::numeric from result where k = 'web'), 175000::numeric, 'subtotal = 2 × 45000 + 85000');
+select is((select count(*) from public.order_item_units u join public.order_items i on i.id = u.order_item_id
+            where i.order_id = (select (v ->> 'id')::uuid from result where k = 'web'))::int, 3,
+          'el conjunto guarda una unidad por prenda');
 
-select public.update_order_status((select (v ->> 'id')::uuid from result where k = 'o1'), 'confirmed');
--- baggy 42: 10 − 2 (sueltos) − 1 (del conjunto) = 7
-select is((select v.stock from public.product_variants v join public.products p on p.id = v.product_id
-           where p.slug = 'baggy-jaque-mate' and v.size = '42'), 7, 'confirmar descuenta stock, incluidas las prendas del conjunto');
-select is((select v.stock from public.product_variants v join public.products p on p.id = v.product_id
-           where p.slug = 'zip-cross-plk' and v.size = 'L'), 9, 'descuenta la campera del conjunto');
+-- completar datos desde el chat: transferencia → descuento automático + envío
+select lives_ok($$ select public.admin_save_order((select (v ->> 'id')::uuid from result where k = 'web'), jsonb_build_object(
+    'origin', 'web', 'paymentMethod', 'transferencia',
+    'customer', jsonb_build_object('name', 'Juan Test', 'phone', '3425551234', 'email', '', 'dni', ''),
+    'shipping', jsonb_build_object('methodId', 'correo', 'address', 'Calle 1', 'city', 'Santa Fe', 'province', 'Santa Fe', 'zip', '3000', 'cost', 8500, 'tracking', ''),
+    'items', jsonb_build_array(
+      jsonb_build_object('productId', (select baggy from ids), 'size', '42', 'qty', 2, 'unitPrice', 45000),
+      jsonb_build_object('productId', (select conjunto from ids), 'size', 'Campera L / Baggy 42', 'qty', 1, 'unitPrice', 85000)),
+    'discountPct', null, 'extraDiscount', 1000, 'note', '', 'internalNote', 'cliente frecuente')) $$,
+  'el admin completa el pedido');
+-- 175000 − 35000 (20%) − 1000 + 8500
+select is((select total from public.orders where code = 'WEBTEST2'), 147500::numeric, 'total = subtotal − 20% − descuento manual + envío');
+select is((select shipping_method_label from public.orders where code = 'WEBTEST2'), 'Correo Argentino', 'toma el envío de la configuración');
 
-select throws_ok($$ select public.update_order_status((select (v ->> 'id')::uuid from result where k = 'o1'), 'pending') $$,
-                 'P0001', 'No se puede pasar un pedido de confirmed a pending', 'no vuelve atrás de estado');
+-- pagado: descuenta, incluidas las prendas del conjunto (stock compartido)
+select public.admin_set_order_status((select id from public.orders where code = 'WEBTEST2'), 'pagado');
+select is(pg_temp.stock('baggy-jaque-mate', '42'), 7, 'pagado descuenta: 10 − 2 sueltos − 1 del conjunto');
+select is(pg_temp.stock('zip-cross-plk', 'L'), 9, 'descuenta la campera del conjunto');
 
-select public.update_order_status((select (v ->> 'id')::uuid from result where k = 'o1'), 'cancelled');
-select is((select v.stock from public.product_variants v join public.products p on p.id = v.product_id
-           where p.slug = 'baggy-jaque-mate' and v.size = '42'), 10, 'cancelar un confirmado devuelve el stock');
-select is((select status::text from public.orders), 'cancelled', 'queda cancelado');
+-- editar prendas de un pedido pagado mueve la diferencia
+select public.admin_save_order((select id from public.orders where code = 'WEBTEST2'), jsonb_build_object(
+    'origin', 'web', 'paymentMethod', 'transferencia',
+    'customer', jsonb_build_object('name', 'Juan Test', 'phone', '3425551234'),
+    'shipping', jsonb_build_object('methodId', 'correo', 'cost', 8500),
+    'items', jsonb_build_array(jsonb_build_object('productId', (select baggy from ids), 'size', '42', 'qty', 1)),
+    'discountPct', null, 'extraDiscount', 0));
+select is(pg_temp.stock('baggy-jaque-mate', '42'), 9, 'al sacar prendas de un pedido pagado vuelve el stock');
+select is(pg_temp.stock('zip-cross-plk', 'L'), 10, 'también el de la campera del conjunto que se sacó');
+
+select public.admin_set_order_status((select id from public.orders where code = 'WEBTEST2'), 'despachado', 'AB123');
+select is(pg_temp.stock('baggy-jaque-mate', '42'), 9, 'despachar no vuelve a descontar');
+select public.admin_set_order_status((select id from public.orders where code = 'WEBTEST2'), 'cancelado');
+select is(pg_temp.stock('baggy-jaque-mate', '42'), 10, 'cancelar devuelve el stock');
+select ok((select count(*) from public.order_events e join public.orders o on o.id = e.order_id where o.code = 'WEBTEST2'
+            and e.created_by = '00000000-0000-0000-0000-0000000000a1') > 0, 'el historial guarda quién hizo cada cambio');
+
+-- pedido manual desde el panel, ya pagado
+insert into result select 'manual', public.admin_save_order(null, jsonb_build_object(
+    'origin', 'instagram', 'status', 'pagado', 'paymentMethod', 'efectivo',
+    'customer', jsonb_build_object('name', 'Lu'), 'shipping', jsonb_build_object('methodId', 'retiro', 'cost', 999),
+    'items', jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'M', 'qty', 1, 'unitPrice', 50000)),
+    'discountPct', null, 'extraDiscount', 0));
+select is((select total from public.orders where id = (select (v ->> 'id')::uuid from result where k = 'manual')), 40000::numeric,
+          'pedido manual: precio a mano, 20% por efectivo y retiro sin costo');
+select is(pg_temp.stock('zip-cross-plk', 'M'), 9, 'un pedido manual pagado descuenta stock al crearse');
+
+-- borrar: solo cancelados
+delete from public.orders where id = (select (v ->> 'id')::uuid from result where k = 'manual');
+select is((select count(*) from public.orders where id = (select (v ->> 'id')::uuid from result where k = 'manual'))::int, 1,
+          'un pedido que no está cancelado no se borra');
 
 select * from finish();
 rollback;

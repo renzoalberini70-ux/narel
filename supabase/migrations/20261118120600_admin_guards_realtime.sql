@@ -2,7 +2,7 @@
 -- NAREL — Protecciones del panel + pedidos en tiempo real
 --   1. Nunca puede quedar la tienda sin un admin activo (ni por error propio).
 --   2. El email de profiles sigue al de Supabase Auth si se cambia.
---   3. orders / order_items en Realtime: el panel ve los pedidos nuevos al instante
+--   3. orders y return_requests en Realtime: el panel ve los pedidos nuevos al instante
 --      (Realtime respeta RLS: solo los admins reciben los cambios).
 -- ─────────────────────────────────────────────────────────────
 
@@ -58,7 +58,7 @@ revoke execute on function public.handle_user_email_change() from public, anon, 
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.orders, public.order_items;
+    alter publication supabase_realtime add table public.orders, public.return_requests;
   end if;
 end;
 $$;

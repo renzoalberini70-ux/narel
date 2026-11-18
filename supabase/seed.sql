@@ -9,14 +9,14 @@
 -- TODO: precios reales (los marcados con TODO en catalog.ts).
 -- ─────────────────────────────────────────────────────────────
 
-insert into public.categories (slug, name, position) values
-  ('baggies',    'Baggies',    1),
-  ('bermudas',   'Bermudas',   2),
-  ('boxys',      'Boxys',      3),
-  ('buzos',      'Buzos',      4),
-  ('camperas',   'Camperas',   5),
-  ('conjuntos',  'Conjuntos',  6),
-  ('zapatillas', 'Zapatillas', 7);
+insert into public.categories (slug, name, position, default_sizes) values
+  ('conjuntos',  'Conjuntos',  1, array['S','M','L','XL','XXL']),
+  ('baggies',    'Baggies',    2, array['38','40','42','44','46','48']),
+  ('bermudas',   'Bermudas',   3, array['38','40','42','44','46','48']),
+  ('boxys',      'Boxys',      4, array['S','M','L','XL','XXL']),
+  ('buzos',      'Buzos',      5, array['S','M','L','XL','XXL']),
+  ('camperas',   'Camperas',   6, array['S','M','L','XL','XXL']),
+  ('zapatillas', 'Zapatillas', 7, array['37','38','39','40','41','42','43','44']);
 
 insert into public.promos (slug, qty, title, kicker, total, image_url, image_position, position) values
   ('baggies',  2, 'Baggies',          'Denim oversize · bordado',          58000, '/images/baggy-savaige-back.jpg',  '50% 60%', 1),
@@ -116,8 +116,22 @@ from (values
 join public.products s on s.slug = x.set_slug
 join public.products i on i.slug = x.item_slug;
 
--- home: conjunto destacado y drop en video
+-- home (conjunto destacado y drop en video), anuncios y envíos
 update public.store_settings
-set featured_set_id = (select id from public.products where slug = 'conjunto-cross-jaque-mate'),
-    video_drop_id   = (select id from public.products where slug = 'zip-pink-dark-moon')
+set featured_set_id  = (select id from public.products where slug = 'conjunto-cross-jaque-mate'),
+    video_drop_id    = (select id from public.products where slug = 'zip-pink-dark-moon'),
+    announcements    = array[
+      'Sector 2x1 activo',
+      '20% OFF abonando por transferencia',
+      '2 Baggies x $58.000',
+      '2 Bermudas Baggies x $40.000',
+      '2 Boxys x $26.000',
+      'Envíos a todo el país',
+      'Seguinos en IG @narel_local'
+    ],
+    shipping_methods = '[
+      {"id": "correo",   "label": "Correo Argentino", "price": 8500},
+      {"id": "viacargo", "label": "Vía Cargo",        "price": 9500},
+      {"id": "retiro",   "label": "Retiro en local",  "price": 0, "pickup": true}
+    ]'  -- TODO: precios reales de envío
 where id;

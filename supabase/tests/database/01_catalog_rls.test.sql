@@ -1,7 +1,7 @@
 -- Catálogo y permisos: qué ve y qué puede tocar cada rol.
 -- Correr con: npm run db:test   (necesita el seed cargado: npm run db:reset)
 begin;
-select plan(16);
+select plan(19);
 
 -- usuarios de prueba (el trigger les crea el perfil con rol 'user')
 insert into auth.users (id, email) values
@@ -21,9 +21,12 @@ select is((select count(*) from public.product_variants v join public.products p
           0, 'anon no ve los talles del producto oculto');
 select is((select count(*) from public.store_settings)::int, 1, 'anon lee la configuración');
 select throws_ok($$ select * from public.orders $$, '42501', null, 'anon no tiene acceso a pedidos');
+select throws_ok($$ select cost from public.products $$, '42501', null, 'anon no ve el costo de los productos');
+select throws_ok($$ select transfer_info from public.store_settings $$, '42501', null, 'anon no ve el alias / CBU');
+select throws_ok($$ select * from public.return_requests $$, '42501', null, 'anon no ve arrepentimientos');
 select throws_ok($$ insert into public.categories (slug, name) values ('x', 'X') $$, '42501', null, 'anon no da de alta categorías');
 select throws_ok($$ update public.store_settings set transfer_discount = 0.9 $$, '42501', null, 'anon no edita la configuración');
-select throws_ok($$ select public.update_order_status(gen_random_uuid(), 'confirmed') $$, '42501', null, 'anon no cambia estados de pedidos');
+select throws_ok($$ select public.admin_set_order_status(gen_random_uuid(), 'pagado') $$, '42501', null, 'anon no cambia estados de pedidos');
 
 -- ── usuario sin rol ──
 set local role authenticated;

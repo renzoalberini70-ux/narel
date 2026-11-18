@@ -25,17 +25,43 @@ export type Database = {
           Tables: {
             "categories": {
                   Row: {
-                    "active": boolean,"created_at": string,"id": string,"name": string,"position": number,"slug": string
+                    "active": boolean,"created_at": string,"default_sizes": (string)[],"id": string,"name": string,"position": number,"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"id"?: string,"name": string,"position"?: number,"slug": string
+                    "active"?: boolean,"created_at"?: string,"default_sizes"?: (string)[],"id"?: string,"name": string,"position"?: number,"slug": string
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"id"?: string,"name"?: string,"position"?: number,"slug"?: string
+                    "active"?: boolean,"created_at"?: string,"default_sizes"?: (string)[],"id"?: string,"name"?: string,"position"?: number,"slug"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"order_events": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": number,"order_id": string,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: never,"order_id": string,"text": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: never,"order_id"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "order_events_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "order_events_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"order_item_units": {
                   Row: {
@@ -71,14 +97,14 @@ isOneToOne: false
                   ]
                 },"order_items": {
                   Row: {
-                    "id": string,"line_total": number | null,"line_total_transfer": number | null,"order_id": string,"position": number,"product_id": string | null,"product_name": string,"product_variant": string,"qty": number,"size_label": string,"unit_price": number,"unit_price_transfer": number
+                    "id": string,"image": string | null,"name": string,"order_id": string,"position": number,"product_id": string | null,"qty": number,"size_label": string,"unit_price": number,"variant": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"line_total"?: never,"line_total_transfer"?: never,"order_id": string,"position"?: number,"product_id"?: string | null,"product_name": string,"product_variant"?: string,"qty": number,"size_label"?: string,"unit_price": number,"unit_price_transfer": number
+                    "id"?: string,"image"?: string | null,"name": string,"order_id": string,"position"?: number,"product_id"?: string | null,"qty": number,"size_label": string,"unit_price": number,"variant"?: string
                   }
                   Update: {
-                    "id"?: string,"line_total"?: never,"line_total_transfer"?: never,"order_id"?: string,"position"?: number,"product_id"?: string | null,"product_name"?: string,"product_variant"?: string,"qty"?: number,"size_label"?: string,"unit_price"?: number,"unit_price_transfer"?: number
+                    "id"?: string,"image"?: string | null,"name"?: string,"order_id"?: string,"position"?: number,"product_id"?: string | null,"qty"?: number,"size_label"?: string,"unit_price"?: number,"variant"?: string
                   }
                   Relationships: [
                     {
@@ -97,14 +123,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "admin_notes": string | null,"cancelled_at": string | null,"code": string | null,"confirmed_at": string | null,"created_at": string,"customer_email": string | null,"customer_name": string,"customer_notes": string | null,"customer_phone": string,"delivered_at": string | null,"free_shipping": boolean,"id": string,"number": number,"payment_method": Database["public"]['Enums']["payment_method"],"shipped_at": string | null,"shipping_address": string | null,"shipping_cost": number | null,"shipping_method": Database["public"]['Enums']["shipping_method"],"status": Database["public"]['Enums']["order_status"],"stock_applied": boolean,"subtotal_list": number,"subtotal_transfer": number,"total": number,"transfer_discount": number,"updated_at": string
+                    "code": string,"created_at": string,"customer_dni": string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_pct": number,"extra_discount": number,"id": string,"internal_note": string,"note": string,"origin": Database["public"]['Enums']["order_origin"],"payment_method": Database["public"]['Enums']["payment_method"],"shipping_address": string,"shipping_city": string,"shipping_cost": number,"shipping_method_id": string,"shipping_method_label": string,"shipping_pickup": boolean,"shipping_province": string,"shipping_zip": string,"status": Database["public"]['Enums']["order_status"],"stock_applied": boolean,"subtotal": number,"total": number,"tracking": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "admin_notes"?: string | null,"cancelled_at"?: string | null,"code"?: never,"confirmed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name": string,"customer_notes"?: string | null,"customer_phone": string,"delivered_at"?: string | null,"free_shipping"?: boolean,"id"?: string,"number"?: never,"payment_method": Database["public"]['Enums']["payment_method"],"shipped_at"?: string | null,"shipping_address"?: string | null,"shipping_cost"?: number | null,"shipping_method": Database["public"]['Enums']["shipping_method"],"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal_list"?: number,"subtotal_transfer"?: number,"total"?: number,"transfer_discount": number,"updated_at"?: string
+                    "code": string,"created_at"?: string,"customer_dni"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_pct"?: number,"extra_discount"?: number,"id"?: string,"internal_note"?: string,"note"?: string,"origin"?: Database["public"]['Enums']["order_origin"],"payment_method"?: Database["public"]['Enums']["payment_method"],"shipping_address"?: string,"shipping_city"?: string,"shipping_cost"?: number,"shipping_method_id"?: string,"shipping_method_label"?: string,"shipping_pickup"?: boolean,"shipping_province"?: string,"shipping_zip"?: string,"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal"?: number,"total"?: number,"tracking"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "admin_notes"?: string | null,"cancelled_at"?: string | null,"code"?: never,"confirmed_at"?: string | null,"created_at"?: string,"customer_email"?: string | null,"customer_name"?: string,"customer_notes"?: string | null,"customer_phone"?: string,"delivered_at"?: string | null,"free_shipping"?: boolean,"id"?: string,"number"?: never,"payment_method"?: Database["public"]['Enums']["payment_method"],"shipped_at"?: string | null,"shipping_address"?: string | null,"shipping_cost"?: number | null,"shipping_method"?: Database["public"]['Enums']["shipping_method"],"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal_list"?: number,"subtotal_transfer"?: number,"total"?: number,"transfer_discount"?: number,"updated_at"?: string
+                    "code"?: string,"created_at"?: string,"customer_dni"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_pct"?: number,"extra_discount"?: number,"id"?: string,"internal_note"?: string,"note"?: string,"origin"?: Database["public"]['Enums']["order_origin"],"payment_method"?: Database["public"]['Enums']["payment_method"],"shipping_address"?: string,"shipping_city"?: string,"shipping_cost"?: number,"shipping_method_id"?: string,"shipping_method_label"?: string,"shipping_pickup"?: boolean,"shipping_province"?: string,"shipping_zip"?: string,"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal"?: number,"total"?: number,"tracking"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -177,14 +203,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "active": boolean,"added_at": string,"category_id": string,"compare_at": number | null,"created_at": string,"description": string,"id": string,"installments": number | null,"model3d_url": string | null,"name": string,"price": number,"promo_id": string | null,"slug": string,"sold_out": boolean,"updated_at": string,"variant": string
+                    "active": boolean,"added_at": string,"category_id": string,"compare_at": number | null,"cost": number | null,"created_at": string,"description": string,"details": (string)[],"id": string,"installments": number | null,"model3d_url": string | null,"name": string,"price": number,"promo_id": string | null,"sku": string | null,"slug": string,"sold_out": boolean,"updated_at": string,"variant": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"added_at"?: string,"category_id": string,"compare_at"?: number | null,"created_at"?: string,"description"?: string,"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name": string,"price": number,"promo_id"?: string | null,"slug": string,"sold_out"?: boolean,"updated_at"?: string,"variant"?: string
+                    "active"?: boolean,"added_at"?: string,"category_id": string,"compare_at"?: number | null,"cost"?: number | null,"created_at"?: string,"description"?: string,"details"?: (string)[],"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name": string,"price": number,"promo_id"?: string | null,"sku"?: string | null,"slug": string,"sold_out"?: boolean,"updated_at"?: string,"variant"?: string
                   }
                   Update: {
-                    "active"?: boolean,"added_at"?: string,"category_id"?: string,"compare_at"?: number | null,"created_at"?: string,"description"?: string,"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name"?: string,"price"?: number,"promo_id"?: string | null,"slug"?: string,"sold_out"?: boolean,"updated_at"?: string,"variant"?: string
+                    "active"?: boolean,"added_at"?: string,"category_id"?: string,"compare_at"?: number | null,"cost"?: number | null,"created_at"?: string,"description"?: string,"details"?: (string)[],"id"?: string,"installments"?: number | null,"model3d_url"?: string | null,"name"?: string,"price"?: number,"promo_id"?: string | null,"sku"?: string | null,"slug"?: string,"sold_out"?: boolean,"updated_at"?: string,"variant"?: string
                   }
                   Relationships: [
                     {
@@ -229,16 +255,56 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"store_settings": {
+                },"return_events": {
                   Row: {
-                    "featured_set_id": string | null,"free_shipping_from": number,"id": boolean,"instagram_handle": string,"instagram_url": string,"max_installments": number,"new_days": number,"transfer_discount": number,"updated_at": string,"video_drop_id": string | null,"whatsapp_display": string,"whatsapp_number": string
+                    "created_at": string,"created_by": string | null,"id": number,"return_id": string,"text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "featured_set_id"?: string | null,"free_shipping_from"?: number,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"max_installments"?: number,"new_days"?: number,"transfer_discount"?: number,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: never,"return_id": string,"text": string
                   }
                   Update: {
-                    "featured_set_id"?: string | null,"free_shipping_from"?: number,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"max_installments"?: number,"new_days"?: number,"transfer_discount"?: number,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: never,"return_id"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "return_events_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "return_events_return_id_fkey"
+      columns: ["return_id"]
+isOneToOne: false
+      referencedRelation: "return_requests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"return_requests": {
+                  Row: {
+                    "code": string,"created_at": string,"dni": string,"email": string,"id": string,"internal_note": string,"name": string,"order_code": string,"phone": string,"purchase_date": string | null,"reason": string,"status": Database["public"]['Enums']["return_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"dni": string,"email": string,"id"?: string,"internal_note"?: string,"name": string,"order_code"?: string,"phone": string,"purchase_date"?: string | null,"reason"?: string,"status"?: Database["public"]['Enums']["return_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"dni"?: string,"email"?: string,"id"?: string,"internal_note"?: string,"name"?: string,"order_code"?: string,"phone"?: string,"purchase_date"?: string | null,"reason"?: string,"status"?: Database["public"]['Enums']["return_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"store_settings": {
+                  Row: {
+                    "announcements": (string)[],"featured_set_id": string | null,"free_shipping_from": number,"home_sections": NonNullable<Json>,"id": boolean,"instagram_handle": string,"instagram_url": string,"low_stock_threshold": number,"max_installments": number,"new_days": number,"owner_name": string,"shipping_methods": NonNullable<Json>,"transfer_discount": number,"transfer_info": string,"updated_at": string,"video_drop_id": string | null,"whatsapp_display": string,"whatsapp_number": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "announcements"?: (string)[],"featured_set_id"?: string | null,"free_shipping_from"?: number,"home_sections"?: NonNullable<Json>,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"low_stock_threshold"?: number,"max_installments"?: number,"new_days"?: number,"owner_name"?: string,"shipping_methods"?: NonNullable<Json>,"transfer_discount"?: number,"transfer_info"?: string,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
+                  }
+                  Update: {
+                    "announcements"?: (string)[],"featured_set_id"?: string | null,"free_shipping_from"?: number,"home_sections"?: NonNullable<Json>,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"low_stock_threshold"?: number,"max_installments"?: number,"new_days"?: number,"owner_name"?: string,"shipping_methods"?: NonNullable<Json>,"transfer_discount"?: number,"transfer_info"?: string,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
                   }
                   Relationships: [
                     {
@@ -261,52 +327,88 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_order":
-{ Args: { "p_customer": Json,"p_items": Json }; Returns: Json
+            "admin_delete_product":
+{ Args: { "p_product_id": string }; Returns: undefined
+                           },
+"admin_move_category":
+{ Args: { "p_dir": number,"p_slug": string }; Returns: undefined
+                           },
+"admin_save_order":
+{ Args: { "p": Json,"p_id": string }; Returns: Json
+                           },
+"admin_save_product":
+{ Args: { "p": Json }; Returns: Json
+                           },
+"admin_save_products":
+{ Args: { "p_list": Json }; Returns: number
+                           },
+"admin_set_order_payment":
+{ Args: { "p_id": string,"p_method": Database["public"]['Enums']["payment_method"] }; Returns: undefined
+                           },
+"admin_set_order_status":
+{ Args: { "p_id": string,"p_status": Database["public"]['Enums']["order_status"],"p_tracking"?: string }; Returns: undefined
+                           },
+"admin_set_product_images":
+{ Args: { "p_mode": string,"p_product_id": string,"p_urls": (string)[] }; Returns: undefined
+                           },
+"admin_set_return_status":
+{ Args: { "p_id": string,"p_status": Database["public"]['Enums']["return_status"] }; Returns: undefined
+                           },
+"admin_update_stock":
+{ Args: { "p_product_id": string,"p_stock": Json }; Returns: undefined
+                           },
+"apply_stock_map":
+{ Args: { "p_product_id": string,"p_stock": Json }; Returns: undefined
+                           },
+"create_return":
+{ Args: { "p": Json }; Returns: string
+                           },
+"create_web_order":
+{ Args: { "p_code": string,"p_items": Json }; Returns: Json
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"order_change_status":
+{ Args: { "p_extra"?: string,"p_order_id": string,"p_status": Database["public"]['Enums']["order_status"] }; Returns: undefined
+                           },
+"order_log":
+{ Args: { "p_order_id": string,"p_text": string }; Returns: undefined
+                           },
+"order_move_stock":
+{ Args: { "p_order_id": string,"p_sign": number }; Returns: (string)[]
+                           },
+"order_recalc":
+{ Args: { "p_order_id": string }; Returns: undefined
+                           },
+"order_set_items":
+{ Args: { "p_allow_price": boolean,"p_items": Json,"p_only_active": boolean,"p_order_id": string }; Returns: undefined
+                           },
+"order_status_label":
+{ Args: { "p_status": Database["public"]['Enums']["order_status"] }; Returns: string
+                           },
+"product_stock_targets":
+{ Args: { "p_product_id": string }; Returns: {
+              "group_label": string,"group_pos": number,"size": string,"size_pos": number,"stock": number,"variant_id": string
+            }[]
+                           },
+"random_code":
+{ Args: { "p_len"?: number }; Returns: string
+                           },
+"require_admin":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"resolve_order_units":
+{ Args: { "p_product_id": string,"p_size": string }; Returns: {
+              "group_label": string,"product_id": string,"size": string,"variant_id": string
+            }[]
+                           },
 "transfer_price":
 { Args: { "p_discount": number,"p_price": number }; Returns: number
-                           },
-"update_order_status":
-{ Args: { "p_order_id": string,"p_status": Database["public"]['Enums']["order_status"] }; Returns: {
-              "admin_notes": string | null,
-"cancelled_at": string | null,
-"code": string | null,
-"confirmed_at": string | null,
-"created_at": string,
-"customer_email": string | null,
-"customer_name": string,
-"customer_notes": string | null,
-"customer_phone": string,
-"delivered_at": string | null,
-"free_shipping": boolean,
-"id": string,
-"number": number,
-"payment_method": Database["public"]['Enums']["payment_method"],
-"shipped_at": string | null,
-"shipping_address": string | null,
-"shipping_cost": number | null,
-"shipping_method": Database["public"]['Enums']["shipping_method"],
-"status": Database["public"]['Enums']["order_status"],
-"stock_applied": boolean,
-"subtotal_list": number,
-"subtotal_transfer": number,
-"total": number,
-"transfer_discount": number,
-"updated_at": string
-            }
-                          SetofOptions: {
-        from: "*"
-        to: "orders"
-        isOneToOne: true
-        isSetofReturn: false
-      } }
+                           }
           }
           Enums: {
-            "media_kind": "image"|"video","order_status": "pending"|"confirmed"|"shipped"|"delivered"|"cancelled","payment_method": "transfer"|"cash"|"mercadopago"|"card","shipping_method": "correo_argentino"|"via_cargo"|"pickup","user_role": "user"|"admin"
+            "media_kind": "image"|"video","order_origin": "web"|"whatsapp"|"instagram"|"local","order_status": "esperando_pago"|"pagado"|"despachado"|"entregado"|"cancelado","payment_method": "a_definir"|"transferencia"|"efectivo"|"mercadopago"|"tarjeta","return_status": "pendiente"|"en_proceso"|"resuelto"|"rechazado","user_role": "user"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -426,7 +528,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "media_kind": ["image", "video"],"order_status": ["pending", "confirmed", "shipped", "delivered", "cancelled"],"payment_method": ["transfer", "cash", "mercadopago", "card"],"shipping_method": ["correo_argentino", "via_cargo", "pickup"],"user_role": ["user", "admin"]
+            "media_kind": ["image", "video"],"order_origin": ["web", "whatsapp", "instagram", "local"],"order_status": ["esperando_pago", "pagado", "despachado", "entregado", "cancelado"],"payment_method": ["a_definir", "transferencia", "efectivo", "mercadopago", "tarjeta"],"return_status": ["pendiente", "en_proceso", "resuelto", "rechazado"],"user_role": ["user", "admin"]
           }
         }
 } as const

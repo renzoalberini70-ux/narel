@@ -1,76 +1,100 @@
 -- ─────────────────────────────────────────────────────────────
--- NAREL — Pedidos
--- Flujo: el cliente arma el carrito → create_order() guarda el pedido 'pending'
--- con precios calculados acá (nunca los del navegador) → la web abre WhatsApp con
--- el código (NRL-0001). El admin confirma desde el panel → update_order_status()
--- descuenta el stock. Cancelar un pedido confirmado devuelve el stock.
+-- NAREL — Pedidos y arrepentimientos (modelo del panel)
+--
+-- Pedido web: el carrito llama a create_web_order() con un código propio → queda
+-- "esperando_pago" sin datos del cliente, y la web abre WhatsApp con ese código.
+-- El local completa los datos desde el panel (admin_save_order).
+-- Pedido manual (WhatsApp / Instagram / local): admin_save_order() sin id.
+--
+-- Stock: se descuenta al pasar a pagado / despachado / entregado y vuelve si el
+-- pedido vuelve a esperando_pago o se cancela (admin_set_order_status).
+-- Un conjunto descuenta una unidad de cada prenda que lo forma.
+--
+-- Totales (igual que orderTotals() del panel):
+--   subtotal  = Σ precio × cantidad
+--   descuento = redondeo a $100 de subtotal × discount_pct
+--   total     = subtotal − descuento − extra_discount + shipping_cost   (mínimo 0)
 -- ─────────────────────────────────────────────────────────────
 
-create type public.order_status    as enum ('pending', 'confirmed', 'shipped', 'delivered', 'cancelled');
-create type public.payment_method  as enum ('transfer', 'cash', 'mercadopago', 'card');
-create type public.shipping_method as enum ('correo_argentino', 'via_cargo', 'pickup');
+create type public.order_status   as enum ('esperando_pago', 'pagado', 'despachado', 'entregado', 'cancelado');
+create type public.payment_method as enum ('a_definir', 'transferencia', 'efectivo', 'mercadopago', 'tarjeta');
+create type public.order_origin   as enum ('web', 'whatsapp', 'instagram', 'local');
+create type public.return_status  as enum ('pendiente', 'en_proceso', 'resuelto', 'rechazado');
 
+-- código corto legible (sin 0/O/1/I): A3K9PQ7M
+create or replace function public.random_code(p_len integer default 8)
+returns text
+language sql
+volatile
+set search_path = ''
+as $$
+  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(b, i) % 32), 1), '' order by i)
+  from extensions.gen_random_bytes(p_len) as b, generate_series(0, p_len - 1) as i;
+$$;
+
+-- ── pedidos ─────────────────────────────────────────────────
 create table public.orders (
-  id                uuid primary key default gen_random_uuid(),
-  number            bigint generated always as identity unique,
-  code              text generated always as ('NRL-' || lpad(number::text, 4, '0')) stored unique,
-  status            public.order_status not null default 'pending',
+  id                    uuid primary key default gen_random_uuid(),
+  code                  text not null unique check (code ~ '^[A-Z2-9]{6,12}$'),
+  origin                public.order_origin   not null default 'whatsapp',
+  status                public.order_status   not null default 'esperando_pago',
+  payment_method        public.payment_method not null default 'a_definir',
 
-  customer_name     text not null check (length(btrim(customer_name)) between 2 and 120),
-  customer_phone    text not null check (customer_phone ~ '^[0-9+() -]{6,25}$'),
-  customer_email    text check (customer_email is null or customer_email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
-  customer_notes    text check (customer_notes is null or length(customer_notes) <= 1000),
+  customer_name         text not null default '' check (length(customer_name) <= 120),
+  customer_phone        text not null default '' check (length(customer_phone) <= 40),
+  customer_email        text not null default '' check (length(customer_email) <= 160),
+  customer_dni          text not null default '' check (length(customer_dni) <= 20),
 
-  payment_method    public.payment_method not null,
-  shipping_method   public.shipping_method not null,
-  shipping_address  text check (shipping_address is null or length(shipping_address) <= 500),
+  shipping_method_id    text not null default '',
+  shipping_method_label text not null default '',
+  shipping_pickup       boolean not null default false,
+  shipping_address      text not null default '' check (length(shipping_address) <= 200),
+  shipping_city         text not null default '' check (length(shipping_city) <= 80),
+  shipping_province     text not null default '' check (length(shipping_province) <= 80),
+  shipping_zip          text not null default '' check (length(shipping_zip) <= 12),
+  shipping_cost         numeric(12,2) not null default 0 check (shipping_cost >= 0),
+  tracking              text not null default '' check (length(tracking) <= 80),
 
-  -- foto de los precios al momento del pedido
-  transfer_discount numeric(4,3)  not null,
-  subtotal_list     numeric(12,2) not null default 0 check (subtotal_list >= 0),
-  subtotal_transfer numeric(12,2) not null default 0 check (subtotal_transfer >= 0),
-  total             numeric(12,2) not null default 0 check (total >= 0),
-  free_shipping     boolean not null default false,
-  shipping_cost     numeric(12,2) check (shipping_cost is null or shipping_cost >= 0),
+  discount_pct          numeric(4,3)  not null default 0 check (discount_pct between 0 and 0.9),
+  extra_discount        numeric(12,2) not null default 0 check (extra_discount >= 0),
+  subtotal              numeric(12,2) not null default 0 check (subtotal >= 0),
+  total                 numeric(12,2) not null default 0 check (total >= 0),
 
-  admin_notes       text,
-  stock_applied     boolean not null default false,
+  note                  text not null default '' check (length(note) <= 1000),
+  internal_note         text not null default '' check (length(internal_note) <= 2000),
+  stock_applied         boolean not null default false,
 
-  created_at        timestamptz not null default now(),
-  updated_at        timestamptz not null default now(),
-  confirmed_at      timestamptz,
-  shipped_at        timestamptz,
-  delivered_at      timestamptz,
-  cancelled_at      timestamptz
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now()
 );
-comment on column public.orders.total         is 'subtotal_transfer si paga por transferencia/efectivo, si no subtotal_list. Sin envío.';
-comment on column public.orders.shipping_cost is 'Lo carga el admin al cotizar el envío (null = a cotizar o gratis).';
-comment on column public.orders.stock_applied is 'true = el stock ya se descontó (al confirmar).';
+comment on column public.orders.note          is 'Lo que escribió el cliente.';
+comment on column public.orders.internal_note is 'Nota privada del local.';
+comment on column public.orders.discount_pct  is '0.2 = 20% (transferencia / efectivo).';
+comment on column public.orders.stock_applied is 'true = el stock ya se descontó.';
 
-create index orders_status_created_idx on public.orders (status, created_at desc);
 create index orders_created_idx        on public.orders (created_at desc);
+create index orders_status_created_idx on public.orders (status, created_at desc);
 
 create trigger orders_updated_at before update on public.orders
   for each row execute function public.set_updated_at();
 
 create table public.order_items (
-  id                  uuid primary key default gen_random_uuid(),
-  order_id            uuid not null references public.orders (id) on delete cascade,
-  product_id          uuid references public.products (id) on delete set null,
-  product_name        text not null,
-  product_variant     text not null default '',
-  size_label          text not null default '',
-  qty                 integer not null check (qty between 1 and 10),
-  unit_price          numeric(12,2) not null check (unit_price >= 0),
-  unit_price_transfer numeric(12,2) not null check (unit_price_transfer >= 0),
-  line_total          numeric(12,2) generated always as (unit_price * qty) stored,
-  line_total_transfer numeric(12,2) generated always as (unit_price_transfer * qty) stored,
-  position            integer not null default 0
+  id         uuid primary key default gen_random_uuid(),
+  order_id   uuid not null references public.orders (id) on delete cascade,
+  product_id uuid references public.products (id) on delete set null,
+  name       text not null,
+  variant    text not null default '',
+  image      text,
+  size_label text not null,
+  qty        integer not null check (qty between 1 and 99),
+  unit_price numeric(12,2) not null check (unit_price >= 0),
+  position   integer not null default 0
 );
+comment on column public.order_items.size_label is '"M" o "Campera L / Baggy 42" (mismo texto que sizeLabel() del front).';
 create index order_items_order_id_idx   on public.order_items (order_id);
 create index order_items_product_id_idx on public.order_items (product_id);
 
--- Qué talle concreto (variant) se lleva cada línea. Prenda suelta: 1 fila. Conjunto: 1 por prenda.
+-- Talle concreto que mueve cada renglón. Prenda suelta: 1 fila. Conjunto: 1 por prenda.
 create table public.order_item_units (
   id            uuid primary key default gen_random_uuid(),
   order_item_id uuid not null references public.order_items (id) on delete cascade,
@@ -83,202 +107,356 @@ create index order_item_units_item_idx    on public.order_item_units (order_item
 create index order_item_units_variant_idx on public.order_item_units (variant_id);
 create index order_item_units_product_idx on public.order_item_units (product_id);
 
--- ─────────────────────────────────────────────────────────────
--- create_order(p_customer, p_items)  — la llama la tienda (anon)
---
--- p_customer: { "name", "phone", "email"?, "notes"?, "address"?,
---               "payment_method": transfer|cash|mercadopago|card,
---               "shipping_method": correo_argentino|via_cargo|pickup }
--- p_items:    [ { "product_id": uuid, "qty": 1..10,
---                 "sizes": { "Talle": "M" } } ]          ← prenda suelta
---             [ { ..., "sizes": { "Campera": "M", "Baggy": "42" } } ] ← conjunto
---
--- Devuelve: { id, code, total, subtotal_list, subtotal_transfer, free_shipping, items[] }
--- No reserva stock: solo verifica que haya. El stock se descuenta al confirmar.
--- ─────────────────────────────────────────────────────────────
-create or replace function public.create_order(p_customer jsonb, p_items jsonb)
+-- Historial: qué pasó y quién lo hizo.
+create table public.order_events (
+  id         bigint generated always as identity primary key,
+  order_id   uuid not null references public.orders (id) on delete cascade,
+  text       text not null,
+  created_by uuid references public.profiles (id) on delete set null default auth.uid(),
+  created_at timestamptz not null default clock_timestamp()
+);
+create index order_events_order_idx on public.order_events (order_id, created_at desc);
+
+-- ── arrepentimientos (Res. 424/2020) ────────────────────────
+create table public.return_requests (
+  id            uuid primary key default gen_random_uuid(),
+  code          text not null unique,
+  name          text not null check (length(btrim(name)) between 1 and 120),
+  email         text not null check (email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' and length(email) <= 160),
+  phone         text not null check (length(btrim(phone)) between 1 and 40),
+  dni           text not null check (length(btrim(dni)) between 1 and 20),
+  order_code    text not null default '' check (length(order_code) <= 20),
+  purchase_date date,
+  reason        text not null default '' check (length(reason) <= 1500),
+  status        public.return_status not null default 'pendiente',
+  internal_note text not null default '' check (length(internal_note) <= 2000),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  constraint return_requests_order_or_date check (order_code <> '' or purchase_date is not null)
+);
+create index return_requests_created_idx on public.return_requests (created_at desc);
+
+create trigger return_requests_updated_at before update on public.return_requests
+  for each row execute function public.set_updated_at();
+
+create table public.return_events (
+  id         bigint generated always as identity primary key,
+  return_id  uuid not null references public.return_requests (id) on delete cascade,
+  text       text not null,
+  created_by uuid references public.profiles (id) on delete set null default auth.uid(),
+  created_at timestamptz not null default clock_timestamp()
+);
+create index return_events_return_idx on public.return_events (return_id, created_at desc);
+
+-- ═════════════════════════════════════════════════════════════
+-- Funciones internas (no se pueden llamar desde la API)
+-- ═════════════════════════════════════════════════════════════
+
+create or replace function public.order_log(p_order_id uuid, p_text text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.order_events (order_id, text) values (p_order_id, p_text);
+$$;
+
+-- Talles concretos de un renglón a partir del texto del talle.
+--   prenda de un grupo:  "M"
+--   conjunto / varios:   "Campera L / Baggy 42"
+create or replace function public.resolve_order_units(p_product_id uuid, p_size text)
+returns table (variant_id uuid, product_id uuid, group_label text, size text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_name   text;
+  v_groups text[];
+  v_items  uuid[];
+  v_parts  text[];
+  v_part   text;
+  v_size   text;
+  v_vid    uuid;
+begin
+  select name into v_name from public.products where id = p_product_id;
+  if not found then
+    raise exception 'Hay un producto que no existe';
+  end if;
+  p_size := btrim(coalesce(p_size, ''));
+
+  if exists (select 1 from public.product_set_items s where s.set_id = p_product_id) then
+    select array_agg(s.group_label order by s.position, s.group_label),
+           array_agg(s.item_id     order by s.position, s.group_label)
+      into v_groups, v_items
+      from public.product_set_items s where s.set_id = p_product_id;
+  else
+    select array_agg(g.group_label order by g.pos, g.group_label), null::uuid[]
+      into v_groups, v_items
+      from (select v.group_label, min(v.group_position) as pos
+              from public.product_variants v where v.product_id = p_product_id
+             group by v.group_label) g;
+  end if;
+
+  if v_groups is null then
+    raise exception 'Talle inválido en %', v_name;
+  end if;
+
+  v_parts := string_to_array(p_size, ' / ');
+  if cardinality(v_groups) > 1 and cardinality(v_parts) <> cardinality(v_groups) then
+    raise exception 'Talle inválido en %', v_name;
+  end if;
+
+  for i in 1 .. cardinality(v_groups) loop
+    if cardinality(v_groups) = 1 then
+      v_size := p_size;
+    else
+      v_size := null;
+      foreach v_part in array v_parts loop
+        if starts_with(v_part, v_groups[i] || ' ') then
+          v_size := substr(v_part, length(v_groups[i]) + 2);
+        end if;
+      end loop;
+    end if;
+    if v_size is null or v_size = '' then
+      raise exception 'Talle inválido en %', v_name;
+    end if;
+
+    if v_items is null then
+      select v.id into v_vid from public.product_variants v
+       where v.product_id = p_product_id and v.group_label = v_groups[i] and v.size = v_size;
+    else
+      select v.id into v_vid from public.product_variants v
+       where v.product_id = v_items[i] and v.size = v_size
+       order by v.group_position limit 1;
+    end if;
+    if v_vid is null then
+      raise exception 'Talle inválido en % (% %)', v_name, v_groups[i], v_size;
+    end if;
+
+    variant_id  := v_vid;
+    product_id  := coalesce(v_items[i], p_product_id);
+    group_label := v_groups[i];
+    size        := v_size;
+    return next;
+  end loop;
+end;
+$$;
+
+-- Reemplaza los renglones de un pedido. p_items: [{ productId, size, qty, unitPrice? }]
+create or replace function public.order_set_items(p_order_id uuid, p_items jsonb, p_allow_price boolean, p_only_active boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_it    jsonb;
+  v_prod  public.products;
+  v_qty   integer;
+  v_price numeric;
+  v_row   uuid;
+  v_pos   integer := 0;
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'El pedido no tiene prendas';
+  end if;
+  if jsonb_array_length(p_items) > 40 then
+    raise exception 'Demasiados renglones';
+  end if;
+
+  delete from public.order_items where order_id = p_order_id;
+
+  for v_it in select value from jsonb_array_elements(p_items) loop
+    begin
+      select * into v_prod from public.products where id = (v_it ->> 'productId')::uuid;
+    exception when invalid_text_representation then
+      raise exception 'Hay un producto que no existe';
+    end;
+    if v_prod.id is null or (p_only_active and not v_prod.active) then
+      raise exception 'Hay un producto que no existe';
+    end if;
+
+    begin
+      v_qty := floor((v_it ->> 'qty')::numeric);
+    exception when invalid_text_representation then
+      v_qty := null;
+    end;
+    if v_qty is null or v_qty < 1 or v_qty > 99 then
+      raise exception 'Cantidad inválida en %', v_prod.name;
+    end if;
+
+    v_price := v_prod.price;
+    if p_allow_price and jsonb_typeof(v_it -> 'unitPrice') = 'number' and (v_it ->> 'unitPrice')::numeric >= 0 then
+      v_price := round((v_it ->> 'unitPrice')::numeric);
+    end if;
+
+    v_pos := v_pos + 1;
+    insert into public.order_items (order_id, product_id, name, variant, image, size_label, qty, unit_price, position)
+    values (
+      p_order_id, v_prod.id, v_prod.name, v_prod.variant,
+      (select m.url from public.product_media m where m.product_id = v_prod.id and m.kind = 'image' order by m.position limit 1),
+      btrim(coalesce(v_it ->> 'size', '')), v_qty, v_price, v_pos
+    )
+    returning id into v_row;
+
+    insert into public.order_item_units (order_item_id, variant_id, product_id, group_label, size)
+    select v_row, u.variant_id, u.product_id, u.group_label, u.size
+    from public.resolve_order_units(v_prod.id, v_it ->> 'size') u;
+  end loop;
+end;
+$$;
+
+-- Descuenta (p_sign = -1) o devuelve (+1) el stock. Nunca queda negativo. Devuelve avisos.
+create or replace function public.order_move_stock(p_order_id uuid, p_sign integer)
+returns text[]
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_warn text[] := '{}'::text[];
+  v_u    record;
+  v_before integer;
+begin
+  -- bloquear los talles en orden fijo (evita deadlocks entre pedidos simultáneos)
+  perform 1 from public.product_variants
+   where id in (select u.variant_id from public.order_item_units u
+                  join public.order_items i on i.id = u.order_item_id
+                 where i.order_id = p_order_id)
+   order by id for update;
+
+  for v_u in
+    select i.name, i.qty, u.variant_id, u.size
+      from public.order_items i
+      join public.order_item_units u on u.order_item_id = i.id
+     where i.order_id = p_order_id
+     order by i.position, u.id
+  loop
+    if v_u.variant_id is null then
+      v_warn := v_warn || format('%s: el producto o talle ya no existe, no se tocó el stock', v_u.name);
+      continue;
+    end if;
+    select stock into v_before from public.product_variants where id = v_u.variant_id;
+    if v_before + p_sign * v_u.qty < 0 then
+      v_warn := v_warn || format('%s (%s): no alcanzaba el stock (%s), quedó en 0', v_u.name, v_u.size, v_before);
+    end if;
+    update public.product_variants
+       set stock = greatest(0, stock + p_sign * v_u.qty)
+     where id = v_u.variant_id;
+  end loop;
+  return v_warn;
+end;
+$$;
+
+create or replace function public.order_recalc(p_order_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.orders o
+     set subtotal = t.subtotal,
+         total    = greatest(0, t.subtotal - round(t.subtotal * o.discount_pct / 100) * 100 - o.extra_discount + o.shipping_cost)
+    from (select coalesce(sum(unit_price * qty), 0) as subtotal from public.order_items where order_id = p_order_id) t
+   where o.id = p_order_id;
+$$;
+
+create or replace function public.order_status_label(p_status public.order_status)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_status
+    when 'esperando_pago' then 'Esperando pago'
+    when 'pagado'         then 'Para preparar'
+    when 'despachado'     then 'Despachado'
+    when 'entregado'      then 'Entregado'
+    when 'cancelado'      then 'Cancelado'
+  end;
+$$;
+
+-- Cambio de estado con las reglas de stock (mismo comportamiento que changeStatus() del panel).
+create or replace function public.order_change_status(p_order_id uuid, p_status public.order_status, p_extra text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_order public.orders;
+  v_wants boolean := p_status in ('pagado', 'despachado', 'entregado');
+  v_w     text;
+begin
+  select * into v_order from public.orders where id = p_order_id for update;
+  if v_order.status = p_status then
+    return;
+  end if;
+
+  if v_wants and not v_order.stock_applied then
+    perform public.order_log(p_order_id, 'Se descontó el stock');
+    foreach v_w in array public.order_move_stock(p_order_id, -1) loop
+      perform public.order_log(p_order_id, '⚠ ' || v_w);
+    end loop;
+    update public.orders set stock_applied = true where id = p_order_id;
+  elsif not v_wants and v_order.stock_applied then
+    perform public.order_move_stock(p_order_id, 1);
+    update public.orders set stock_applied = false where id = p_order_id;
+    perform public.order_log(p_order_id, 'Se devolvió el stock');
+  end if;
+
+  perform public.order_log(p_order_id,
+    public.order_status_label(v_order.status) || ' → ' || public.order_status_label(p_status)
+    || coalesce(' · ' || nullif(p_extra, ''), ''));
+  update public.orders set status = p_status where id = p_order_id;
+end;
+$$;
+
+-- ═════════════════════════════════════════════════════════════
+-- API pública (tienda, sin login)
+-- ═════════════════════════════════════════════════════════════
+
+-- create_web_order(p_code, p_items) — carrito → WhatsApp.
+-- p_code lo genera el navegador (8 letras/números) para poder mandarlo en el mensaje.
+-- Reintentar con el mismo código no duplica el pedido.
+create or replace function public.create_web_order(p_code text, p_items jsonb)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_settings    public.store_settings;
-  v_payment     public.payment_method;
-  v_shipping    public.shipping_method;
-  v_name        text := btrim(coalesce(p_customer ->> 'name', ''));
-  v_phone       text := btrim(coalesce(p_customer ->> 'phone', ''));
-  v_order_id    uuid;
-  v_order       public.orders;
-  v_item        jsonb;
-  v_item_row_id uuid;
-  v_product_id  uuid;
-  v_product     public.products;
-  v_qty         integer;
-  v_sizes       jsonb;
-  v_size        text;
-  v_variant_id  uuid;
-  v_comp        record;
-  v_group       record;
-  v_only_sizes  text[];
-  v_labeled     text[];
-  v_unit_tr     numeric;
-  v_sub_list    numeric := 0;
-  v_sub_tr      numeric := 0;
-  v_pos         integer := 0;
-  v_short       record;
+  v_id    uuid;
+  v_short record;
 begin
-  -- ── validación de entrada ──
-  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
-    raise exception 'El pedido está vacío';
-  end if;
-  if jsonb_array_length(p_items) > 20 then
-    raise exception 'Demasiados productos en un solo pedido';
-  end if;
-  if p_customer is null or jsonb_typeof(p_customer) <> 'object' then
-    raise exception 'Faltan los datos del cliente';
-  end if;
-  if length(v_name) < 2 then
-    raise exception 'Ingresá tu nombre';
-  end if;
-  if v_phone !~ '^[0-9+() -]{6,25}$' then
-    raise exception 'Ingresá un teléfono válido';
+  if p_code is null or p_code !~ '^[A-Z2-9]{8}$' then
+    raise exception 'Código inválido';
   end if;
 
-  begin
-    v_payment  := (p_customer ->> 'payment_method')::public.payment_method;
-    v_shipping := (p_customer ->> 'shipping_method')::public.shipping_method;
-  exception when invalid_text_representation then
-    raise exception 'Medio de pago o de envío inválido';
-  end;
-  if v_payment is null or v_shipping is null then
-    raise exception 'Elegí medio de pago y de envío';
+  select id into v_id from public.orders where code = p_code;
+  if found then
+    return jsonb_build_object('code', p_code, 'created', false);
   end if;
 
-  select * into v_settings from public.store_settings where id;
+  -- freno a abusos: muchos pedidos web en pocos minutos
+  if (select count(*) from public.orders where origin = 'web' and created_at > now() - interval '10 minutes') >= 60 then
+    raise exception 'Demasiados pedidos en este momento, probá en unos minutos';
+  end if;
 
-  insert into public.orders (
-    customer_name, customer_phone, customer_email, customer_notes, shipping_address,
-    payment_method, shipping_method, transfer_discount
-  ) values (
-    v_name, v_phone,
-    nullif(btrim(coalesce(p_customer ->> 'email', '')), ''),
-    nullif(btrim(coalesce(p_customer ->> 'notes', '')), ''),
-    nullif(btrim(coalesce(p_customer ->> 'address', '')), ''),
-    v_payment, v_shipping, v_settings.transfer_discount
-  )
-  returning id into v_order_id;
+  insert into public.orders (code, origin) values (p_code, 'web') returning id into v_id;
+  perform public.order_set_items(v_id, p_items, false, true);
 
-  -- ── líneas ──
-  for v_item in select value from jsonb_array_elements(p_items) loop
-    begin
-      v_product_id := (v_item ->> 'product_id')::uuid;
-      v_qty        := (v_item ->> 'qty')::integer;
-    exception when invalid_text_representation or numeric_value_out_of_range then
-      raise exception 'Producto o cantidad inválidos';
-    end;
-    if v_qty is null or v_qty < 1 or v_qty > 10 then
-      raise exception 'La cantidad tiene que ser entre 1 y 10';
-    end if;
-
-    select * into v_product from public.products where id = v_product_id and active;
-    if not found then
-      raise exception 'Uno de los productos ya no está disponible';
-    end if;
-    if v_product.sold_out then
-      raise exception '% está agotado', v_product.name;
-    end if;
-
-    v_sizes := coalesce(v_item -> 'sizes', '{}'::jsonb);
-    if jsonb_typeof(v_sizes) <> 'object' then
-      raise exception 'Talles inválidos';
-    end if;
-
-    v_unit_tr := public.transfer_price(v_product.price, v_settings.transfer_discount);
-    v_pos := v_pos + 1;
-    v_only_sizes := '{}';
-    v_labeled := '{}';
-
-    insert into public.order_items (order_id, product_id, product_name, product_variant, qty, unit_price, unit_price_transfer, position)
-    values (v_order_id, v_product.id, v_product.name, v_product.variant, v_qty, v_product.price, v_unit_tr, v_pos)
-    returning id into v_item_row_id;
-
-    if exists (select 1 from public.product_set_items where set_id = v_product.id) then
-      -- conjunto: un talle por cada prenda
-      for v_comp in
-        select si.item_id, si.group_label, p.active, p.sold_out
-        from public.product_set_items si
-        join public.products p on p.id = si.item_id
-        where si.set_id = v_product.id
-        order by si.position, si.group_label
-      loop
-        if not v_comp.active or v_comp.sold_out then
-          raise exception 'Una prenda de % está agotada', v_product.name;
-        end if;
-        v_size := v_sizes ->> v_comp.group_label;
-        if v_size is null or btrim(v_size) = '' then
-          raise exception 'Elegí el talle de % (%)', v_comp.group_label, v_product.name;
-        end if;
-        select id into v_variant_id
-        from public.product_variants
-        where product_id = v_comp.item_id and size = v_size
-        order by group_position
-        limit 1;
-        if v_variant_id is null then
-          raise exception 'El talle % de % no existe', v_size, v_comp.group_label;
-        end if;
-        insert into public.order_item_units (order_item_id, variant_id, product_id, group_label, size)
-        values (v_item_row_id, v_variant_id, v_comp.item_id, v_comp.group_label, v_size);
-        v_only_sizes := v_only_sizes || v_size;
-        v_labeled    := v_labeled || (v_comp.group_label || ' ' || v_size);
-      end loop;
-    else
-      -- prenda suelta: un talle por grupo (normalmente solo "Talle")
-      for v_group in
-        select group_label
-        from public.product_variants
-        where product_id = v_product.id
-        group by group_label
-        order by min(group_position), group_label
-      loop
-        v_size := v_sizes ->> v_group.group_label;
-        if v_size is null or btrim(v_size) = '' then
-          raise exception 'Elegí el talle de %', v_product.name;
-        end if;
-        select id into v_variant_id
-        from public.product_variants
-        where product_id = v_product.id and group_label = v_group.group_label and size = v_size;
-        if v_variant_id is null then
-          raise exception 'El talle % de % no existe', v_size, v_product.name;
-        end if;
-        insert into public.order_item_units (order_item_id, variant_id, product_id, group_label, size)
-        values (v_item_row_id, v_variant_id, v_product.id, v_group.group_label, v_size);
-        v_only_sizes := v_only_sizes || v_size;
-        v_labeled    := v_labeled || (v_group.group_label || ' ' || v_size);
-      end loop;
-    end if;
-
-    -- mismo texto que sizeLabel() del front: "M" o "Campera M / Baggy 42"
-    update public.order_items
-    set size_label = case when cardinality(v_only_sizes) = 1 then v_only_sizes[1]
-                          else array_to_string(v_labeled, ' / ') end
-    where id = v_item_row_id;
-
-    v_sub_list := v_sub_list + v_product.price * v_qty;
-    v_sub_tr   := v_sub_tr + v_unit_tr * v_qty;
-  end loop;
-
-  -- ── stock (sumando todas las líneas que usan el mismo talle) ──
-  select p.name, v.size, v.stock
-  into v_short
-  from public.order_item_units u
-  join public.order_items i      on i.id = u.order_item_id
-  join public.product_variants v on v.id = u.variant_id
-  join public.products p         on p.id = v.product_id
-  where i.order_id = v_order_id
-  group by v.id, p.name, v.size, v.stock
+  -- no tiene sentido registrar un talle que ya no hay
+  select i.name, u.size, v.stock into v_short
+    from public.order_item_units u
+    join public.order_items i      on i.id = u.order_item_id
+    join public.product_variants v on v.id = u.variant_id
+   where i.order_id = v_id
+   group by v.id, i.name, u.size, v.stock
   having sum(i.qty) > v.stock
-  limit 1;
+   limit 1;
   if found then
     if v_short.stock = 0 then
       raise exception '% talle % está agotado', v_short.name, v_short.size;
@@ -286,161 +464,275 @@ begin
     raise exception 'De % talle % quedan solo %', v_short.name, v_short.size, v_short.stock;
   end if;
 
-  update public.orders
-  set subtotal_list     = v_sub_list,
-      subtotal_transfer = v_sub_tr,
-      total             = case when v_payment in ('transfer', 'cash') then v_sub_tr else v_sub_list end,
-      free_shipping     = v_sub_tr >= v_settings.free_shipping_from
-  where id = v_order_id
-  returning * into v_order;
-
-  return jsonb_build_object(
-    'id',                v_order.id,
-    'code',              v_order.code,
-    'status',            v_order.status,
-    'payment_method',    v_order.payment_method,
-    'shipping_method',   v_order.shipping_method,
-    'subtotal_list',     v_order.subtotal_list,
-    'subtotal_transfer', v_order.subtotal_transfer,
-    'total',             v_order.total,
-    'free_shipping',     v_order.free_shipping,
-    'items', (
-      select jsonb_agg(jsonb_build_object(
-        'product_name', i.product_name, 'product_variant', i.product_variant,
-        'size_label', i.size_label, 'qty', i.qty,
-        'unit_price', i.unit_price, 'unit_price_transfer', i.unit_price_transfer,
-        'line_total', i.line_total, 'line_total_transfer', i.line_total_transfer
-      ) order by i.position)
-      from public.order_items i where i.order_id = v_order.id
-    )
-  );
+  perform public.order_recalc(v_id);
+  perform public.order_log(v_id, 'Pedido iniciado desde la web (carrito → WhatsApp)');
+  return jsonb_build_object('code', p_code, 'created', true);
 end;
 $$;
 
--- ─────────────────────────────────────────────────────────────
--- update_order_status(p_order_id, p_status)  — solo admin (panel)
---   pending   → confirmed (descuenta stock) | cancelled
---   confirmed → shipped | delivered (retiro en local) | cancelled (devuelve stock)
---   shipped   → delivered
--- Idempotente: pedir el mismo estado que ya tiene no hace nada.
--- ─────────────────────────────────────────────────────────────
-create or replace function public.update_order_status(p_order_id uuid, p_status public.order_status)
-returns public.orders
+-- create_return(p) — formulario público /arrepentimiento.
+-- p: { name, email, phone, dni, orderCode?, purchaseDate? (YYYY-MM-DD), reason? }
+create or replace function public.create_return(p jsonb)
+returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_order public.orders;
-  v_short record;
+  v_code  text;
+  v_date  date;
+  v_email text := btrim(coalesce(p ->> 'email', ''));
+  v_order text := upper(regexp_replace(btrim(coalesce(p ->> 'orderCode', '')), '^#', ''));
+  v_id    uuid;
+begin
+  if btrim(coalesce(p ->> 'name', '')) = '' or v_email = '' or btrim(coalesce(p ->> 'phone', '')) = '' or btrim(coalesce(p ->> 'dni', '')) = '' then
+    raise exception 'Completá nombre, email, teléfono y DNI.';
+  end if;
+  if v_email !~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'Revisá el email.';
+  end if;
+  begin
+    v_date := nullif(btrim(coalesce(p ->> 'purchaseDate', '')), '')::date;
+  exception when others then
+    raise exception 'Revisá la fecha de compra.';
+  end;
+  if v_order = '' and v_date is null then
+    raise exception 'Indicá el número de pedido o la fecha de compra.';
+  end if;
+  if (select count(*) from public.return_requests where created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'Hay demasiadas solicitudes en este momento. Probá más tarde o escribinos por WhatsApp.';
+  end if;
+
+  loop
+    v_code := public.random_code(6);
+    exit when not exists (select 1 from public.return_requests where code = v_code);
+  end loop;
+
+  insert into public.return_requests (code, name, email, phone, dni, order_code, purchase_date, reason)
+  values (v_code, left(btrim(p ->> 'name'), 120), left(v_email, 160), left(btrim(p ->> 'phone'), 40),
+          left(btrim(p ->> 'dni'), 20), left(v_order, 20), v_date, left(btrim(coalesce(p ->> 'reason', '')), 1500))
+  returning id into v_id;
+  insert into public.return_events (return_id, text) values (v_id, 'Solicitud recibida desde la web');
+  return v_code;
+end;
+$$;
+
+-- ═════════════════════════════════════════════════════════════
+-- API del panel (solo admin)
+-- ═════════════════════════════════════════════════════════════
+
+create or replace function public.require_admin()
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
 begin
   if not public.is_admin() then
     raise exception 'No autorizado' using errcode = '42501';
   end if;
-
-  select * into v_order from public.orders where id = p_order_id for update;
-  if not found then
-    raise exception 'El pedido no existe';
-  end if;
-
-  if v_order.status = p_status then
-    return v_order;
-  end if;
-
-  if not (
-       (v_order.status = 'pending'   and p_status in ('confirmed', 'cancelled'))
-    or (v_order.status = 'confirmed' and p_status in ('shipped', 'delivered', 'cancelled'))
-    or (v_order.status = 'shipped'   and p_status = 'delivered')
-  ) then
-    raise exception 'No se puede pasar un pedido de % a %', v_order.status, p_status;
-  end if;
-
-  if p_status = 'confirmed' then
-    if exists (
-      select 1 from public.order_item_units u
-      join public.order_items i on i.id = u.order_item_id
-      where i.order_id = v_order.id and u.variant_id is null
-    ) then
-      raise exception 'Un talle de este pedido fue borrado del catálogo';
-    end if;
-
-    -- bloquear los talles en orden fijo (evita deadlocks entre confirmaciones simultáneas)
-    perform 1 from public.product_variants
-    where id in (
-      select u.variant_id from public.order_item_units u
-      join public.order_items i on i.id = u.order_item_id
-      where i.order_id = v_order.id
-    )
-    order by id
-    for update;
-
-    select p.name, v.size, v.stock
-    into v_short
-    from public.order_item_units u
-    join public.order_items i      on i.id = u.order_item_id
-    join public.product_variants v on v.id = u.variant_id
-    join public.products p         on p.id = v.product_id
-    where i.order_id = v_order.id
-    group by v.id, p.name, v.size, v.stock
-    having sum(i.qty) > v.stock
-    limit 1;
-    if found then
-      raise exception 'Sin stock para confirmar: % talle % (quedan %)', v_short.name, v_short.size, v_short.stock;
-    end if;
-
-    update public.product_variants v
-    set stock = v.stock - w.qty
-    from (
-      select u.variant_id, sum(i.qty) as qty
-      from public.order_item_units u
-      join public.order_items i on i.id = u.order_item_id
-      where i.order_id = v_order.id
-      group by u.variant_id
-    ) w
-    where v.id = w.variant_id;
-
-    v_order.stock_applied := true;
-    v_order.confirmed_at  := now();
-
-  elsif p_status = 'cancelled' then
-    if v_order.stock_applied then
-      update public.product_variants v
-      set stock = v.stock + w.qty
-      from (
-        select u.variant_id, sum(i.qty) as qty
-        from public.order_item_units u
-        join public.order_items i on i.id = u.order_item_id
-        where i.order_id = v_order.id and u.variant_id is not null
-        group by u.variant_id
-      ) w
-      where v.id = w.variant_id;
-      v_order.stock_applied := false;
-    end if;
-    v_order.cancelled_at := now();
-
-  elsif p_status = 'shipped' then
-    v_order.shipped_at := now();
-
-  elsif p_status = 'delivered' then
-    v_order.delivered_at := now();
-  end if;
-
-  update public.orders
-  set status        = p_status,
-      stock_applied = v_order.stock_applied,
-      confirmed_at  = v_order.confirmed_at,
-      shipped_at    = v_order.shipped_at,
-      delivered_at  = v_order.delivered_at,
-      cancelled_at  = v_order.cancelled_at
-  where id = v_order.id
-  returning * into v_order;
-
-  return v_order;
 end;
 $$;
 
-revoke execute on function public.create_order(jsonb, jsonb) from public;
-grant  execute on function public.create_order(jsonb, jsonb) to anon, authenticated;
+-- admin_save_order(p_id, p) — crea (p_id null) o edita un pedido.
+-- p: { origin, status?, paymentMethod, customer {name,phone,email,dni},
+--      shipping {methodId,address,city,province,zip,cost,tracking},
+--      items [{productId,size,qty,unitPrice?}], discountPct (null = automático),
+--      extraDiscount, note, internalNote }
+create or replace function public.admin_save_order(p_id uuid, p jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_settings public.store_settings;
+  v_order    public.orders;
+  v_method   jsonb;
+  v_payment  public.payment_method;
+  v_origin   public.order_origin;
+  v_status   public.order_status;
+  v_pct      numeric;
+  v_before   text;
+  v_after    text;
+  v_changed  boolean := false;
+  v_w        text;
+  v_code     text;
+begin
+  perform public.require_admin();
+  select * into v_settings from public.store_settings where id;
 
-revoke execute on function public.update_order_status(uuid, public.order_status) from public, anon;
-grant  execute on function public.update_order_status(uuid, public.order_status) to authenticated;
+  v_origin  := case when p ->> 'origin' in ('web', 'whatsapp', 'instagram', 'local') then (p ->> 'origin')::public.order_origin else 'whatsapp' end;
+  v_payment := case when p ->> 'paymentMethod' in ('a_definir', 'transferencia', 'efectivo', 'mercadopago', 'tarjeta')
+                    then (p ->> 'paymentMethod')::public.payment_method else 'a_definir' end;
+  select m into v_method from jsonb_array_elements(v_settings.shipping_methods) m
+   where m ->> 'id' = p -> 'shipping' ->> 'methodId' limit 1;
+
+  if p ? 'discountPct' and jsonb_typeof(p -> 'discountPct') = 'number' then
+    v_pct := least(0.9, greatest(0, (p ->> 'discountPct')::numeric));
+  else
+    v_pct := case when v_payment in ('transferencia', 'efectivo') then v_settings.transfer_discount else 0 end;
+  end if;
+
+  if p_id is null then
+    loop
+      v_code := public.random_code(8);
+      exit when not exists (select 1 from public.orders where code = v_code);
+    end loop;
+    insert into public.orders (code, origin) values (v_code, v_origin) returning * into v_order;
+    perform public.order_set_items(v_order.id, p -> 'items', true, false);
+    perform public.order_log(v_order.id, 'Pedido cargado desde el panel');
+  else
+    select * into v_order from public.orders where id = p_id for update;
+    if not found then
+      raise exception 'El pedido no existe';
+    end if;
+    select string_agg(concat_ws('|', product_id, size_label, qty, unit_price), ',' order by position)
+      into v_before from public.order_items where order_id = p_id;
+
+    -- se arman los renglones nuevos y se comparan con los anteriores
+    if v_order.stock_applied then
+      perform public.order_move_stock(p_id, 1);
+    end if;
+    perform public.order_set_items(p_id, p -> 'items', true, false);
+    select string_agg(concat_ws('|', product_id, size_label, qty, unit_price), ',' order by position)
+      into v_after from public.order_items where order_id = p_id;
+    v_changed := v_before is distinct from v_after;
+    if v_order.stock_applied then
+      foreach v_w in array public.order_move_stock(p_id, -1) loop
+        if v_changed then
+          perform public.order_log(p_id, '⚠ ' || v_w);
+        end if;
+      end loop;
+    end if;
+  end if;
+
+  update public.orders set
+    origin                = v_origin,
+    payment_method        = v_payment,
+    customer_name         = left(btrim(coalesce(p -> 'customer' ->> 'name', '')), 120),
+    customer_phone        = left(btrim(coalesce(p -> 'customer' ->> 'phone', '')), 40),
+    customer_email        = left(btrim(coalesce(p -> 'customer' ->> 'email', '')), 160),
+    customer_dni          = left(btrim(coalesce(p -> 'customer' ->> 'dni', '')), 20),
+    shipping_method_id    = coalesce(v_method ->> 'id', ''),
+    shipping_method_label = coalesce(v_method ->> 'label', ''),
+    shipping_pickup       = coalesce((v_method ->> 'pickup')::boolean, false),
+    shipping_address      = left(btrim(coalesce(p -> 'shipping' ->> 'address', '')), 200),
+    shipping_city         = left(btrim(coalesce(p -> 'shipping' ->> 'city', '')), 80),
+    shipping_province     = left(btrim(coalesce(p -> 'shipping' ->> 'province', '')), 80),
+    shipping_zip          = left(btrim(coalesce(p -> 'shipping' ->> 'zip', '')), 12),
+    shipping_cost         = case when coalesce((v_method ->> 'pickup')::boolean, false) then 0
+                                 else greatest(0, round(coalesce(nullif(p -> 'shipping' ->> 'cost', '')::numeric, 0))) end,
+    tracking              = left(btrim(coalesce(p -> 'shipping' ->> 'tracking', '')), 80),
+    discount_pct          = v_pct,
+    extra_discount        = greatest(0, round(coalesce(nullif(p ->> 'extraDiscount', '')::numeric, 0))),
+    note                  = left(btrim(coalesce(p ->> 'note', '')), 1000),
+    internal_note         = left(btrim(coalesce(p ->> 'internalNote', '')), 2000)
+  where id = v_order.id;
+  perform public.order_recalc(v_order.id);
+
+  if p_id is null then
+    v_status := case when p ->> 'status' in ('esperando_pago', 'pagado', 'despachado', 'entregado', 'cancelado')
+                     then (p ->> 'status')::public.order_status else 'esperando_pago' end;
+    if v_status <> 'esperando_pago' then
+      perform public.order_change_status(v_order.id, v_status);
+    end if;
+  else
+    perform public.order_log(v_order.id, case when v_changed then 'Se editaron los datos y las prendas' else 'Se editaron los datos' end);
+  end if;
+
+  return jsonb_build_object('id', v_order.id, 'code', v_order.code);
+end;
+$$;
+
+create or replace function public.admin_set_order_status(p_id uuid, p_status public.order_status, p_tracking text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tracking text;
+begin
+  perform public.require_admin();
+  if not exists (select 1 from public.orders where id = p_id) then
+    raise exception 'El pedido no existe';
+  end if;
+  if p_tracking is not null then
+    update public.orders set tracking = left(btrim(p_tracking), 80) where id = p_id;
+  end if;
+  select tracking into v_tracking from public.orders where id = p_id;
+  perform public.order_change_status(p_id, p_status,
+    case when p_status = 'despachado' and v_tracking <> '' then 'seguimiento ' || v_tracking end);
+end;
+$$;
+
+create or replace function public.admin_set_order_payment(p_id uuid, p_method public.payment_method)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.require_admin();
+  update public.orders
+     set payment_method = p_method,
+         discount_pct   = case when p_method in ('transferencia', 'efectivo')
+                               then (select transfer_discount from public.store_settings where id) else 0 end
+   where id = p_id;
+  if not found then
+    raise exception 'El pedido no existe';
+  end if;
+  perform public.order_recalc(p_id);
+  perform public.order_log(p_id, 'Medio de pago: ' || p_method);
+end;
+$$;
+
+create or replace function public.admin_set_return_status(p_id uuid, p_status public.return_status)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_old public.return_status;
+  lbl   jsonb := jsonb '{"pendiente":"Pendiente","en_proceso":"En proceso","resuelto":"Resuelto","rechazado":"Rechazado"}';
+begin
+  perform public.require_admin();
+  select status into v_old from public.return_requests where id = p_id for update;
+  if not found then
+    raise exception 'La solicitud no existe';
+  end if;
+  if v_old = p_status then
+    return;
+  end if;
+  update public.return_requests set status = p_status where id = p_id;
+  insert into public.return_events (return_id, text) values (p_id, (lbl ->> v_old::text) || ' → ' || (lbl ->> p_status::text));
+end;
+$$;
+
+-- ── permisos de ejecución ──────────────────────────────────
+revoke execute on function public.random_code(integer)                                   from public, anon, authenticated;
+revoke execute on function public.order_log(uuid, text)                                   from public, anon, authenticated;
+revoke execute on function public.resolve_order_units(uuid, text)                         from public, anon, authenticated;
+revoke execute on function public.order_set_items(uuid, jsonb, boolean, boolean)          from public, anon, authenticated;
+revoke execute on function public.order_move_stock(uuid, integer)                         from public, anon, authenticated;
+revoke execute on function public.order_recalc(uuid)                                      from public, anon, authenticated;
+revoke execute on function public.order_change_status(uuid, public.order_status, text)    from public, anon, authenticated;
+revoke execute on function public.require_admin()                                         from public, anon;
+
+revoke execute on function public.create_web_order(text, jsonb) from public;
+grant  execute on function public.create_web_order(text, jsonb) to anon, authenticated;
+revoke execute on function public.create_return(jsonb)          from public;
+grant  execute on function public.create_return(jsonb)          to anon, authenticated;
+
+revoke execute on function public.admin_save_order(uuid, jsonb)                                  from public, anon;
+revoke execute on function public.admin_set_order_status(uuid, public.order_status, text)        from public, anon;
+revoke execute on function public.admin_set_order_payment(uuid, public.payment_method)           from public, anon;
+revoke execute on function public.admin_set_return_status(uuid, public.return_status)            from public, anon;
+grant  execute on function public.admin_save_order(uuid, jsonb)                                  to authenticated;
+grant  execute on function public.admin_set_order_status(uuid, public.order_status, text)        to authenticated;
+grant  execute on function public.admin_set_order_payment(uuid, public.payment_method)           to authenticated;
+grant  execute on function public.admin_set_return_status(uuid, public.return_status)            to authenticated;
+grant  execute on function public.require_admin()                                                to authenticated;
