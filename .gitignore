@@ -4,3 +4,6 @@ node_modules
 
 # base de datos local del panel (pedidos con datos de clientes) y fotos subidas
 /data
+
+# notas locales (tienen credenciales)
+/PENDIENTES-PANEL.txt
