@@ -19,7 +19,7 @@ export function InstagramFeed() {
         rel="noopener noreferrer"
         initial={{ opacity: 0, y: 30 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: false }}
+        viewport={{ once: true }}
         transition={{ duration: 0.8, ease: EASE_SILK }}
         whileHover={{ y: -4 }}
         className="chrome-border group relative mx-auto flex max-w-xl items-center gap-5 overflow-hidden rounded-media bg-carbon p-5 md:p-6"

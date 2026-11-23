@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/SmartImage';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
@@ -8,6 +8,7 @@ import { useCart } from '@/lib/cart';
 import { discountLabel, formatARS, transferPrice } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
+import { lockScroll } from '@/lib/scroll';
 import { Checkout, newOrderCode } from './Checkout';
 
 /**
@@ -38,9 +39,11 @@ export function CartDrawer() {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
+    lockScroll(true);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
+      lockScroll(false);
     };
   }, [open, setOpen]);
 
@@ -71,6 +74,7 @@ export function CartDrawer() {
             role="dialog"
             aria-modal="true"
             aria-label="Carrito"
+            data-lenis-prevent
             className="fixed inset-y-0 right-0 z-[90] flex w-full max-w-md flex-col border-l border-silver-700 bg-void"
             initial={{ x: '100%' }}
             animate={{ x: '0%' }}

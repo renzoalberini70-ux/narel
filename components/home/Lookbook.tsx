@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/SmartImage';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 

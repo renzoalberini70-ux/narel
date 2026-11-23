@@ -4,6 +4,8 @@ import { CartProvider } from '@/lib/cart';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { WhatsAppFloat } from '@/components/ui/WhatsAppFloat';
 import { OffscreenPauser } from '@/components/perf/OffscreenPauser';
+import { SmoothScroll } from '@/components/ui/SmoothScroll';
+import { ScrollChrome } from '@/components/ui/ScrollChrome';
 import { StoreProvider } from '@/lib/store-context';
 import { getStorefront } from '@/lib/db';
 
@@ -19,6 +21,8 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <CartDrawer />
           <WhatsAppFloat />
           <OffscreenPauser />
+          <SmoothScroll />
+          <ScrollChrome />
         </CartProvider>
       </StoreProvider>
     </div>

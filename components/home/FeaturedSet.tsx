@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/SmartImage';
 import Link from 'next/link';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
@@ -27,7 +27,7 @@ export function FeaturedSet() {
         <motion.div
           initial={{ clipPath: 'inset(0% 100% 0% 0%)' }}
           whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-          viewport={{ once: false, margin: '-15% 0px' }}
+          viewport={{ once: true, margin: '-15% 0px' }}
           transition={{ duration: 1.3, ease: EASE_BRUTAL }}
           className="chrome-border relative aspect-[3/4] overflow-hidden rounded-media"
         >
@@ -52,7 +52,7 @@ export function FeaturedSet() {
           <motion.p
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
-            viewport={{ once: false }}
+            viewport={{ once: true }}
             className="font-grotesk text-micro uppercase text-silver-500"
           >
             Conjunto destacado de la semana
@@ -62,7 +62,7 @@ export function FeaturedSet() {
               className="text-chrome text-chrome--animated block font-gothic text-giant"
               initial={{ y: '110%' }}
               whileInView={{ y: '0%' }}
-              viewport={{ once: false }}
+              viewport={{ once: true }}
               transition={{ duration: 1, ease: EASE_BRUTAL }}
             >
               {set.name.replace(/^conjunto\s+/i, '')}
@@ -76,7 +76,7 @@ export function FeaturedSet() {
                 key={p.id}
                 initial={{ opacity: 0, x: -20 }}
                 whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: false }}
+                viewport={{ once: true }}
                 transition={{ delay: 0.2 + i * 0.1, ease: EASE_SILK, duration: 0.7 }}
               >
                 <Link href={`/producto/${p.slug}`} className="group flex items-center gap-4 py-4">

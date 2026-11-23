@@ -1,9 +1,9 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/SmartImage';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   discountLabel,
   formatARS,
@@ -14,6 +14,7 @@ import {
 import { useCart } from '@/lib/cart';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
+import { scrollToY } from '@/lib/scroll';
 import { Badges } from './Badges';
 import { PaymentMethods, ShippingInfo } from './PaymentMethods';
 import { SizePicker, sizeLabel } from './SizePicker';
@@ -36,9 +37,43 @@ export function ProductDetail({ product }: { product: Product }) {
   const chosen = sizeLabel(product.sizeGroups, sizes);
   const parts = product.includes?.map((id) => getById(id)).filter(Boolean) as Product[] | undefined;
 
+  const [justAdded, setJustAdded] = useState(false);
+  const sizeRef = useRef<HTMLDivElement>(null);
+  const buyRef = useRef<HTMLDivElement>(null);
+  const [showBar, setShowBar] = useState(false);
+
   const onAdd = () => {
     setTried(true);
-    if (chosen) add(product, chosen, qty);
+    if (!chosen) return;
+    add(product, chosen, qty);
+    setJustAdded(true);
+  };
+  useEffect(() => {
+    if (!justAdded) return;
+    const t = setTimeout(() => setJustAdded(false), 1600);
+    return () => clearTimeout(t);
+  }, [justAdded]);
+
+  // celular: barra de compra fija mientras el botón principal no está en pantalla
+  useEffect(() => {
+    const el = buyRef.current;
+    if (!el || product.soldOut) return;
+    const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting), { rootMargin: '0px 0px -40px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [product.soldOut]);
+  useEffect(() => {
+    const html = document.documentElement;
+    if (showBar) html.setAttribute('data-buybar', '');
+    else html.removeAttribute('data-buybar');
+    return () => html.removeAttribute('data-buybar');
+  }, [showBar]);
+
+  const barAction = () => {
+    if (chosen) return onAdd();
+    setTried(true);
+    const el = sizeRef.current;
+    if (el) scrollToY(el.getBoundingClientRect().top + window.scrollY - 140);
   };
 
   return (
@@ -200,7 +235,7 @@ export function ProductDetail({ product }: { product: Product }) {
 
           {/* talles + cantidad + carrito */}
           {!product.soldOut && (
-            <div className="mt-6">
+            <div ref={sizeRef} className="mt-6">
               <SizePicker groups={product.sizeGroups} value={sizes} onChange={setSizes} size="lg" showLabels />
               <AnimatePresence>
                 {tried && !chosen && (
@@ -212,7 +247,7 @@ export function ProductDetail({ product }: { product: Product }) {
             </div>
           )}
 
-          <div className="mt-6 flex gap-3">
+          <div ref={buyRef} className="mt-6 flex gap-3">
             <div className="flex items-center border border-silver-700">
               <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-4 py-4 hover:bg-graphite" aria-label="Restar">−</button>
               <span className="w-8 text-center font-grotesk tabular-nums">{qty}</span>
@@ -224,7 +259,18 @@ export function ProductDetail({ product }: { product: Product }) {
               className="group relative flex-1 overflow-hidden rounded-sm bg-bone font-grotesk text-label font-bold uppercase text-void transition-colors hover:bg-silver-100 disabled:cursor-not-allowed disabled:bg-silver-800 disabled:text-silver-500"
             >
               <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen group-hover:animate-sweep" />
-              <span className="relative">{product.soldOut ? 'Sin stock' : 'Agregar al carrito'}</span>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={product.soldOut ? 'sin' : justAdded ? 'ok' : 'add'}
+                  initial={{ y: 14, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: -14, opacity: 0 }}
+                  transition={{ duration: 0.25, ease: EASE_SILK }}
+                  className="relative inline-block"
+                >
+                  {product.soldOut ? 'Sin stock' : justAdded ? '✓ Agregado' : 'Agregar al carrito'}
+                </motion.span>
+              </AnimatePresence>
             </button>
           </div>
 
@@ -244,6 +290,34 @@ export function ProductDetail({ product }: { product: Product }) {
           </div>
         </motion.div>
       </div>
+
+      {/* celular: barra de compra fija */}
+      <AnimatePresence>
+        {showBar && (
+          <motion.div
+            key="buybar"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ duration: 0.45, ease: EASE_SILK }}
+            className="fixed inset-x-0 bottom-0 z-[70] flex items-center gap-3 border-t border-silver-800 bg-void/95 px-4 py-3 backdrop-blur-sm lg:hidden"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-grotesk text-[11px] uppercase tracking-[0.08em] text-silver-400">{product.name}</p>
+              <p className="font-sync text-base font-bold tabular-nums">
+                {formatARS(final)} <span className="font-grotesk text-[10px] font-normal text-silver-500">transf.</span>
+              </p>
+            </div>
+            <motion.button
+              onClick={barAction}
+              whileTap={{ scale: 0.95 }}
+              className="shrink-0 rounded-pill bg-bone px-5 py-3 font-grotesk text-label font-bold uppercase text-void"
+            >
+              {justAdded ? '✓ Agregado' : chosen ? 'Agregar' : 'Elegir talle'}
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

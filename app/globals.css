@@ -96,6 +96,41 @@
   }
 }
 
+/* Scroll suave (Lenis, solo en computadora): reglas recomendadas por la librería */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Con el menú del celular abierto se ocultan los botones flotantes (WhatsApp, volver arriba) */
+html[data-menu] [data-floating] {
+  display: none !important;
+}
+
+/* Con la barra de compra fija (ficha en celular) los botones flotantes suben para no taparla */
+@media (max-width: 1023px) {
+  html[data-buybar] [data-floating] {
+    bottom: 5.25rem !important;
+  }
+}
+
+/* Respuesta al toque en botones y links con forma de píldora: se achican apenas al apretar.
+   Usa la propiedad `scale` (no `transform`) para no pisar los translate/hover de cada botón. */
+@layer components {
+  :where(button, a).rounded-pill:not(:disabled):active {
+    scale: 0.97;
+  }
+}
+
 /* Animaciones decorativas en loop: sólo corren cuando su sección está en pantalla */
 .offscreen *,
 .offscreen {

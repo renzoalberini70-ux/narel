@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/SmartImage';
 import { motion, useAnimationControls } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 import { formatARS, type Promo } from '@/lib/catalog';
@@ -53,7 +53,7 @@ export function PromoSector() {
                 className="block font-gothic text-5xl text-silver-200 md:text-7xl"
                 initial={{ y: '110%' }}
                 whileInView={{ y: '0%' }}
-                viewport={{ once: false }}
+                viewport={{ once: true }}
                 transition={{ duration: 1, ease: EASE_BRUTAL }}
               >
                 Sector
@@ -64,7 +64,7 @@ export function PromoSector() {
                 className="text-chrome text-chrome--animated block font-sync text-mega font-bold"
                 initial={{ y: '110%' }}
                 whileInView={{ y: '0%' }}
-                viewport={{ once: false }}
+                viewport={{ once: true }}
                 transition={{ duration: 1.1, ease: EASE_BRUTAL, delay: 0.1 }}
               >
                 2x1
@@ -138,7 +138,7 @@ function PromoCard({
     <motion.div
       initial={{ opacity: 0, y: 60, clipPath: 'inset(12% 0% 0% 0%)' }}
       whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }}
-      viewport={{ once: false, margin: '-10% 0px' }}
+      viewport={{ once: true, margin: '-10% 0px' }}
       transition={{ duration: 1, ease: EASE_BRUTAL, delay: index * 0.12 }}
       className={className}
     >

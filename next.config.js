@@ -7,7 +7,8 @@ module.exports = {
   compress: true,
   poweredByHeader: false,
   images: {
-    formats: ['image/avif', 'image/webp'],
+    // solo WebP: AVIF pesa ~40% menos pero tarda ~10x más en generarse la primera vez (foto que tarda en aparecer)
+    formats: ['image/webp'],
     // tamaños que realmente usa el sitio (menos variantes = menos trabajo y mejor caché)
     deviceSizes: [420, 640, 828, 1080, 1440, 1920],
     imageSizes: [48, 80, 160, 320],

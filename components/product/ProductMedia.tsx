@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/SmartImage';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Product } from '@/lib/catalog';
 import { EASE_SILK } from '@/lib/motion';

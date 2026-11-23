@@ -17,15 +17,18 @@
     "db:admin:remote": "node scripts/create-admin.mjs --remote",
     "db:push": "supabase db push --remote",
     "db:types": "supabase gen types typescript --local > lib/supabase/types.ts",
-    "db:types:remote": "supabase gen types typescript --linked > lib/supabase/types.ts"
+    "db:types:remote": "supabase gen types typescript --linked > lib/supabase/types.ts",
+    "images": "node scripts/optimize-images.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.1",
     "framer-motion": "11.11.17",
+    "lenis": "1.1.13",
     "next": "14.2.18",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "sharp": "0.33.5"
   },
   "devDependencies": {
     "@types/node": "20.17.6",

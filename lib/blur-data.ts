@@ -1,0 +1,30 @@
+// Generado por scripts/optimize-images.mjs (npm run images). No editar a mano.
+// Miniatura borrosa de cada foto de public/images, para mostrar mientras carga.
+export const BLUR_DATA: Record<string, string> = {
+  "/images/baggy-jaque-mate-duo-2.jpg": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAAAQAgCdASoMABAAAsBMJaQAAl3DrOL1DdmAAP5xmOx7NgNa29UXN0en4cM1uzXpKbLpwCaAVa2RR/kTW2I+6qqlJxH7+3wgAAA=",
+  "/images/baggy-jaque-mate-duo.jpg": "data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAACwAQCdASoMABAAAsBMJaQAArIr0KzAAOJwMuyDHjRfLn4BPddlnJvvjhXbGXwXTSzLN7ZHfRUgvb+xZAoEdi0C/UZWMfkSFBRzXQigAKWbP7XiAAA=",
+  "/images/baggy-jaque-mate-flat.jpg": "data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADQAQCdASoNABAAAsBMJaQAAjrNeMPcgAD+2+IekT9qvPHlGqfdT9yc11X8QbNyjvkJbbFSm6wew9s1Q9Gp8fGPyBIdIwm4gxw+mmdaJl/rrt0Ib4jRCB/AAAA=",
+  "/images/baggy-savaige-back.jpg": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAAAwAgCdASoMABAAAsBMJZwAAxedUxn+RyfzAAD+6hdpfx2paT86E9dKS4kngJDIoafJgMaShhicYmKia6za/neJ/KgAAA==",
+  "/images/baggy-savaige-flat.jpg": "data:image/webp;base64,UklGRlIAAABXRUJQVlA4IEYAAACwAQCdASoQAA4AAsBMJZwAAiX7hhAAAP7kKVdQArdLZcLxdjZ72GECvuaLAxDRkyoXTeRGGpv33vaIPXWQQoZagrRncAAA",
+  "/images/baggy-smoke-front.jpg": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAADwAQCdASoMABAAAsBMJZwAApvKPQcITwAA/uztff2XazmFPztJOXK5rJI+5Bd72rDrliTG+2u7T98+CQnYXEDjH5ciFmNAAAA=",
+  "/images/conjunto-cross-jaque.jpg": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAADwAQCdASoMABAAAsBMJaQAAsaEYSErrAAA/uUhCYtjc2ejQwkELpqim9Qv226/YEVjE4rX2hkyph/R3Uqv/tUpAGAAAA==",
+  "/images/dc-court-graffik-1.jpg": "data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAABwAgCdASoMABAAAsBMJYwCdAYv1wVyVG/0cxYAAPz8Ku4Tk4q1SviPWn3bPb2cDFO9jTttBlXG9ts0Tz191lsOHYzZSze5bbqu2SDaY0rzKHmn8ZP9B4pSg/aP48PhJ6VA0bKKdUOoAA==",
+  "/images/dc-court-graffik-2.jpg": "data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAABwAgCdASoMABAAAsBMJZwCdAabK8/NQCGeE4cAAP6JTaVPGTQMoblxC1/wSmOjKEgCCr1QvpS2xRxFWR99dCzNWOjzvw2+huaN7FRGc5rAbYRgUb8hmC/3p/XgaRE77IJDXaECo3gAAA==",
+  "/images/hoodie-thorn-blanco-1.jpg": "data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAACQAgCdASoMABAAAsBMJZwAEQL8icJHzdC7/KbYgAD+7JTc2fv4WrzqBz1tvablDLd72mQxHBe1Llz55uG9AX06HkHAyz8fxK2ItNJJ/HG1NRIkgjeoD6StTBnpMSCyuVIAUAAA",
+  "/images/hoodie-thorn-blanco-2.jpg": "data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAAAwAgCdASoMABAAAsBMJZwAD4/Qj9NKCumFiAD++GicJtS7NEuEAAoXvovGHgD4rmDXCagatVZTxIXy95jMucKB5Stl43y5NWIB3eHT+eNm3XDSfeqZKCC2NsUAAA==",
+  "/images/hoodie-thorn-blanco-back.jpg": "data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAAAQAgCdASoMABAAAsBMJZwAAu18fxgz7zcAAP7xIuSh44mOWelE/sL/5/6h4qoJplrRzUfXw/Nvn7Ey/4i0owMi3FesLMKBYpzSAroYBLD0PnBC3W6Rfk8u4TUJ13Sb/1gPNAAA",
+  "/images/hoodie-thorn-negro-1.jpg": "data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAADQAQCdASoMABAAAsBMJZwAAudLdirnPAD+7FvaT9FVuuNW8M39/CKuSVfJWkHZ9xYkJMavxiPpSWwN+gqawjm0T1a13Cr/TV7WMdpVit7B06vu7fR7wFewsOHcAAAA",
+  "/images/lookbook-thorn-duo.jpg": "data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAAAwAgCdASoMABAAAsBMJaQAD5Pu0323BhYAAAD+6hnWMkbU6A0FDoF26Bq0yJbUOhljs5D8khmAuqh0epJSVYvu39ahIpBFlEqU8tpE/nblSqvqdMvj8pq9yPenrvuAAAA=",
+  "/images/pink-dark-moon-poster.jpg": "data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAAAwAgCdASoMABAAAsBMJZgCdAYvDkndUq4CAAD+m0OxyXwsXNJkaVqrnzaSYlHm40Y5sfUT8wcmjwqwpXIPWqpkCth9or1WBs/4q2XwLKDQMlSbTwkTiCbNW429Apu0l4wtQUSQZh5fbgAA",
+  "/images/pink-si-garpa-poster.jpg": "data:image/webp;base64,UklGRnIAAABXRUJQVlA4IGYAAAAwAgCdASoMABAAAsBMJZgCdAYvrn6sxQ0uAAD9Ao4Tyg+CvddnZuFz4I9bIcvyFeE+/D7/lE1sPaabELDRHLSIzy/4BdXCSyfB5/wDFTAe2NiD+4w8HKv24vj7ekg06bpz4MHUAAA=",
+  "/images/promo-2x1-blur.jpg": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4IDoAAADQAQCdASoMABAAAsBMJZwAApxvQJDkAAD+8whXcTT3uhtw/YTQ1yxzmuS7bH3WKghLlJpT6sWBAAAA",
+  "/images/promo-2x1.jpg": "data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAQAgCdASoMABAAAsBMJZwAFEAUvjg+DB7gAP7zQLalXfCmO+HXmxJT/YAIR47SzWOrfQkY2FtD2GpVm5GUx6PA7dcTNpRpFT32F8JwjBhjJJrMore8VAIA",
+  "/images/stroye-logan-puff-1.jpg": "data:image/webp;base64,UklGRnIAAABXRUJQVlA4IGYAAABQAgCdASoMABAAAsBMJYwCdAYvXVngEMysfQAAyrQqXOO7sRD4qi4wNgDqm2PWHGTLPI4F4ewT1iifv0gyHHsmo6TRyKCrO3bipb4MVd36ID93ZD8a1S5j6/H0DRsuIOT92yxsAAA=",
+  "/images/stroye-logan-puff-2.jpg": "data:image/webp;base64,UklGRngAAABXRUJQVlA4IGwAAABQAgCdASoMABAAAsBMJYwCdAYsPc/Fr6+7BAAA/tD/xIRcwIOk2CAIn4QsVj+rpkKfZADj6poawJDbBXJP1t9Yck2eWMq+V0xCmmw8W9kEPURU5UQ5k+A8YBpDlR6hflBIun0GtIqETnAAAAA=",
+  "/images/zip-plk-cross-1.jpg": "data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAADQAQCdASoQAA8AAsBMJaQAAjp9k+yviAD+RB3PMoXyPqD7NaUYAdJXb5g65Q1ygPolZYEcWOF1A95RyE1CwCNITEWicElbWvM6ha3GbuHAWAAA",
+  "/images/zip-plk-cross-2.jpg": "data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAACwAQCdASoMABAAAsBMJZwAAgPzMclgAP7Ci2y6SIVnldX3fuiYHBmBE2zvDfTnCv8cVlvZ6oOVDELaAPRV8mLN4/Rrju7f34VHMHFkK/RG4uMaAAA=",
+  "/images/zip-plk-cross-3.jpg": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAACwAQCdASoMABAAAsBMJZwAD5Av7ePIAP6Fgbj84It7tcfa6d9U3doFFyN+pYUXimw2ssSu5xh/7J2IApVwwUOcfXYjqMqecad7IVQIKCy6pId7uHAAAA==",
+  "/images/zip-sx-crew.jpg": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAAAQAgCdASoMABAAAsBMJZwAAxRAnm0lkPFwAP7QcGT4Fd7XS0u5CHLkZJ7lNBeLcKdr8Wgjcj6IecAra9YDFSHJvjB6VYgAAAA=",
+  "/images/zip-sx-store-1.jpg": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAADwAQCdASoMABAAAsBMJZwAAl1u0JaonaAA/vNYyV7q9Ethsrbq8uYVhxPi3eF92RQL8TraRKZCAv5f90H9ukY34E3P5ENQq7ajrIXgH59qwjwX/vFwAA==",
+  "/images/zip-sx-store-2.jpg": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAADQAQCdASoMABAAAsBMJZwAAjuv1xiaMAD+8a0oO9CrYVbJJBbD9yp9EbOfGvk9Ysx6y5u7dXvBPy5MqY/jvTiqelcskOADBUSGbaT6klzl5zvOoBwAAA=="
+};

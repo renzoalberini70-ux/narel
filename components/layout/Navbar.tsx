@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
-import { useState } from 'react';
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
+import { useEffect, useState } from 'react';
 import { Logo3D } from '@/components/brand/Logo3D';
 import { useCart } from '@/lib/cart';
-import { scrollToSection } from '@/lib/scroll';
+import { lockScroll, scrollToSection } from '@/lib/scroll';
+import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { useStore } from '@/lib/store-context';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
 
@@ -28,10 +29,31 @@ export function Navbar() {
 
   useMotionValueEvent(scrollY, 'change', (y) => setSolid(y > 24));
 
+  const [menu, setMenu] = useState(false);
+  const instagramUrl = useStore().settings.instagramUrl;
+
   const go = (target: string) => {
+    setMenu(false);
     if (pathname === '/') scrollToSection(target);
     else router.push(`/#${target}`);
   };
+
+  // menú del celular: bloquea el scroll de atrás y se cierra con Escape
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    document.documentElement.setAttribute('data-menu', '');
+    lockScroll(true);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      document.documentElement.removeAttribute('data-menu');
+      lockScroll(false);
+    };
+  }, [menu]);
+  useEffect(() => setMenu(false), [pathname]);
 
   return (
     <div className={`h-[var(--nav-h)] border-b transition-colors duration-500 ${solid ? 'border-silver-800 bg-void/95' : 'border-transparent bg-void'}`}>
@@ -50,7 +72,31 @@ export function Navbar() {
             </li>
           ))}
         </ul>
-        <span className="lg:hidden" />
+        {/* celular: botón de menú (hamburguesa → X) */}
+        <button
+          onClick={() => setMenu((v) => !v)}
+          aria-label={menu ? 'Cerrar menú' : 'Abrir menú'}
+          aria-expanded={menu}
+          className="relative grid h-10 w-10 place-items-center justify-self-start rounded-full border border-silver-800 transition-colors hover:border-bone lg:hidden"
+        >
+          <span className="relative block h-3 w-4">
+            <motion.span
+              className="absolute left-0 top-0 h-px w-4 bg-bone"
+              animate={menu ? { y: 6, rotate: 45 } : { y: 0, rotate: 0 }}
+              transition={{ duration: 0.35, ease: EASE_SILK }}
+            />
+            <motion.span
+              className="absolute left-0 top-1.5 h-px w-4 bg-bone"
+              animate={{ opacity: menu ? 0 : 1, scaleX: menu ? 0 : 1 }}
+              transition={{ duration: 0.2 }}
+            />
+            <motion.span
+              className="absolute left-0 top-3 h-px w-4 bg-bone"
+              animate={menu ? { y: -6, rotate: -45 } : { y: 0, rotate: 0 }}
+              transition={{ duration: 0.35, ease: EASE_SILK }}
+            />
+          </span>
+        </button>
 
         <Link href="/" className="justify-self-center" aria-label="Narel — inicio">
           <Logo3D size={54} />
@@ -58,7 +104,7 @@ export function Navbar() {
 
         <div className="flex items-center gap-2 justify-self-end">
         <a
-          href={useStore().settings.instagramUrl}
+          href={instagramUrl}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Instagram de Narel"
@@ -84,6 +130,66 @@ export function Navbar() {
         </button>
         </div>
       </nav>
+
+      {/* menú a pantalla completa (celular) */}
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            key="menu"
+            className="fixed inset-x-0 bottom-0 top-[var(--header-h)] z-[85] flex flex-col bg-void px-6 pb-10 pt-8 lg:hidden"
+            initial={{ clipPath: 'inset(0% 0% 100% 0%)' }}
+            animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+            exit={{ clipPath: 'inset(0% 0% 100% 0%)' }}
+            transition={{ duration: 0.6, ease: EASE_BRUTAL }}
+          >
+            <nav aria-label="Secciones" className="flex-1">
+              <ul className="space-y-1">
+                {LINKS.map((l, i) => (
+                  <li key={l.target} className="overflow-hidden">
+                    <motion.button
+                      onClick={() => go(l.target)}
+                      initial={{ y: '110%' }}
+                      animate={{ y: '0%' }}
+                      exit={{ y: '110%' }}
+                      transition={{ duration: 0.6, ease: EASE_SILK, delay: 0.12 + i * 0.06 }}
+                      className="group flex w-full items-baseline gap-4 py-2 text-left"
+                    >
+                      <span className="font-mono text-[11px] text-silver-600">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="text-chrome font-gothic text-5xl transition-transform duration-500 ease-silk group-active:translate-x-2">{l.label}</span>
+                    </motion.button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.5, delay: 0.45 }}
+              className="flex items-center gap-3 border-t border-silver-900 pt-6"
+            >
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  setOpen(true);
+                }}
+                className="flex-1 rounded-pill bg-bone py-3.5 font-grotesk text-label font-bold uppercase text-void"
+              >
+                Ver carrito ({count})
+              </button>
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram de Narel"
+                className="grid h-12 w-12 place-items-center rounded-full border border-silver-700 text-bone"
+              >
+                <InstagramIcon className="h-5 w-5" />
+              </a>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

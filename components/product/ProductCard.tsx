@@ -34,11 +34,11 @@ export function ProductCard({ product, index = 0, discount: discountProp }: { pr
 
   return (
     <motion.article
-      layout
+      layout="position"
       initial={{ opacity: 0, y: 50 }}
       whileInView={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
-      viewport={{ once: false, margin: '-8% 0px' }}
+      viewport={{ once: true, margin: '-8% 0px' }}
       transition={{ duration: 0.8, ease: EASE_SILK, delay: (index % 4) * 0.08 }}
       onHoverStart={() => setHovered(true)}
       onHoverEnd={() => setHovered(false)}

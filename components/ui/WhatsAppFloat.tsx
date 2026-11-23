@@ -25,6 +25,7 @@ export function WhatsAppFloat() {
       transition={{ delay: 1.6, duration: 0.6 }}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
+      data-floating
       className="group fixed bottom-5 right-5 z-[75] flex items-center gap-3"
     >
       <span className="hidden rounded-pill border border-silver-700 bg-void px-4 py-2 font-grotesk text-label uppercase text-bone transition-colors group-hover:border-bone sm:block">

@@ -46,7 +46,7 @@ export function VideoDrop() {
       <div className="relative mx-auto grid max-w-[1400px] items-center gap-10 px-4 md:grid-cols-[1fr_minmax(0,0.9fr)] md:gap-16 md:px-8">
         {/* ── copy + compra (izquierda en desktop) ── */}
         <div className="order-2 md:order-1">
-          <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: false }} className="flex items-center gap-3 font-grotesk text-micro uppercase text-silver-400">
+          <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="flex items-center gap-3 font-grotesk text-micro uppercase text-silver-400">
             <span className="h-1.5 w-1.5 animate-flicker rounded-full bg-bone" />
             Drop destacado · en video
           </motion.p>
