@@ -364,7 +364,7 @@ isOneToOne: false
 { Args: { "p": Json }; Returns: string
                            },
 "create_web_order":
-{ Args: { "p_code": string,"p_items": Json }; Returns: Json
+{ Args: { "p_code": string,"p_customer"?: Json,"p_items": Json }; Returns: Json
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean

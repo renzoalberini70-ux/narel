@@ -1,9 +1,9 @@
 -- ─────────────────────────────────────────────────────────────
 -- NAREL — Pedidos y arrepentimientos (modelo del panel)
 --
--- Pedido web: el carrito llama a create_web_order() con un código propio → queda
--- "esperando_pago" sin datos del cliente, y la web abre WhatsApp con ese código.
--- El local completa los datos desde el panel (admin_save_order).
+-- Pedido web: el checkout del carrito llama a create_web_order() con un código propio y los
+-- datos del cliente → queda "esperando_pago" y la web abre WhatsApp con el resumen.
+-- El local lo sigue desde el panel (admin_save_order / admin_set_order_status).
 -- Pedido manual (WhatsApp / Instagram / local): admin_save_order() sin id.
 --
 -- Stock: se descuenta al pasar a pagado / despachado / entregado y vuelve si el
@@ -418,55 +418,135 @@ $$;
 -- API pública (tienda, sin login)
 -- ═════════════════════════════════════════════════════════════
 
--- create_web_order(p_code, p_items) — carrito → WhatsApp.
+-- create_web_order(p_code, p_items, p_customer) — checkout del carrito → WhatsApp.
 -- p_code lo genera el navegador (8 letras/números) para poder mandarlo en el mensaje.
--- Reintentar con el mismo código no duplica el pedido.
-create or replace function public.create_web_order(p_code text, p_items jsonb)
+-- p_items:    [{ productId, size: "M" | "Campera L / Baggy 42", qty }]
+-- p_customer: { name, phone, email?, dni?, paymentMethod: transferencia|efectivo|mercadopago|tarjeta,
+--               shipping: { methodId, address, city, province, zip? }, note? }
+--             (sin p_customer queda como antes: pedido sin datos, se completan desde el panel)
+-- Precios, descuento y envío los calcula la base. Envío gratis si el total con descuento
+-- llega a free_shipping_from. Reintentar con el mismo código no duplica el pedido.
+-- Devuelve el resumen para armar el mensaje de WhatsApp.
+create or replace function public.create_web_order(p_code text, p_items jsonb, p_customer jsonb default null)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_id    uuid;
-  v_short record;
+  v_id       uuid;
+  v_short    record;
+  v_settings public.store_settings;
+  v_method   jsonb;
+  v_payment  public.payment_method;
+  v_pickup   boolean;
+  v_name     text := btrim(coalesce(p_customer ->> 'name', ''));
+  v_phone    text := btrim(coalesce(p_customer ->> 'phone', ''));
+  v_email    text := btrim(coalesce(p_customer ->> 'email', ''));
+  v_ship     jsonb := coalesce(p_customer -> 'shipping', '{}');
+  v_order    public.orders;
 begin
   if p_code is null or p_code !~ '^[A-Z2-9]{8}$' then
     raise exception 'Código inválido';
   end if;
 
   select id into v_id from public.orders where code = p_code;
-  if found then
-    return jsonb_build_object('code', p_code, 'created', false);
-  end if;
-
-  -- freno a abusos: muchos pedidos web en pocos minutos
-  if (select count(*) from public.orders where origin = 'web' and created_at > now() - interval '10 minutes') >= 60 then
-    raise exception 'Demasiados pedidos en este momento, probá en unos minutos';
-  end if;
-
-  insert into public.orders (code, origin) values (p_code, 'web') returning id into v_id;
-  perform public.order_set_items(v_id, p_items, false, true);
-
-  -- no tiene sentido registrar un talle que ya no hay
-  select i.name, u.size, v.stock into v_short
-    from public.order_item_units u
-    join public.order_items i      on i.id = u.order_item_id
-    join public.product_variants v on v.id = u.variant_id
-   where i.order_id = v_id
-   group by v.id, i.name, u.size, v.stock
-  having sum(i.qty) > v.stock
-   limit 1;
-  if found then
-    if v_short.stock = 0 then
-      raise exception '% talle % está agotado', v_short.name, v_short.size;
+  if not found then
+    -- freno a abusos: muchos pedidos web en pocos minutos
+    if (select count(*) from public.orders where origin = 'web' and created_at > now() - interval '10 minutes') >= 60 then
+      raise exception 'Demasiados pedidos en este momento, probá en unos minutos';
     end if;
-    raise exception 'De % talle % quedan solo %', v_short.name, v_short.size, v_short.stock;
+
+    select * into v_settings from public.store_settings where id;
+
+    -- ── datos del cliente ──
+    if p_customer is not null then
+      if length(v_name) < 2 then
+        raise exception 'Ingresá tu nombre';
+      end if;
+      if v_phone !~ '^[0-9+() -]{8,25}$' then
+        raise exception 'Ingresá un teléfono válido (con característica)';
+      end if;
+      if v_email <> '' and v_email !~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+        raise exception 'Revisá el email';
+      end if;
+      if p_customer ->> 'paymentMethod' not in ('transferencia', 'efectivo', 'mercadopago', 'tarjeta') or p_customer ->> 'paymentMethod' is null then
+        raise exception 'Elegí cómo vas a pagar';
+      end if;
+      v_payment := (p_customer ->> 'paymentMethod')::public.payment_method;
+      select m into v_method from jsonb_array_elements(v_settings.shipping_methods) m
+       where m ->> 'id' = v_ship ->> 'methodId' limit 1;
+      if v_method is null then
+        raise exception 'Elegí cómo te llega el pedido';
+      end if;
+      v_pickup := coalesce((v_method ->> 'pickup')::boolean, false);
+      if not v_pickup and (btrim(coalesce(v_ship ->> 'address', '')) = '' or btrim(coalesce(v_ship ->> 'city', '')) = ''
+                           or btrim(coalesce(v_ship ->> 'province', '')) = '') then
+        raise exception 'Completá dirección, ciudad y provincia para el envío';
+      end if;
+    end if;
+
+    insert into public.orders (code, origin) values (p_code, 'web') returning id into v_id;
+    perform public.order_set_items(v_id, p_items, false, true);
+
+    -- no tiene sentido registrar un talle que ya no hay
+    select i.name, u.size, v.stock into v_short
+      from public.order_item_units u
+      join public.order_items i      on i.id = u.order_item_id
+      join public.product_variants v on v.id = u.variant_id
+     where i.order_id = v_id
+     group by v.id, i.name, u.size, v.stock
+    having sum(i.qty) > v.stock
+     limit 1;
+    if found then
+      if v_short.stock = 0 then
+        raise exception '% talle % está agotado', v_short.name, v_short.size;
+      end if;
+      raise exception 'De % talle % quedan solo %', v_short.name, v_short.size, v_short.stock;
+    end if;
+
+    if p_customer is not null then
+      update public.orders set
+        payment_method        = v_payment,
+        discount_pct          = case when v_payment in ('transferencia', 'efectivo') then v_settings.transfer_discount else 0 end,
+        customer_name         = left(v_name, 120),
+        customer_phone        = left(v_phone, 40),
+        customer_email        = left(v_email, 160),
+        customer_dni          = left(btrim(coalesce(p_customer ->> 'dni', '')), 20),
+        shipping_method_id    = v_method ->> 'id',
+        shipping_method_label = coalesce(v_method ->> 'label', ''),
+        shipping_pickup       = v_pickup,
+        shipping_address      = case when v_pickup then '' else left(btrim(coalesce(v_ship ->> 'address', '')), 200) end,
+        shipping_city         = case when v_pickup then '' else left(btrim(coalesce(v_ship ->> 'city', '')), 80) end,
+        shipping_province     = case when v_pickup then '' else left(btrim(coalesce(v_ship ->> 'province', '')), 80) end,
+        shipping_zip          = case when v_pickup then '' else left(btrim(coalesce(v_ship ->> 'zip', '')), 12) end,
+        note                  = left(btrim(coalesce(p_customer ->> 'note', '')), 1000)
+      where id = v_id;
+      perform public.order_recalc(v_id);
+      -- envío: precio del método, gratis si el total con descuento llega al mínimo
+      update public.orders o set shipping_cost =
+        case when v_pickup then 0
+             when o.subtotal - round(o.subtotal * o.discount_pct / 100) * 100 >= v_settings.free_shipping_from then 0
+             else greatest(0, coalesce((v_method ->> 'price')::numeric, 0)) end
+      where o.id = v_id;
+    end if;
+
+    perform public.order_recalc(v_id);
+    perform public.order_log(v_id, case when p_customer is null then 'Pedido iniciado desde la web (carrito → WhatsApp)'
+                                        else 'Pedido hecho desde la web con los datos del cliente' end);
   end if;
 
-  perform public.order_recalc(v_id);
-  perform public.order_log(v_id, 'Pedido iniciado desde la web (carrito → WhatsApp)');
-  return jsonb_build_object('code', p_code, 'created', true);
+  select * into v_order from public.orders where id = v_id;
+  return jsonb_build_object(
+    'code',           v_order.code,
+    'subtotal',       v_order.subtotal,
+    'discount',       round(v_order.subtotal * v_order.discount_pct / 100) * 100,
+    'shippingCost',   v_order.shipping_cost,
+    'freeShipping',   v_order.shipping_method_id <> '' and not v_order.shipping_pickup and v_order.shipping_cost = 0,
+    'total',          v_order.total,
+    'paymentMethod',  v_order.payment_method,
+    'shippingLabel',  v_order.shipping_method_label
+  );
 end;
 $$;
 
@@ -722,8 +802,8 @@ revoke execute on function public.order_recalc(uuid)                            
 revoke execute on function public.order_change_status(uuid, public.order_status, text)    from public, anon, authenticated;
 revoke execute on function public.require_admin()                                         from public, anon;
 
-revoke execute on function public.create_web_order(text, jsonb) from public;
-grant  execute on function public.create_web_order(text, jsonb) to anon, authenticated;
+revoke execute on function public.create_web_order(text, jsonb, jsonb) from public;
+grant  execute on function public.create_web_order(text, jsonb, jsonb) to anon, authenticated;
 revoke execute on function public.create_return(jsonb)          from public;
 grant  execute on function public.create_return(jsonb)          to anon, authenticated;
 

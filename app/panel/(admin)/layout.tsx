@@ -7,8 +7,9 @@ export const dynamic = 'force-dynamic';
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   const db = await readDb();
+  // pedidos para atender: pagados para preparar + pedidos de la web esperando que el local responda
   const counts = {
-    orders: db.orders.filter((o) => o.status === 'pagado' || (o.status === 'esperando_pago' && o.origin === 'web' && !o.customer.name)).length,
+    orders: db.orders.filter((o) => o.status === 'pagado' || (o.status === 'esperando_pago' && o.origin === 'web')).length,
     returns: db.returns.filter((r) => r.status === 'pendiente').length,
   };
   return (
