@@ -3,6 +3,7 @@ import { PromoSector } from '@/components/home/PromoSector';
 import { FeaturedSet } from '@/components/home/FeaturedSet';
 import { VideoDrop } from '@/components/home/VideoDrop';
 import { Lookbook } from '@/components/home/Lookbook';
+import { Location } from '@/components/home/Location';
 import { Catalog } from '@/components/product/Catalog';
 import { InstagramFeed } from '@/components/home/InstagramFeed';
 import { getStorefront } from '@/lib/db';
@@ -25,6 +26,8 @@ export default async function Home() {
       {home.catalog && <Catalog />}
       {/* 6. Lookbook horizontal */}
       {home.lookbook && <Lookbook />}
+      {/* 6b. Ubicación del local (datos en lib/location.ts) */}
+      <Location />
       {/* 7. Instagram */}
       {home.instagram && <InstagramFeed />}
     </>

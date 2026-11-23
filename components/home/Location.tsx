@@ -1,0 +1,167 @@
+'use client';
+
+import { motion, useReducedMotion } from 'framer-motion';
+import { useState } from 'react';
+import Image from '@/components/ui/SmartImage';
+import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
+import { STORE_LOCATION as L, mapsDirectionsUrl, mapsEmbedUrl } from '@/lib/location';
+
+/**
+ * Ubicación del local: foto + dirección + horarios a la izquierda, mapa a la derecha.
+ * El mapa es el embed común de Google Maps pasado a escala de grises e invertido,
+ * para que quede en la paleta negro / plata de la tienda.
+ */
+export function Location() {
+  const address = [L.street, L.city].filter(Boolean).join(', ');
+  return (
+    <section id="ubicacion" aria-label="Ubicación del local" className="border-t border-silver-900 bg-void px-4 py-16 md:px-8 md:py-24">
+      <div className="mx-auto max-w-[1400px]">
+        <div className="mb-8 flex items-end justify-between gap-4 md:mb-12">
+          <h2 className="font-gothic text-5xl text-silver-300 md:text-7xl">Ubicación</h2>
+          <span className="pb-2 font-grotesk text-micro uppercase text-silver-500">Visitanos en el local</span>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2 md:gap-8">
+          {/* ── columna 1: foto + datos ── */}
+          <motion.div
+            initial={{ opacity: 0, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-12% 0px' }}
+            transition={{ duration: 0.9, ease: EASE_SILK }}
+            className="flex flex-col"
+          >
+            <StorePhoto />
+
+            <div className="mt-6 grid gap-6 sm:grid-cols-2 md:mt-8">
+              <div>
+                <p className="font-grotesk text-micro uppercase text-silver-500">Dirección</p>
+                <p className="text-chrome mt-2 font-sync text-lg font-bold uppercase leading-tight md:text-xl">{address}</p>
+                <p className="mt-1 font-grotesk text-sm text-silver-400">{L.province}, Argentina</p>
+              </div>
+
+              <div>
+                <p className="font-grotesk text-micro uppercase text-silver-500">Horarios</p>
+                <dl className="mt-2 divide-y divide-silver-900 border-y border-silver-900">
+                  {L.hours.map((h) => (
+                    <div key={h.days} className="flex flex-col gap-0.5 py-2">
+                      <dt className="font-grotesk text-[11px] uppercase tracking-[0.12em] text-silver-300">{h.days}</dt>
+                      <dd className="font-grotesk text-sm tabular-nums text-silver-400">{h.time}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+
+            <a
+              href={mapsDirectionsUrl(L.mapsQuery)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group relative mt-8 inline-flex w-fit items-center gap-3 overflow-hidden rounded-pill border border-silver-700 px-5 py-3 font-grotesk text-label uppercase text-bone transition-colors duration-500 ease-silk hover:border-bone"
+            >
+              <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen opacity-25 group-hover:animate-sweep" />
+              <PinIcon className="relative h-4 w-4" />
+              <span className="relative">Cómo llegar</span>
+              <span aria-hidden className="relative transition-transform duration-500 ease-silk group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span>
+            </a>
+          </motion.div>
+
+          {/* ── columna 2: mapa ── */}
+          <MapPanel />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StorePhoto() {
+  return (
+    <div className="chrome-border group relative aspect-[4/3] w-full overflow-hidden rounded-media bg-carbon">
+      {L.photo ? (
+        <Image
+          src={L.photo}
+          alt={`Local de Narel en ${L.city}`}
+          fill
+          sizes="(min-width: 768px) 50vw, 100vw"
+          className="object-cover transition-transform duration-700 ease-silk group-hover:scale-[1.03]"
+        />
+      ) : (
+        // placeholder hasta tener la foto real del local
+        <div className="absolute inset-px grid place-items-center bg-grid bg-grid-cell">
+          <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,#000_85%)]" />
+          <div className="relative text-center">
+            <p className="text-chrome font-gothic text-6xl md:text-7xl">Narel</p>
+            <p className="mt-3 font-grotesk text-micro uppercase text-silver-500">El local · {L.city}</p>
+          </div>
+        </div>
+      )}
+      <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen opacity-20 group-hover:animate-sweep" />
+    </div>
+  );
+}
+
+function MapPanel() {
+  const reduce = useReducedMotion();
+  const [loaded, setLoaded] = useState(false);
+  const [touched, setTouched] = useState(false);
+
+  return (
+    <motion.div
+      initial={reduce ? { opacity: 0 } : { clipPath: 'inset(0 100% 0 0)' }}
+      whileInView={reduce ? { opacity: 1 } : { clipPath: 'inset(0 0% 0 0)' }}
+      viewport={{ once: true, margin: '-12% 0px' }}
+      transition={{ duration: 1.2, ease: EASE_BRUTAL, delay: 0.15 }}
+      onPointerEnter={() => setTouched(true)}
+      className="chrome-border group relative aspect-[4/5] w-full overflow-hidden rounded-media bg-carbon sm:aspect-[4/3] md:aspect-auto md:min-h-[480px]"
+    >
+      {/* mapa desaturado: gris + invertido = mapa oscuro; al pasar el mouse recupera un poco de detalle */}
+      <iframe
+        title={`Mapa: Narel en ${L.city}`}
+        src={mapsEmbedUrl(L.mapsQuery)}
+        loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
+        allowFullScreen
+        onLoad={() => setLoaded(true)}
+        className={`absolute inset-px h-[calc(100%-2px)] w-[calc(100%-2px)] border-0 transition-[filter,opacity] duration-1000 ease-silk [filter:grayscale(1)_invert(0.92)_contrast(1.05)_brightness(0.9)] group-hover:[filter:grayscale(1)_invert(0.9)_contrast(1.15)_brightness(1)] ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
+      {/* cargando: grilla + línea de escaneo */}
+      {!loaded && (
+        <div aria-hidden className="absolute inset-0 overflow-hidden bg-grid bg-grid-cell">
+          <span className="absolute inset-x-0 top-0 h-1/3 animate-scan bg-gradient-to-b from-transparent via-silver-100/10 to-transparent" />
+        </div>
+      )}
+
+      {/* bordes que funden el mapa con el negro de la página */}
+      <span aria-hidden className="pointer-events-none absolute inset-px shadow-[inset_0_0_80px_20px_#000]" />
+
+      {/* pin cromado que late sobre el local; se va cuando el usuario empieza a usar el mapa */}
+      <motion.span
+        aria-hidden
+        initial={{ opacity: 0, scale: 0.6 }}
+        animate={loaded && !touched ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.6 }}
+        transition={{ duration: 0.6, ease: EASE_SILK, delay: loaded && !touched ? 0.9 : 0 }}
+        className="pointer-events-none absolute left-1/2 top-1/2 -ml-3 -mt-3 h-6 w-6"
+      >
+        <span className="absolute inset-0 rounded-full border border-silver-100 animate-pulse-ring" />
+        <span className="absolute inset-0 rounded-full border border-silver-100 animate-pulse-ring [animation-delay:0.8s]" />
+        <span className="absolute inset-[7px] rounded-full bg-chrome shadow-chrome-glow" />
+      </motion.span>
+
+      {/* etiqueta */}
+      <span className="pointer-events-none absolute bottom-3 left-3 rounded-pill bg-void/80 px-3 py-1 font-grotesk text-micro uppercase text-silver-200 backdrop-blur-sm">
+        {L.city} — AR
+      </span>
+    </motion.div>
+  );
+}
+
+function PinIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className={className} aria-hidden>
+      <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </svg>
+  );
+}
