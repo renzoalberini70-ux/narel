@@ -3,6 +3,7 @@ import { Logo3D } from '@/components/brand/Logo3D';
 import { waLink } from '@/lib/catalog';
 import { getStorefront } from '@/lib/db';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
+import { FooterPayShip } from '@/components/product/PaymentMethods';
 
 export async function Footer() {
   const { settings } = await getStorefront();
@@ -37,6 +38,7 @@ export async function Footer() {
           >
             Botón de arrepentimiento
           </Link>
+          <FooterPayShip />
         </div>
       </div>
       <p aria-hidden className="text-chrome pointer-events-none -mb-[0.18em] select-none text-center font-gothic text-mega opacity-20">

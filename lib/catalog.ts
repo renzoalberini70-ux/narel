@@ -285,6 +285,7 @@ export function paymentMethods(discount = TRANSFER_DISCOUNT, maxInstallments = M
     { id: 'transfer', label: 'Transferencia', detail: `${Math.round(discount * 100)}% OFF`, highlight: true, logo: '/pay/transferencia.png' },
     { id: 'cash', label: 'Efectivo', detail: `${Math.round(discount * 100)}% OFF · en local`, highlight: true },
     { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas', logo: '/pay/mercadopago.png' },
+    { id: 'tarjetas', label: 'Tarjeta de débito y crédito', detail: 'Débito y crédito', logo: '/pay/tarjeta.png' },
     { id: 'master', label: 'Mastercard', detail: `${maxInstallments} cuotas s/ interés`, logo: '/pay/mastercard.png' },
     { id: 'naranja', label: 'Naranja X', detail: 'Plan Z', logo: '/pay/naranjax.png' },
   ];
@@ -296,6 +297,18 @@ export const PAYMENT_METHODS = paymentMethods();
 export const PAYMENT_LOGOS = PAYMENT_METHODS.filter((m) => m.logo) as (PaymentMethod & { logo: string })[];
 
 export const SHIPPING_METHODS = ['Correo Argentino', 'Vía Cargo', 'Retiro en local'];
+
+/** Logo de un medio de envío según su nombre (los de Configuración del panel). Null = se muestra el texto. */
+export function shippingLogo(label: string): { src: string; bg: string } | null {
+  const n = label
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, '');
+  if (n.includes('correo')) return { src: '/envios/correo-argentino.png', bg: '#FFCE00' };
+  if (n.includes('viacargo')) return { src: '/envios/via-cargo.png', bg: '#FFFFFF' };
+  return null;
+}
 
 // ── helpers de precio ───────────────────────────────────────
 
