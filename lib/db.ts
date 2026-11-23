@@ -13,7 +13,7 @@ import { createClient as createAnonClient, type SupabaseClient } from '@supabase
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './supabase/env';
 import { createClient as createSessionClient } from './supabase/server';
 import type { Database } from './supabase/types';
-import type { Product } from './catalog';
+import { MAX_QTY, type Product } from './catalog';
 import {
   sellableStock,
   stockKey,
@@ -282,6 +282,7 @@ export function toStoreProduct(p: DbProduct): Product {
       label: g.label,
       sizes: g.sizes,
       soldOut: g.sizes.filter((s) => (stock[stockKey(g.label, s)] ?? 0) <= 0),
+      left: Object.fromEntries(g.sizes.map((s) => [s, Math.max(0, Math.min(MAX_QTY, stock[stockKey(g.label, s)] ?? 0))])),
     })),
     soldOut: sellableStock(p) <= 0,
   };

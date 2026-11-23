@@ -76,7 +76,6 @@ export function ProductForm({ product, categories, promos, allProducts, settings
   const [sizesTouched, setSizesTouched] = useState(!!product);
   const [uploading, setUploading] = useState('');
   const [detailsText, setDetailsText] = useState((product?.details ?? []).join('\n'));
-  const [videosText, setVideosText] = useState((product?.videos ?? []).join('\n'));
   const [includeSearch, setIncludeSearch] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   useUnsavedWarning(dirty);
@@ -168,7 +167,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
     const input: ProductInput = {
       ...f,
       details: detailsText.split('\n').map((s) => s.trim()).filter(Boolean),
-      videos: videosText.split('\n').map((s) => s.trim()).filter(Boolean),
+      videos: product?.videos ?? [], // se conservan; ya no se editan desde el panel
     };
     const r = await exec(() => saveProduct(input), product ? 'Cambios guardados' : 'Producto creado');
     if (r?.ok) {
@@ -346,13 +345,6 @@ export function ProductForm({ product, categories, promos, allProducts, settings
           </div>
         </>
       )}
-
-      <details className="mt-10">
-        <summary className="cursor-pointer font-grotesk text-micro uppercase text-dim hover:text-fg">Avanzado: videos</summary>
-        <Field label="Videos (uno por línea)" hint="Rutas de archivos .mp4 en /public/videos (ej: /videos/drop.mp4). Las fotos funcionan como portada de cada video." className="mt-4">
-          <textarea value={videosText} onChange={(e) => { setDirty(true); setVideosText(e.target.value); }} rows={2} className={`${inputCls} font-mono text-[13px]`} />
-        </Field>
-      </details>
 
       {/* barra fija */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-edge bg-canvas/95 px-4 py-4 backdrop-blur md:px-10 lg:left-64 xl:px-14">

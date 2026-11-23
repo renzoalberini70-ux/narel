@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { useCart } from '@/lib/cart';
-import { discountLabel, formatARS, transferPrice } from '@/lib/catalog';
+import { discountLabel, formatARS, MAX_QTY, transferPrice } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { lockScroll } from '@/lib/scroll';
@@ -17,7 +17,7 @@ import { Checkout, newOrderCode } from './Checkout';
  * vuelve al modo simple: WhatsApp con el detalle y los dos totales.
  */
 export function CartDrawer() {
-  const { lines, count, subtotal, subtotalTransfer, open, setOpen, setQty, remove } = useCart();
+  const { lines, count, subtotal, subtotalTransfer, open, setOpen, setQty, remove, notice, clearNotice } = useCart();
   const { settings, wa } = useStore();
   const FREE_SHIPPING_FROM = settings.freeShippingFrom;
   const discount = settings.transferDiscount;
@@ -26,10 +26,13 @@ export function CartDrawer() {
   const [step, setStep] = useState<'cart' | 'checkout' | 'done'>('cart');
   const [done, setDone] = useState<{ url: string; code: string } | null>(null);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      clearNotice();
+      return;
+    }
     setCode(newOrderCode());
     setStep('cart');
-  }, [open]);
+  }, [open, clearNotice]);
   const hasCheckout = settings.shippingMethods.length > 0;
   const toFree = Math.max(0, FREE_SHIPPING_FROM - subtotalTransfer);
   const progress = Math.min(1, subtotalTransfer / FREE_SHIPPING_FROM);
@@ -101,6 +104,15 @@ export function CartDrawer() {
               </div>
             </div>
 
+            {notice && step !== 'done' && (
+              <div role="status" className="flex items-start gap-3 border-b border-silver-800 bg-graphite px-5 py-3">
+                <p className="flex-1 font-grotesk text-xs text-bone">{notice}</p>
+                <button onClick={clearNotice} aria-label="Cerrar aviso" className="font-grotesk text-lg leading-none text-silver-400 hover:text-bone">
+                  ×
+                </button>
+              </div>
+            )}
+
             {step === 'checkout' && lines.length > 0 ? (
               <Checkout
                 code={code}
@@ -152,11 +164,23 @@ export function CartDrawer() {
                         <div className="flex flex-1 flex-col">
                           <p className="font-grotesk text-sm font-medium uppercase tracking-[0.06em]">{l.product.name}</p>
                           <p className="font-grotesk text-micro uppercase text-silver-500">{l.size}</p>
+                          {l.qty >= l.max && l.max < MAX_QTY && (
+                            <p className="font-grotesk text-[10px] uppercase tracking-[0.12em] text-silver-400">
+                              {l.max === 1 ? 'Última unidad' : `Últimas ${l.max} unidades`}
+                            </p>
+                          )}
                           <div className="mt-auto flex items-end justify-between pt-2">
                             <div className="flex items-center border border-silver-700">
                               <button onClick={() => setQty(l.key, l.qty - 1)} className="px-2.5 py-1 hover:bg-graphite" aria-label="Restar">−</button>
                               <span className="w-7 text-center font-grotesk text-sm tabular-nums">{l.qty}</span>
-                              <button onClick={() => setQty(l.key, l.qty + 1)} className="px-2.5 py-1 hover:bg-graphite" aria-label="Sumar">+</button>
+                              <button
+                                onClick={() => setQty(l.key, l.qty + 1)}
+                                disabled={l.qty >= l.max}
+                                className="px-2.5 py-1 hover:bg-graphite disabled:cursor-not-allowed disabled:text-silver-700 disabled:hover:bg-transparent"
+                                aria-label="Sumar"
+                              >
+                                +
+                              </button>
                             </div>
                             <div className="text-right">
                               <p className="font-grotesk text-xs tabular-nums text-silver-400">{formatARS(l.product.price * l.qty)}</p>

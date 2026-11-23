@@ -8,6 +8,8 @@ import {
   discountLabel,
   formatARS,
   installmentValue,
+  MAX_QTY,
+  maxQty,
   transferPrice,
   type Product,
 } from '@/lib/catalog';
@@ -28,7 +30,7 @@ export function ProductDetail({ product }: { product: Product }) {
   const [sizes, setSizes] = useState<Record<string, string>>({});
   const [qty, setQty] = useState(1);
   const [tried, setTried] = useState(false);
-  const { add } = useCart();
+  const { add, lines } = useCart();
   const { getById, settings, wa, categories } = useStore();
   const discount = settings.transferDiscount;
 
@@ -37,6 +39,13 @@ export function ProductDetail({ product }: { product: Product }) {
   const chosen = sizeLabel(product.sizeGroups, sizes);
   const parts = product.includes?.map((id) => getById(id)).filter(Boolean) as Product[] | undefined;
 
+  // unidades que todavía se pueden sumar en el talle elegido (stock menos lo que ya está en el carrito)
+  const sizeMax = chosen ? maxQty(product, chosen) : MAX_QTY;
+  const inCart = chosen ? lines.find((l) => l.productId === product.id && l.size === chosen)?.qty ?? 0 : 0;
+  const avail = Math.max(0, sizeMax - inCart);
+  const shownQty = Math.max(1, Math.min(qty, avail));
+  const lowStock = !!chosen && sizeMax > 0 && sizeMax < MAX_QTY && sizeMax <= settings.lowStockThreshold;
+
   const [justAdded, setJustAdded] = useState(false);
   const sizeRef = useRef<HTMLDivElement>(null);
   const buyRef = useRef<HTMLDivElement>(null);
@@ -44,8 +53,8 @@ export function ProductDetail({ product }: { product: Product }) {
 
   const onAdd = () => {
     setTried(true);
-    if (!chosen) return;
-    add(product, chosen, qty);
+    if (!chosen || avail <= 0) return;
+    add(product, chosen, shownQty);
     setJustAdded(true);
   };
   useEffect(() => {
@@ -244,18 +253,36 @@ export function ProductDetail({ product }: { product: Product }) {
                   </motion.p>
                 )}
               </AnimatePresence>
+              {chosen && avail === 0 && inCart > 0 ? (
+                <p className="mt-2 font-grotesk text-xs uppercase tracking-[0.12em] text-silver-400">
+                  Ya tenés en el carrito todas las unidades de este talle
+                </p>
+              ) : (
+                lowStock && (
+                  <p className="mt-2 font-grotesk text-xs uppercase tracking-[0.12em] text-silver-400">
+                    {sizeMax === 1 ? 'Última unidad en este talle' : `Últimas ${sizeMax} unidades en este talle`}
+                  </p>
+                )
+              )}
             </div>
           )}
 
           <div ref={buyRef} className="mt-6 flex gap-3">
             <div className="flex items-center border border-silver-700">
-              <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="px-4 py-4 hover:bg-graphite" aria-label="Restar">−</button>
-              <span className="w-8 text-center font-grotesk tabular-nums">{qty}</span>
-              <button onClick={() => setQty((q) => Math.min(10, q + 1))} className="px-4 py-4 hover:bg-graphite" aria-label="Sumar">+</button>
+              <button onClick={() => setQty(Math.max(1, shownQty - 1))} className="px-4 py-4 hover:bg-graphite" aria-label="Restar">−</button>
+              <span className="w-8 text-center font-grotesk tabular-nums">{shownQty}</span>
+              <button
+                onClick={() => setQty(Math.min(avail, shownQty + 1))}
+                disabled={shownQty >= avail}
+                className="px-4 py-4 hover:bg-graphite disabled:cursor-not-allowed disabled:text-silver-700 disabled:hover:bg-transparent"
+                aria-label="Sumar"
+              >
+                +
+              </button>
             </div>
             <button
               onClick={onAdd}
-              disabled={product.soldOut}
+              disabled={product.soldOut || (!!chosen && avail === 0)}
               className="group relative flex-1 overflow-hidden rounded-sm bg-bone font-grotesk text-label font-bold uppercase text-void transition-colors hover:bg-silver-100 disabled:cursor-not-allowed disabled:bg-silver-800 disabled:text-silver-500"
             >
               <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen group-hover:animate-sweep" />
@@ -310,10 +337,11 @@ export function ProductDetail({ product }: { product: Product }) {
             </div>
             <motion.button
               onClick={barAction}
+              disabled={!!chosen && avail === 0 && !justAdded}
               whileTap={{ scale: 0.95 }}
-              className="shrink-0 rounded-pill bg-bone px-5 py-3 font-grotesk text-label font-bold uppercase text-void"
+              className="shrink-0 rounded-pill bg-bone px-5 py-3 font-grotesk text-label font-bold uppercase text-void disabled:bg-silver-800 disabled:text-silver-500"
             >
-              {justAdded ? '✓ Agregado' : chosen ? 'Agregar' : 'Elegir talle'}
+              {justAdded ? '✓ Agregado' : !chosen ? 'Elegir talle' : avail === 0 ? 'Sin unidades' : 'Agregar'}
             </motion.button>
           </motion.div>
         )}

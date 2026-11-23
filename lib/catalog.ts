@@ -26,7 +26,34 @@ export const MAX_INSTALLMENTS = 3;
 export type Category = string;
 export type PromoId = string;
 
-export type SizeGroup = { label: string; sizes: string[]; soldOut?: string[] };
+export type SizeGroup = {
+  label: string;
+  sizes: string[];
+  soldOut?: string[];
+  /** Unidades disponibles por talle, con tope MAX_QTY (la tienda no ve el stock real si sobra). */
+  left?: Record<string, number>;
+};
+
+/** Máximo de unidades de un mismo producto y talle por carrito. */
+export const MAX_QTY = 10;
+
+/**
+ * Cuántas unidades se pueden pedir de un producto en un talle ("M" o "Campera L / Baggy 42").
+ * En conjuntos manda el grupo con menos unidades.
+ */
+export function maxQty(p: Pick<Product, 'sizeGroups' | 'soldOut'>, sizeText: string): number {
+  if (p.soldOut) return 0;
+  const leftOf = (g: SizeGroup, s: string) => (g.soldOut?.includes(s) ? 0 : g.left?.[s] ?? MAX_QTY);
+  if (p.sizeGroups.length === 1) return Math.min(MAX_QTY, leftOf(p.sizeGroups[0], sizeText));
+  const parts = sizeText.split(' / ');
+  let max = MAX_QTY;
+  for (const g of p.sizeGroups) {
+    const part = parts.find((x) => x.startsWith(`${g.label} `));
+    if (!part) return 0;
+    max = Math.min(max, leftOf(g, part.slice(g.label.length + 1)));
+  }
+  return max;
+}
 
 export type Product = {
   id: string;
