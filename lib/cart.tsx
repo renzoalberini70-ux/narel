@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { transferPrice, type Product } from './catalog';
+import { maxQty, transferPrice, type Product } from './catalog';
 import { useStore } from './store-context';
 
 export type CartLine = {
@@ -12,7 +12,8 @@ export type CartLine = {
 };
 
 type CartCtx = {
-  lines: (CartLine & { product: Product })[];
+  /** `max`: unidades que se pueden pedir de esa línea según el stock. */
+  lines: (CartLine & { product: Product; max: number })[];
   count: number;
   subtotal: number; // lista / tarjeta
   subtotalTransfer: number; // abonando por transferencia
@@ -22,15 +23,21 @@ type CartCtx = {
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
+  /** Aviso cuando se ajustó una cantidad por falta de stock. */
+  notice: string;
+  clearNotice: () => void;
 };
 
 const Ctx = createContext<CartCtx | null>(null);
 const STORAGE_KEY = 'narel-cart-v1';
 
+const unidades = (n: number) => (n === 1 ? '1 unidad' : `${n} unidades`);
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [raw, setRaw] = useState<CartLine[]>([]);
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState('');
   const { getById, settings } = useStore();
 
   // hidratar desde localStorage (solo cliente)
@@ -49,26 +56,80 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [raw, ready]);
 
+  // si el stock bajó (o el carrito guardado es de antes), ajustar las cantidades y avisar
+  useEffect(() => {
+    if (!ready) return;
+    const msgs: string[] = [];
+    const next: CartLine[] = [];
+    for (const l of raw) {
+      const p = getById(l.productId);
+      if (!p) {
+        next.push(l);
+        continue;
+      }
+      const max = maxQty(p, l.size);
+      if (l.qty <= max) next.push(l);
+      else if (max <= 0) msgs.push(`${p.name} (${l.size}) se agotó y lo sacamos del carrito.`);
+      else {
+        next.push({ ...l, qty: max });
+        msgs.push(`De ${p.name} (${l.size}) quedan ${unidades(max)}: ajustamos la cantidad.`);
+      }
+    }
+    if (msgs.length) {
+      setRaw(next);
+      setNotice(msgs.join(' '));
+    }
+  }, [raw, ready, getById]);
+
   const add = useCallback((p: Product, size: string, qty = 1) => {
     const key = `${p.id}__${size}`;
+    const max = maxQty(p, size);
     setRaw((prev) => {
-      const hit = prev.find((l) => l.key === key);
-      if (hit) return prev.map((l) => (l.key === key ? { ...l, qty: Math.min(l.qty + qty, 10) } : l));
-      return [...prev, { key, productId: p.id, size, qty }];
+      const have = prev.find((l) => l.key === key)?.qty ?? 0;
+      const want = have + qty;
+      const final = Math.min(want, max);
+      if (final < want) {
+        setNotice(
+          max <= 0
+            ? `${p.name} (${size}) está agotado.`
+            : have >= max
+              ? `Ya tenés en el carrito las ${unidades(max)} que quedan de ${p.name} (${size}).`
+              : `De ${p.name} (${size}) quedan ${unidades(max)}: agregamos ${final - have}.`,
+        );
+      }
+      if (final <= 0) return prev;
+      if (have) return prev.map((l) => (l.key === key ? { ...l, qty: final } : l));
+      return [...prev, { key, productId: p.id, size, qty: final }];
     });
     setOpen(true);
   }, []);
 
-  const setQty = useCallback((key: string, qty: number) => {
-    setRaw((prev) => (qty <= 0 ? prev.filter((l) => l.key !== key) : prev.map((l) => (l.key === key ? { ...l, qty: Math.min(qty, 10) } : l))));
-  }, []);
+  const setQty = useCallback(
+    (key: string, qty: number) => {
+      setRaw((prev) => {
+        if (qty <= 0) return prev.filter((l) => l.key !== key);
+        return prev.map((l) => {
+          if (l.key !== key) return l;
+          const p = getById(l.productId);
+          const max = p ? maxQty(p, l.size) : qty;
+          if (qty > max && p) setNotice(`De ${p.name} (${l.size}) quedan ${unidades(max)}.`);
+          return { ...l, qty: Math.min(qty, max) };
+        });
+      });
+    },
+    [getById],
+  );
 
   const remove = useCallback((key: string) => setRaw((prev) => prev.filter((l) => l.key !== key)), []);
   const clear = useCallback(() => setRaw([]), []);
+  const clearNotice = useCallback(() => setNotice(''), []);
 
   const value = useMemo<CartCtx>(() => {
     const lines = raw
-      .map((l) => ({ ...l, product: getById(l.productId)! }))
+      .map((l) => {
+        const product = getById(l.productId)!;
+        return { ...l, product, max: product ? maxQty(product, l.size) : 0 };
+      })
       .filter((l) => !!l.product);
     return {
       lines,
@@ -81,8 +142,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setQty,
       remove,
       clear,
+      notice,
+      clearNotice,
     };
-  }, [raw, open, add, setQty, remove, clear, getById, settings.transferDiscount]);
+  }, [raw, open, add, setQty, remove, clear, notice, clearNotice, getById, settings.transferDiscount]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
