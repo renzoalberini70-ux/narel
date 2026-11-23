@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { WHATSAPP_DISPLAY, waLink } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 
 export function WhatsAppIcon({ className = 'h-6 w-6' }: { className?: string }) {
   return (
@@ -13,12 +13,13 @@ export function WhatsAppIcon({ className = 'h-6 w-6' }: { className?: string }) 
 
 /** CTA flotante de WhatsApp, siempre visible. */
 export function WhatsAppFloat() {
+  const { wa, settings } = useStore();
   return (
     <motion.a
-      href={waLink('¡Hola Narel! Quería hacer una consulta.')}
+      href={wa('¡Hola Narel! Quería hacer una consulta.')}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Escribinos por WhatsApp al ${WHATSAPP_DISPLAY}`}
+      aria-label={`Escribinos por WhatsApp al ${settings.whatsappDisplay}`}
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 1.6, duration: 0.6 }}

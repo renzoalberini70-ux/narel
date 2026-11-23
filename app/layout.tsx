@@ -1,11 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import { Space_Grotesk, Syncopate, UnifrakturMaguntia } from 'next/font/google';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
-import { CartProvider } from '@/lib/cart';
-import { CartDrawer } from '@/components/cart/CartDrawer';
-import { WhatsAppFloat } from '@/components/ui/WhatsAppFloat';
-import { OffscreenPauser } from '@/components/perf/OffscreenPauser';
 import './globals.css';
 
 const gothic = UnifrakturMaguntia({ weight: '400', subsets: ['latin'], variable: '--font-gothic', display: 'swap' });
@@ -20,6 +14,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#000000' };
 
+/** Raíz común: fuentes y detección de equipos lentos. La tienda y el panel tienen su propio layout. */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es-AR" className={`${gothic.variable} ${sync.variable} ${grotesk.variable}`} suppressHydrationWarning>
@@ -31,16 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="grain">
-        <CartProvider>
-          <Header />
-          {children}
-          <Footer />
-          <CartDrawer />
-          <WhatsAppFloat />
-          <OffscreenPauser />
-        </CartProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

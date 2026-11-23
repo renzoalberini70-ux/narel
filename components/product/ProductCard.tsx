@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { TRANSFER_DISCOUNT, discountLabel, formatARS, installmentValue, transferPrice, type Product } from '@/lib/catalog';
+import { discountLabel, formatARS, installmentValue, transferPrice, type Product } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { useCart } from '@/lib/cart';
 import { EASE_SILK } from '@/lib/motion';
 import { Tilt } from '@/components/ui/Tilt';
@@ -17,7 +18,9 @@ import { SizePicker, sizeLabel } from './SizePicker';
  *   2) Transferencia   → bloque INVERTIDO de cromo con chip % OFF, precio final y "ahorrás".
  * Agregar al carrito funciona con talle elegido; conjuntos van a la ficha para elegir 2 talles.
  */
-export function ProductCard({ product, index = 0, discount = TRANSFER_DISCOUNT }: { product: Product; index?: number; discount?: number }) {
+export function ProductCard({ product, index = 0, discount: discountProp }: { product: Product; index?: number; discount?: number }) {
+  const { settings } = useStore();
+  const discount = discountProp ?? settings.transferDiscount;
   const [hovered, setHovered] = useState(false);
   const [sizes, setSizes] = useState<Record<string, string>>({});
   const { add } = useCart();

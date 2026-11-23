@@ -3,17 +3,33 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useCart } from '@/lib/cart';
-import { FREE_SHIPPING_FROM, discountLabel, formatARS, transferPrice, waLink } from '@/lib/catalog';
+import { discountLabel, formatARS, transferPrice } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
+import { Checkout, newOrderCode } from './Checkout';
 
 /**
- * Carrito lateral. Pagos todavía en modo demo: el checkout arma el pedido
- * y lo manda por WhatsApp con el detalle y los dos totales.
+ * Carrito lateral → checkout (datos, envío y pago) → el pedido queda registrado en el panel
+ * y se abre WhatsApp con el resumen. Si la tienda no tiene medios de envío configurados,
+ * vuelve al modo simple: WhatsApp con el detalle y los dos totales.
  */
 export function CartDrawer() {
   const { lines, count, subtotal, subtotalTransfer, open, setOpen, setQty, remove } = useCart();
+  const { settings, wa } = useStore();
+  const FREE_SHIPPING_FROM = settings.freeShippingFrom;
+  const discount = settings.transferDiscount;
+  // código del pedido: se genera al abrir el carrito y queda registrado en el panel al finalizar
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState<'cart' | 'checkout' | 'done'>('cart');
+  const [done, setDone] = useState<{ url: string; code: string } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setCode(newOrderCode());
+    setStep('cart');
+  }, [open]);
+  const hasCheckout = settings.shippingMethods.length > 0;
   const toFree = Math.max(0, FREE_SHIPPING_FROM - subtotalTransfer);
   const progress = Math.min(1, subtotalTransfer / FREE_SHIPPING_FROM);
 
@@ -30,7 +46,7 @@ export function CartDrawer() {
 
   const orderText = () =>
     [
-      '¡Hola Narel! Quiero hacer este pedido:',
+      `¡Hola Narel! Quiero hacer este pedido${code ? ` (#${code})` : ''}:`,
       '',
       ...lines.map((l) => `• ${l.qty}x ${l.product.name} (${l.product.variant}) — ${l.size} — ${formatARS(l.product.price * l.qty)}`),
       '',
@@ -81,6 +97,30 @@ export function CartDrawer() {
               </div>
             </div>
 
+            {step === 'checkout' && lines.length > 0 ? (
+              <Checkout
+                code={code}
+                onBack={() => setStep('cart')}
+                onDone={(url, s) => {
+                  setDone({ url, code: s.code });
+                  setStep('done');
+                }}
+              />
+            ) : step === 'done' && done ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+                <p className="text-chrome font-gothic text-5xl">¡Listo!</p>
+                <p className="font-grotesk text-sm text-silver-300">
+                  Tu pedido <strong className="font-mono text-bone">#{done.code}</strong> quedó registrado. Mandanos el mensaje de WhatsApp y te respondemos con el pago.
+                </p>
+                <a href={done.url} target="_blank" rel="noopener noreferrer" className="rounded-pill bg-bone px-6 py-3 font-grotesk text-label font-bold uppercase text-void">
+                  Abrir WhatsApp
+                </a>
+                <button onClick={() => setOpen(false)} className="font-grotesk text-[11px] uppercase tracking-[0.16em] text-silver-400 hover:text-bone">
+                  Seguir viendo
+                </button>
+              </div>
+            ) : (
+            <>
             <div className="flex-1 overflow-y-auto px-5">
               {lines.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
@@ -116,7 +156,7 @@ export function CartDrawer() {
                             </div>
                             <div className="text-right">
                               <p className="font-grotesk text-xs tabular-nums text-silver-400">{formatARS(l.product.price * l.qty)}</p>
-                              <p className="text-chrome font-sync text-sm font-bold tabular-nums">{formatARS(transferPrice(l.product.price) * l.qty)}</p>
+                              <p className="text-chrome font-sync text-sm font-bold tabular-nums">{formatARS(transferPrice(l.product.price, discount) * l.qty)}</p>
                             </div>
                           </div>
                           <button onClick={() => remove(l.key)} className="mt-1 self-start font-grotesk text-[10px] uppercase tracking-[0.16em] text-silver-600 hover:text-bone">
@@ -138,26 +178,49 @@ export function CartDrawer() {
                 </div>
                 <div className="flex items-center justify-between rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2.5 text-void shadow-chrome-inset">
                   <span className="font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">
-                    Transferencia · {discountLabel()}
+                    Transferencia · {discountLabel(discount)}
                   </span>
                   <span className="font-sync text-lg font-bold tabular-nums">{formatARS(subtotalTransfer)}</span>
                 </div>
-                <a
-                  href={waLink(orderText())}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-3 rounded-pill bg-bone py-4 font-grotesk text-label font-bold uppercase text-void transition-transform hover:-translate-y-0.5"
-                >
-                  Finalizar pedido por WhatsApp
-                </a>
+                {hasCheckout ? (
+                  <button
+                    onClick={() => setStep('checkout')}
+                    className="flex w-full items-center justify-center gap-3 rounded-pill bg-bone py-4 font-grotesk text-label font-bold uppercase text-void transition-transform hover:-translate-y-0.5"
+                  >
+                    Continuar con el pedido →
+                  </button>
+                ) : (
+                  <a
+                    href={wa(orderText())}
+                    onClick={() => registerOrder(code, lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty })))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex w-full items-center justify-center gap-3 rounded-pill bg-bone py-4 font-grotesk text-label font-bold uppercase text-void transition-transform hover:-translate-y-0.5"
+                  >
+                    Finalizar pedido por WhatsApp
+                  </a>
+                )}
                 <p className="text-center font-grotesk text-[10px] uppercase tracking-[0.14em] text-silver-600">
                   Te respondemos con el link de pago o los datos para transferir
                 </p>
               </footer>
+            )}
+            </>
             )}
           </motion.aside>
         </>
       )}
     </AnimatePresence>
   );
+}
+
+/** Modo simple (sin medios de envío configurados): registra el pedido sin frenar la apertura de WhatsApp. */
+function registerOrder(code: string, items: { productId: string; size: string; qty: number }[]) {
+  if (!code) return;
+  const body = JSON.stringify({ code, items });
+  try {
+    const blob = new Blob([body], { type: 'application/json' });
+    if (navigator.sendBeacon?.('/api/pedidos', blob)) return;
+  } catch {}
+  fetch('/api/pedidos', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
 }

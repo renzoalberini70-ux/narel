@@ -1,18 +1,11 @@
-import { TRANSFER_DISCOUNT } from '@/lib/catalog';
+import { getStorefront } from '@/lib/db';
 
-const MSGS = [
-  'Sector 2x1 activo',
-  `${Math.round(TRANSFER_DISCOUNT * 100)}% OFF abonando por transferencia`,
-  '2 Baggies x $58.000',
-  '2 Bermudas Baggies x $40.000',
-  '2 Boxys x $26.000',
-  'Envíos a todo el país',
-  'Seguinos en IG @narel_local',
-];
-
-/** Barra de anuncios siempre visible y en movimiento (marquee CSS, cero JS). */
-export function AnnouncementBar() {
-  const row = [...MSGS, ...MSGS];
+/** Barra de anuncios siempre visible y en movimiento (marquee CSS, cero JS). Los textos se editan en el panel. */
+export async function AnnouncementBar() {
+  const { settings } = await getStorefront();
+  const msgs = settings.announcements.filter(Boolean);
+  if (msgs.length === 0) return null;
+  const row = [...msgs, ...msgs];
   return (
     <div className="relative z-50 overflow-hidden border-b border-silver-800 bg-void py-2">
       <div className="flex w-max animate-marquee hover:[animation-play-state:paused]">

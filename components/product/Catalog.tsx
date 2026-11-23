@@ -2,30 +2,31 @@
 
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
-import { GRID_PRODUCTS, PROMOS, TRANSFER_DISCOUNT, isNew, waLink, type Category, type PromoId } from '@/lib/catalog';
+import { isNew, type Category, type PromoId } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { Reveal } from '@/components/ui/Reveal';
 import { ProductCard } from './ProductCard';
 
 type Filter = Category | 'all' | 'new' | `promo:${PromoId}`;
 
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Todo' },
-  { id: 'new', label: 'Nuevos' },
-  { id: 'promo:baggies', label: '2x1 Baggies' },
-  { id: 'conjuntos', label: 'Conjuntos' },
-  { id: 'baggies', label: 'Baggies' },
-  { id: 'buzos', label: 'Buzos' },
-  { id: 'camperas', label: 'Camperas' },
-  { id: 'zapatillas', label: 'Zapatillas' },
-];
-
 /** Evento que dispara el Sector 2x1 para filtrar el catálogo por combo. */
 export const FILTER_EVENT = 'narel:filter';
 
-const PRODUCTS = GRID_PRODUCTS();
-
 export function Catalog() {
   const [filter, setFilter] = useState<Filter>('all');
+  const { gridProducts: PRODUCTS, categories, promos, settings, wa } = useStore();
+  const TRANSFER_DISCOUNT = settings.transferDiscount;
+  const PROMOS = useMemo(() => promos.filter((p) => p.visible), [promos]);
+
+  // filtros: Todo / Nuevos / primer combo 2x1 con prendas / categorías visibles con prendas
+  const FILTERS = useMemo(() => {
+    const list: { id: Filter; label: string }[] = [{ id: 'all', label: 'Todo' }];
+    if (PRODUCTS.some((p) => isNew(p, Date.now(), settings.newDays))) list.push({ id: 'new', label: 'Nuevos' });
+    const promo = PROMOS.find((pr) => PRODUCTS.some((p) => p.promoId === pr.id));
+    if (promo) list.push({ id: `promo:${promo.id}`, label: `2x1 ${promo.title}` });
+    for (const c of categories) if (c.visible && PRODUCTS.some((p) => p.category === c.id)) list.push({ id: c.id, label: c.label });
+    return list;
+  }, [PRODUCTS, PROMOS, categories, settings.newDays]);
 
   useEffect(() => {
     const onFilter = (e: Event) => setFilter((e as CustomEvent<Filter>).detail);
@@ -35,10 +36,10 @@ export function Catalog() {
 
   const items = useMemo(() => {
     if (filter === 'all') return PRODUCTS;
-    if (filter === 'new') return PRODUCTS.filter((p) => isNew(p));
+    if (filter === 'new') return PRODUCTS.filter((p) => isNew(p, Date.now(), settings.newDays));
     if (filter.startsWith('promo:')) return PRODUCTS.filter((p) => p.promoId === filter.slice(6));
     return PRODUCTS.filter((p) => p.category === filter);
-  }, [filter]);
+  }, [filter, PRODUCTS, settings.newDays]);
 
   // agrega el filtro de combo dinámicamente si vino desde bermudas/boxys
   const filters = FILTERS.some((f) => f.id === filter)
@@ -87,7 +88,7 @@ export function Catalog() {
             <div className="mt-10 flex flex-col items-center gap-4 border border-dashed border-silver-800 py-20 text-center">
               <p className="font-gothic text-5xl text-silver-400">Próximamente</p>
               <p className="max-w-sm font-grotesk text-sm text-silver-400">Este combo se arma en el local o por WhatsApp. Escribinos y te mostramos modelos y talles.</p>
-              <a href={waLink('¡Hola Narel! Quiero armar un combo 2x1.')} target="_blank" rel="noopener noreferrer" className="rounded-pill bg-bone px-6 py-3 font-grotesk text-label font-bold uppercase text-void">
+              <a href={wa('¡Hola Narel! Quiero armar un combo 2x1.')} target="_blank" rel="noopener noreferrer" className="rounded-pill bg-bone px-6 py-3 font-grotesk text-label font-bold uppercase text-void">
                 Armar por WhatsApp
               </a>
             </div>

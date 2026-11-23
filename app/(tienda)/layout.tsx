@@ -1,0 +1,26 @@
+import { Header } from '@/components/layout/Header';
+import { Footer } from '@/components/layout/Footer';
+import { CartProvider } from '@/lib/cart';
+import { CartDrawer } from '@/components/cart/CartDrawer';
+import { WhatsAppFloat } from '@/components/ui/WhatsAppFloat';
+import { OffscreenPauser } from '@/components/perf/OffscreenPauser';
+import { StoreProvider } from '@/lib/store-context';
+import { getStorefront } from '@/lib/db';
+
+export default async function StoreLayout({ children }: { children: React.ReactNode }) {
+  const data = await getStorefront();
+  return (
+    <div className="grain">
+      <StoreProvider data={data}>
+        <CartProvider>
+          <Header />
+          {children}
+          <Footer />
+          <CartDrawer />
+          <WhatsAppFloat />
+          <OffscreenPauser />
+        </CartProvider>
+      </StoreProvider>
+    </div>
+  );
+}

@@ -10,7 +10,8 @@ import {
   useTransform,
 } from 'framer-motion';
 import { useRef } from 'react';
-import { PROMOS, formatARS } from '@/lib/catalog';
+import { formatARS } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { scrollToSection } from '@/lib/scroll';
 
@@ -23,6 +24,7 @@ import { scrollToSection } from '@/lib/scroll';
  */
 export function Banner2x1() {
   const ref = useRef<HTMLElement>(null);
+  const PROMOS = useStore().promos.filter((p) => p.visible);
 
   // parallax
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });

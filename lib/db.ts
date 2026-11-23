@@ -1,0 +1,328 @@
+// ─────────────────────────────────────────────────────────────
+// Base de datos de la tienda: Supabase. SOLO SERVIDOR.
+//
+// Arma el mismo objeto `Db` que usan las pantallas del panel y la tienda, así
+// ninguna página cambia según de dónde vengan los datos.
+//   readDb()        → todo (pedidos incluidos), con la sesión del admin. Lo usa el panel.
+//   getStorefront() → lo público, sin sesión y cacheado. Lo usa la tienda.
+// Las escrituras van por app/panel/actions.ts (funciones admin_* de la base).
+// ─────────────────────────────────────────────────────────────
+import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
+import { createClient as createAnonClient, type SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './supabase/env';
+import { createClient as createSessionClient } from './supabase/server';
+import type { Database } from './supabase/types';
+import type { Product } from './catalog';
+import {
+  sellableStock,
+  stockKey,
+  type CategoryDef,
+  type Db,
+  type DbProduct,
+  type HomeConfig,
+  type Order,
+  type ReturnRequest,
+  type Settings,
+  type Storefront,
+} from './store-types';
+
+type Client = SupabaseClient<Database>;
+
+/** Tag de caché de la tienda: el panel lo invalida al guardar (revalidateTag). */
+export const STORE_TAG = 'store';
+/** Segundos máximos que la tienda puede mostrar datos viejos si algo no invalidó la caché. */
+export const STORE_REVALIDATE = 60;
+
+const DEFAULT_HOME: Omit<HomeConfig, 'videoDropId' | 'featuredSetId'> = {
+  banner: true,
+  promos: true,
+  videoDrop: true,
+  featuredSet: true,
+  catalog: true,
+  lookbook: true,
+  instagram: true,
+};
+
+// columnas que la tienda (anon) puede leer — sin costo, SKU ni alias/CBU
+const PUBLIC_PRODUCT_COLS =
+  'id, slug, name, variant, description, details, price, compare_at, installments, model3d_url, active, added_at, created_at, updated_at';
+const PUBLIC_SETTINGS_COLS =
+  'transfer_discount, new_days, free_shipping_from, max_installments, low_stock_threshold, announcements, shipping_methods, home_sections, featured_set_id, video_drop_id, whatsapp_number, whatsapp_display, instagram_url, instagram_handle';
+
+const productSelect = (cols: string) => `
+  ${cols},
+  category:categories(slug),
+  promo:promos(slug),
+  media:product_media(kind, url, position),
+  variants:product_variants(id, group_label, group_position, size, position, stock),
+  set_items:product_set_items!set_id(group_label, position, item:products!item_id(id, variants:product_variants(size, position, stock)))
+`;
+
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const byPos = (a: Row, b: Row) => a.position - b.position;
+const num = (v: unknown) => Number(v ?? 0);
+
+function must<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
+  if (res.error) throw new Error(`No se pudo leer ${what}: ${res.error.message}`);
+  return res.data as T;
+}
+
+// ── mapeos fila → tipos del panel ───────────────────────────
+
+function toDbProduct(p: Row): DbProduct {
+  const media = [...(p.media ?? [])].sort(byPos);
+  const setItems = [...(p.set_items ?? [])].sort(byPos);
+  const stock: Record<string, number> = {};
+  let sizeGroups: DbProduct['sizeGroups'];
+
+  if (setItems.length > 0) {
+    // conjunto: un grupo por prenda, con los talles y el stock de esa prenda
+    sizeGroups = setItems.map((si: Row) => {
+      const vs = [...(si.item?.variants ?? [])].sort(byPos);
+      for (const v of vs) stock[stockKey(si.group_label, v.size)] = v.stock;
+      return { label: si.group_label, sizes: vs.map((v: Row) => v.size) };
+    });
+  } else {
+    const groups = new Map<string, { pos: number; vs: Row[] }>();
+    for (const v of p.variants ?? []) {
+      const g = groups.get(v.group_label) ?? { pos: v.group_position, vs: [] as Row[] };
+      g.vs.push(v);
+      groups.set(v.group_label, g);
+      stock[stockKey(v.group_label, v.size)] = v.stock;
+    }
+    sizeGroups = [...groups.entries()]
+      .sort((a, b) => a[1].pos - b[1].pos)
+      .map(([label, g]) => ({ label, sizes: g.vs.sort(byPos).map((v) => v.size) }));
+  }
+
+  const videos = media.filter((m: Row) => m.kind === 'video').map((m: Row) => m.url);
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    variant: p.variant,
+    description: p.description,
+    ...(p.details?.length ? { details: p.details } : {}),
+    category: p.category?.slug ?? '',
+    price: num(p.price),
+    ...(p.compare_at != null ? { compareAt: num(p.compare_at) } : {}),
+    ...(p.installments ? { installments: p.installments } : {}),
+    ...(p.cost != null ? { cost: num(p.cost) } : {}),
+    ...(p.sku ? { sku: p.sku } : {}),
+    ...(p.promo?.slug ? { promoId: p.promo.slug } : {}),
+    ...(p.model3d_url ? { model3d: p.model3d_url } : {}),
+    images: media.filter((m: Row) => m.kind === 'image').map((m: Row) => m.url),
+    ...(videos.length ? { videos } : {}),
+    sizeGroups,
+    stock,
+    ...(setItems.length ? { includes: setItems.filter((si: Row) => si.item).map((si: Row) => si.item.id) } : {}),
+    addedAt: p.added_at,
+    visible: p.active,
+    createdAt: p.created_at,
+    updatedAt: p.updated_at,
+  };
+}
+
+function toSettings(s: Row): Settings {
+  return {
+    transferDiscount: num(s.transfer_discount),
+    freeShippingFrom: num(s.free_shipping_from),
+    maxInstallments: s.max_installments,
+    newDays: s.new_days,
+    lowStockThreshold: s.low_stock_threshold,
+    whatsappNumber: s.whatsapp_number,
+    whatsappDisplay: s.whatsapp_display,
+    instagramUrl: s.instagram_url,
+    instagramHandle: s.instagram_handle,
+    announcements: s.announcements ?? [],
+    shippingMethods: (s.shipping_methods ?? []).map((m: Row) => ({
+      id: String(m.id),
+      label: String(m.label),
+      price: num(m.price),
+      ...(m.pickup ? { pickup: true } : {}),
+    })),
+    transferInfo: s.transfer_info ?? '',
+    ownerName: s.owner_name ?? 'Narel',
+  };
+}
+
+const who = (e: Row) => (e.author ? ` · ${e.author.name || e.author.email}` : '');
+
+function toOrder(o: Row): Order {
+  return {
+    id: o.id,
+    code: o.code,
+    createdAt: o.created_at,
+    updatedAt: o.updated_at,
+    origin: o.origin,
+    status: o.status,
+    paymentMethod: o.payment_method,
+    customer: { name: o.customer_name, phone: o.customer_phone, email: o.customer_email, dni: o.customer_dni },
+    shipping: {
+      methodId: o.shipping_method_id,
+      methodLabel: o.shipping_method_label,
+      pickup: o.shipping_pickup,
+      address: o.shipping_address,
+      city: o.shipping_city,
+      province: o.shipping_province,
+      zip: o.shipping_zip,
+      cost: num(o.shipping_cost),
+      tracking: o.tracking,
+    },
+    items: [...(o.items ?? [])].sort(byPos).map((i: Row) => ({
+      productId: i.product_id ?? '',
+      name: i.name,
+      variant: i.variant,
+      ...(i.image ? { image: i.image } : {}),
+      size: i.size_label,
+      stockKeys: (i.units ?? []).map((u: Row) => stockKey(u.group_label, u.size)),
+      qty: i.qty,
+      unitPrice: num(i.unit_price),
+    })),
+    discountPct: num(o.discount_pct),
+    extraDiscount: num(o.extra_discount),
+    subtotal: num(o.subtotal),
+    total: num(o.total),
+    note: o.note,
+    internalNote: o.internal_note,
+    stockApplied: o.stock_applied,
+    history: [...(o.events ?? [])]
+      .sort((a: Row, b: Row) => b.id - a.id)
+      .map((e: Row) => ({ at: e.created_at, text: e.text + who(e) })),
+  };
+}
+
+function toReturn(r: Row): ReturnRequest {
+  return {
+    id: r.id,
+    code: r.code,
+    createdAt: r.created_at,
+    name: r.name,
+    email: r.email,
+    phone: r.phone,
+    dni: r.dni,
+    orderCode: r.order_code,
+    purchaseDate: r.purchase_date ?? '',
+    reason: r.reason,
+    status: r.status,
+    internalNote: r.internal_note,
+    history: [...(r.events ?? [])]
+      .sort((a: Row, b: Row) => b.id - a.id)
+      .map((e: Row) => ({ at: e.created_at, text: e.text + who(e) })),
+  };
+}
+
+// ── lectura ─────────────────────────────────────────────────
+
+async function loadCatalog(sb: Client, admin: boolean) {
+  const [settings, categories, promos, products] = await Promise.all([
+    sb.from('store_settings').select(admin ? '*' : PUBLIC_SETTINGS_COLS).single(),
+    sb.from('categories').select('slug, name, active, default_sizes').order('position').order('created_at'),
+    sb.from('promos').select('slug, qty, title, kicker, total, image_url, image_position, active').order('position'),
+    sb.from('products').select(productSelect(admin ? '*' : PUBLIC_PRODUCT_COLS)).order('added_at', { ascending: false }).limit(5000),
+  ]);
+  const s = must<Row>(settings as never, 'la configuración');
+  return {
+    settings: toSettings(s),
+    home: {
+      ...DEFAULT_HOME,
+      ...(s.home_sections ?? {}),
+      videoDropId: s.video_drop_id ?? '',
+      featuredSetId: s.featured_set_id ?? '',
+    } as HomeConfig,
+    categories: must<Row[]>(categories as never, 'las categorías').map(
+      (c): CategoryDef => ({ id: c.slug, label: c.name, visible: c.active, sizes: c.default_sizes ?? [] }),
+    ),
+    promos: must<Row[]>(promos as never, 'los combos').map((p) => ({
+      id: p.slug,
+      qty: p.qty,
+      title: p.title,
+      kicker: p.kicker ?? '',
+      total: num(p.total),
+      image: p.image_url ?? '',
+      ...(p.image_position ? { imagePosition: p.image_position } : {}),
+      visible: p.active,
+    })),
+    products: must<Row[]>(products as never, 'los productos').map(toDbProduct),
+  };
+}
+
+/** Toda la base, con la sesión del admin (RLS). Para el panel. */
+export async function readDb(): Promise<Db> {
+  const sb = createSessionClient();
+  const [catalog, orders, returns] = await Promise.all([
+    loadCatalog(sb, true),
+    sb
+      .from('orders')
+      .select('*, items:order_items(*, units:order_item_units(group_label, size)), events:order_events(id, text, created_at, author:profiles(name, email))')
+      .order('created_at', { ascending: false })
+      .limit(5000),
+    sb
+      .from('return_requests')
+      .select('*, events:return_events(id, text, created_at, author:profiles(name, email))')
+      .order('created_at', { ascending: false })
+      .limit(5000),
+  ]);
+  return {
+    version: 1,
+    ...catalog,
+    orders: must<Row[]>(orders as never, 'los pedidos').map(toOrder),
+    returns: must<Row[]>(returns as never, 'los arrepentimientos').map(toReturn),
+  };
+}
+
+// ── storefront ──────────────────────────────────────────────
+
+export function toStoreProduct(p: DbProduct): Product {
+  const { stock, visible: _v, cost: _c, sku: _k, createdAt: _cr, updatedAt: _u, ...rest } = p;
+  return {
+    ...rest,
+    sizeGroups: p.sizeGroups.map((g) => ({
+      label: g.label,
+      sizes: g.sizes,
+      soldOut: g.sizes.filter((s) => (stock[stockKey(g.label, s)] ?? 0) <= 0),
+    })),
+    soldOut: sellableStock(p) <= 0,
+  };
+}
+
+/** Productos que se pueden mostrar: visibles, con foto y con la categoría visible. */
+export function isPublished(p: DbProduct, db: Pick<Db, 'categories'>) {
+  const cat = db.categories.find((c) => c.id === p.category);
+  return p.visible && p.images.length > 0 && (!cat || cat.visible);
+}
+
+export function buildStorefront(db: Omit<Db, 'orders' | 'returns' | 'version'>): Storefront {
+  const { transferInfo: _t, ownerName: _o, ...settings } = db.settings;
+  return {
+    products: db.products.filter((p) => isPublished(p, db)).map(toStoreProduct),
+    categories: db.categories,
+    promos: db.promos,
+    home: db.home,
+    settings,
+  };
+}
+
+/** Cliente sin sesión (rol anon): para la tienda pública y los formularios públicos. */
+export function publicClient(): Client {
+  return createAnonClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+const cachedStorefront = unstable_cache(async () => buildStorefront(await loadCatalog(publicClient(), false)), ['narel-storefront'], {
+  revalidate: STORE_REVALIDATE,
+  tags: [STORE_TAG],
+});
+
+/** Datos de la tienda (se cachean; el panel los invalida al guardar). */
+export const getStorefront = cache(() => cachedStorefront());
+
+// ── ids ─────────────────────────────────────────────────────
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function randomCode(len = 8) {
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
+}

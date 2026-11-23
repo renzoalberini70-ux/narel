@@ -77,3 +77,21 @@ Para activar: `npm i three @react-three/fiber @react-three/drei`, crear `Product
 - Logo 3D con capas pre-oscurecidas (sin filtros por frame).
 - Videos: no se descargan hasta que están por entrar en pantalla.
 - **Modo liviano** automático (≤4 núcleos, ≤4 GB RAM o ahorro de datos): apaga grano, scanlines y brillos en loop.
+
+## Panel del local (`/panel`)
+
+Panel para el dueño, con login. Secciones: **Resumen**, **Pedidos**, **Productos y stock**, **Nuevo producto**, **Importar stock**, **Fotos masivas**, **Secciones**, **Arrepentimientos** y **Configuración**.
+
+- **Login**: cada persona entra con su mail y contraseña (usuarios de Supabase con rol admin). Para crear uno: `npm run db:admin -- mail@narel.com UnaClaveLarga "Nombre"`. El historial de cada pedido muestra quién hizo cada cambio.
+- **Datos**: todo vive en Supabase (ver abajo). `lib/db.ts` arma lo que leen las pantallas; las escrituras están en `app/panel/actions.ts` y las reglas de stock y totales, en la base.
+- **Fotos**: se suben al bucket `products` de Supabase Storage.
+- **Pedidos web**: el carrito pide nombre, teléfono, envío (con dirección si no retira) y medio de pago, muestra el total real (descuento por transferencia/efectivo, costo de envío o envío gratis) y registra el pedido en "Esperando pago" con todos los datos. Recién ahí abre WhatsApp con el resumen y el código. Los datos se recuerdan en el navegador para la próxima compra. El stock se descuenta al marcarlo **pagado** (o despachado / entregado) y vuelve si se cancela.
+- **Conjuntos**: usan el stock de las prendas que los forman. Vender un conjunto descuenta una unidad de cada prenda; cambiar su stock desde el conjunto cambia el de la prenda.
+- **Arrepentimiento**: página pública `/arrepentimiento` (link en el footer, obligatorio por Res. 424/2020). Las solicitudes llegan al panel.
+- Stock por talle: si un talle llega a 0 se muestra tachado; si todo llega a 0, "Agotado". Productos sin fotos, ocultos o de una categoría oculta no aparecen en la tienda.
+- Los cambios del panel se ven en la tienda al instante (y como máximo en 60 s si algo no invalidó la caché).
+
+## Base de datos (Supabase)
+
+Esquema, seguridad (RLS), funciones de pedidos y cómo conectarse: ver [`supabase/README.md`](supabase/README.md).
+Variables: copiar `.env.example` a `.env.local`.

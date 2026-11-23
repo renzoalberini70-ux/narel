@@ -1,0 +1,256 @@
+// Importación de stock desde Excel / CSV. Lógica pura: la usa la vista previa (navegador)
+// y el servidor al aplicar, así lo que ves es exactamente lo que se guarda.
+import { fullName, normName, stockKey, type CategoryDef, type DbProduct } from '@/lib/store-types';
+
+export type Sheet = { headers: string[]; rows: string[][] };
+
+/** Lee CSV / TSV (lo que queda al copiar y pegar desde Excel). Detecta el separador. */
+export function parseTable(text: string): Sheet {
+  const clean = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').trim();
+  if (!clean) return { headers: [], rows: [] };
+  const first = clean.split('\n')[0];
+  const counts = { '\t': first.split('\t').length, ';': first.split(';').length, ',': first.split(',').length };
+  const sep = (Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]) as '\t' | ';' | ',';
+
+  const out: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i];
+    if (quoted) {
+      if (c === '"' && clean[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"' && cell === '') quoted = true;
+    else if (c === sep) { row.push(cell.trim()); cell = ''; }
+    else if (c === '\n') { row.push(cell.trim()); out.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  row.push(cell.trim());
+  out.push(row);
+  const rows = out.filter((r) => r.some((c) => c !== ''));
+  return { headers: rows[0] ?? [], rows: rows.slice(1) };
+}
+
+const ALIASES: Record<string, string[]> = {
+  name: ['producto', 'nombre', 'prenda', 'articulo', 'modelo', 'descripcion'],
+  variant: ['color', 'variante', 'colores'],
+  category: ['categoria', 'seccion', 'rubro', 'tipo'],
+  price: ['precio', 'precio lista', 'precio de lista', 'precio venta', 'pvp'],
+  compareAt: ['precio anterior', 'antes', 'precio tachado'],
+  cost: ['costo', 'precio costo', 'costo unitario'],
+  sku: ['sku', 'codigo', 'cod'],
+  size: ['talle', 'talla', 'size'],
+  qty: ['stock', 'cantidad', 'unidades', 'cant'],
+  ignore: ['total', 'total unidades', 'observaciones', 'notas'],
+};
+
+function columnRole(h: string) {
+  const n = normName(h);
+  for (const [role, names] of Object.entries(ALIASES)) if (names.includes(n)) return role;
+  return 'size';
+}
+
+/** "$ 27.000" → 27000 · "27000,50" → 27001 */
+export function parseMoney(v: string): number | undefined {
+  const s = v.replace(/[^\d.,]/g, '');
+  if (!s) return undefined;
+  const n = parseFloat(s.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(n) ? Math.round(n) : undefined;
+}
+
+function parseQty(v: string): number | undefined {
+  const s = v.trim();
+  if (s === '' || s === '-') return undefined;
+  const n = Number(s.replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : NaN;
+}
+
+export type ImportLine = {
+  row: number;
+  name: string;
+  variant: string;
+  category?: string;
+  price?: number;
+  compareAt?: number;
+  cost?: number;
+  sku?: string;
+  /** talle → cantidad (en el orden de las columnas) */
+  sizes: [string, number][];
+};
+
+/** Convierte la planilla en renglones por producto. Acepta formato ancho (una columna por talle) o largo (columna Talle + Stock). */
+export function readLines(sheet: Sheet): { lines: ImportLine[]; errors: string[] } {
+  const errors: string[] = [];
+  const roles = sheet.headers.map(columnRole);
+  const idx = (role: string) => roles.indexOf(role);
+  const iName = idx('name');
+  if (iName < 0) return { lines: [], errors: ['Falta la columna "Producto" (o "Nombre") en la primera fila.'] };
+  const iSize = sheet.headers.findIndex((h) => ALIASES.size.includes(normName(h)));
+  const long = iSize >= 0 && idx('qty') >= 0;
+
+  const byKey = new Map<string, ImportLine>();
+  const lines: ImportLine[] = [];
+  sheet.rows.forEach((r, i) => {
+    const rowNum = i + 2;
+    const name = (r[iName] ?? '').trim();
+    if (!name) return;
+    const get = (role: string) => {
+      const k = idx(role);
+      return k >= 0 ? (r[k] ?? '').trim() : '';
+    };
+    const variant = get('variant');
+    const key = normName(`${name} ${variant}`);
+    let line = byKey.get(key);
+    if (!line) {
+      line = { row: rowNum, name, variant, sizes: [] };
+      byKey.set(key, line);
+      lines.push(line);
+    }
+    if (get('category')) line.category = get('category');
+    const price = parseMoney(get('price'));
+    if (price != null) line.price = price;
+    const compareAt = parseMoney(get('compareAt'));
+    if (compareAt != null) line.compareAt = compareAt;
+    const cost = parseMoney(get('cost'));
+    if (cost != null) line.cost = cost;
+    if (get('sku')) line.sku = get('sku');
+
+    if (long) {
+      const size = (r[iSize] ?? '').trim();
+      const q = parseQty(get('qty'));
+      if (!size) return;
+      if (q == null) return;
+      if (Number.isNaN(q)) errors.push(`Fila ${rowNum}: cantidad inválida para ${name} talle ${size}`);
+      else line.sizes.push([size.toUpperCase(), q]);
+    } else {
+      roles.forEach((role, k) => {
+        if (role !== 'size' || k === iSize) return;
+        const q = parseQty(r[k] ?? '');
+        if (q == null) return;
+        const size = sheet.headers[k].trim().toUpperCase();
+        if (Number.isNaN(q)) errors.push(`Fila ${rowNum}: "${r[k]}" no es una cantidad (talle ${size} de ${name})`);
+        else line.sizes.push([size, q]);
+      });
+    }
+  });
+  return { lines, errors };
+}
+
+export type ImportOptions = { mode: 'set' | 'add'; create: boolean; defaultCategory: string };
+
+export type PlanChange = { key: string; size: string; before: number; after: number; added?: boolean };
+
+export type PlanItem = {
+  row: number;
+  label: string;
+  status: 'update' | 'create' | 'error' | 'same';
+  productId?: string;
+  categoryId?: string;
+  message?: string;
+  changes: PlanChange[];
+  price?: { before: number; after: number };
+  line: ImportLine;
+};
+
+type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'sizeGroups' | 'stock' | 'price'>;
+
+export function findProduct(products: ProductLite[], name: string, variant: string): ProductLite | 'ambiguous' | null {
+  const target = normName(variant ? `${name} ${variant}` : name);
+  const exact = products.filter((p) => normName(fullName(p)) === target || normName(`${p.name} ${p.variant}`) === target);
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) return 'ambiguous';
+  if (!variant) {
+    const byName = products.filter((p) => normName(p.name) === target);
+    if (byName.length === 1) return byName[0];
+    if (byName.length > 1) return 'ambiguous';
+  }
+  return null;
+}
+
+export function findCategory(categories: CategoryDef[], v?: string) {
+  if (!v) return undefined;
+  const n = normName(v);
+  return categories.find((c) => normName(c.id) === n || normName(c.label) === n);
+}
+
+/** Resuelve un talle de la planilla a una clave de stock del producto ("M" → "Talle|M", "Campera L" → "Campera|L"). */
+function resolveKey(p: ProductLite, size: string): { key: string; size: string; added?: boolean } | null {
+  for (const g of p.sizeGroups) {
+    if (g.sizes.some((s) => s.toUpperCase() === size)) {
+      const real = g.sizes.find((s) => s.toUpperCase() === size)!;
+      return { key: stockKey(g.label, real), size: p.sizeGroups.length > 1 ? `${g.label} ${real}` : real };
+    }
+  }
+  for (const g of p.sizeGroups) {
+    const prefix = `${g.label.toUpperCase()} `;
+    if (size.startsWith(prefix)) {
+      const s = size.slice(prefix.length);
+      const real = g.sizes.find((x) => x.toUpperCase() === s);
+      if (real) return { key: stockKey(g.label, real), size };
+    }
+  }
+  if (p.sizeGroups.length === 1) return { key: stockKey(p.sizeGroups[0].label, size), size, added: true };
+  return null;
+}
+
+export function planImport(lines: ImportLine[], products: ProductLite[], categories: CategoryDef[], opts: ImportOptions): PlanItem[] {
+  return lines.map((line) => {
+    const label = line.variant ? `${line.name} - ${line.variant}` : line.name;
+    const base = { row: line.row, label, line, changes: [] as PlanChange[] };
+    const found = findProduct(products, line.name, line.variant);
+
+    if (found === 'ambiguous') return { ...base, status: 'error', message: 'Hay más de un producto con ese nombre: agregá la columna Color' };
+
+    if (!found) {
+      if (!opts.create) return { ...base, status: 'error', message: 'No existe en la tienda (activá "crear productos nuevos")' };
+      const cat = findCategory(categories, line.category) ?? categories.find((c) => c.id === opts.defaultCategory);
+      if (!cat) return { ...base, status: 'error', message: `Categoría desconocida: "${line.category ?? ''}"` };
+      if (!line.price) return { ...base, status: 'error', message: 'Para crear un producto nuevo hace falta el precio' };
+      const changes = line.sizes.map(([size, q]) => ({ key: stockKey('Talle', size), size, before: 0, after: q }));
+      return { ...base, status: 'create', categoryId: cat.id, changes, message: 'Se crea oculto hasta que le cargues fotos' };
+    }
+
+    const changes: PlanChange[] = [];
+    const bad: string[] = [];
+    for (const [size, q] of line.sizes) {
+      const r = resolveKey(found, size);
+      if (!r) { bad.push(size); continue; }
+      const before = found.stock[r.key] ?? 0;
+      const after = opts.mode === 'add' ? before + q : q;
+      if (after !== before || r.added) changes.push({ key: r.key, size: r.size, before, after, added: r.added });
+    }
+    const price = line.price != null && line.price !== found.price ? { before: found.price, after: line.price } : undefined;
+    const message = bad.length ? `Talles que no existen en el producto: ${bad.join(', ')}` : undefined;
+    if (changes.length === 0 && !price) return { ...base, status: bad.length ? 'error' : 'same', productId: found.id, message: message ?? 'Sin cambios' };
+    return { ...base, status: 'update', productId: found.id, changes, price, message };
+  });
+}
+
+/** Planilla modelo / exportación del stock actual (formato ancho, separado por ;). */
+export function stockToCsv(products: Pick<DbProduct, 'name' | 'variant' | 'category' | 'price' | 'sizeGroups' | 'stock'>[], categories: CategoryDef[]) {
+  const sizes: string[] = [];
+  for (const p of products) for (const g of p.sizeGroups) for (const s of g.sizes) {
+    const h = p.sizeGroups.length > 1 ? `${g.label} ${s}` : s;
+    if (!sizes.includes(h)) sizes.push(h);
+  }
+  const esc = (v: string | number) => {
+    const s = String(v);
+    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const head = ['Producto', 'Color', 'Categoría', 'Precio', ...sizes];
+  const rows = products.map((p) => {
+    const cells: (string | number)[] = [p.name, p.variant, categories.find((c) => c.id === p.category)?.label ?? p.category, p.price];
+    for (const h of sizes) {
+      let v: number | '' = '';
+      for (const g of p.sizeGroups) for (const s of g.sizes) {
+        const hh = p.sizeGroups.length > 1 ? `${g.label} ${s}` : s;
+        if (hh === h) v = p.stock[stockKey(g.label, s)] ?? 0;
+      }
+      cells.push(v);
+    }
+    return cells.map(esc).join(';');
+  });
+  return '﻿' + [head.join(';'), ...rows].join('\r\n');
+}

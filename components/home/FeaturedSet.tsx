@@ -4,17 +4,20 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
-import { FEATURED_SET_ID, formatARS, getById, transferPrice, type Product } from '@/lib/catalog';
+import { formatARS, transferPrice, type Product } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Badges } from '@/components/product/Badges';
 
 /** CONJUNTO DESTACADO — foto editorial a sangre + desglose de prendas + precio del set. */
 export function FeaturedSet() {
-  const set = getById(FEATURED_SET_ID)!;
-  const parts = (set.includes ?? []).map(getById).filter(Boolean) as Product[];
+  const { getById, home, settings } = useStore();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 1], ['-8%', '8%']);
+  const set = getById(home.featuredSetId);
+  if (!set) return null;
+  const parts = (set.includes ?? []).map((id) => getById(id)).filter(Boolean) as Product[];
   const href = `/producto/${set.slug}`;
 
   return (
@@ -32,7 +35,7 @@ export function FeaturedSet() {
             <motion.div style={{ y }} className="absolute -inset-y-[10%] inset-x-0">
               <Image
                 src={set.images[0]}
-                alt="Campera zip Cross gris con bordado y baggy Jaque Mate negro"
+                alt={`${set.name} — ${set.variant}`}
                 fill
                 sizes="(min-width: 768px) 50vw, 100vw"
                 className="object-cover transition-transform duration-[1.4s] ease-silk group-hover:scale-105"
@@ -62,7 +65,7 @@ export function FeaturedSet() {
               viewport={{ once: false }}
               transition={{ duration: 1, ease: EASE_BRUTAL }}
             >
-              Cross × Jaque Mate
+              {set.name.replace(/^conjunto\s+/i, '')}
             </motion.span>
           </h2>
           <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{set.description}</p>
@@ -97,7 +100,7 @@ export function FeaturedSet() {
             </div>
             <div className="rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2 text-void md:px-4 md:py-3 shadow-chrome-inset animate-chrome-pan">
               <p className="font-grotesk text-[10px] font-bold uppercase tracking-[0.16em]">Transferencia</p>
-              <p className="font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(set.price))}</p>
+              <p className="font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(set.price, settings.transferDiscount))}</p>
             </div>
           </div>
 

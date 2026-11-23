@@ -1,5 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
-import { FREE_SHIPPING_FROM, PAYMENT_LOGOS, PAYMENT_METHODS, SHIPPING_METHODS, formatARS } from '@/lib/catalog';
+'use client';
+
+import { PAYMENT_LOGOS, formatARS, paymentMethods } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 
 /** Fila compacta de logos de medios de pago (tarjetas de producto). */
 export function PaymentLogos({ className = '' }: { className?: string }) {
@@ -16,6 +19,8 @@ export function PaymentLogos({ className = '' }: { className?: string }) {
 
 /** Medios de pago detallados (ficha / footer): logo + detalle. */
 export function PaymentMethods({ compact = false }: { compact?: boolean }) {
+  const { settings } = useStore();
+  const PAYMENT_METHODS = paymentMethods(settings.transferDiscount, settings.maxInstallments);
   return (
     <ul className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
       {PAYMENT_METHODS.map((m) => (
@@ -38,16 +43,17 @@ export function PaymentMethods({ compact = false }: { compact?: boolean }) {
 }
 
 export function ShippingInfo() {
+  const { settings } = useStore();
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-grotesk text-sm text-silver-300">Envíos a todo el país</span>
         <span className="rounded-pill bg-bone px-3 py-1 font-grotesk text-[10px] font-bold uppercase tracking-[0.14em] text-void">
-          Envío gratis desde {formatARS(FREE_SHIPPING_FROM)}
+          Envío gratis desde {formatARS(settings.freeShippingFrom)}
         </span>
       </div>
       <ul className="flex flex-wrap gap-2">
-        {SHIPPING_METHODS.map((s) => (
+        {settings.shippingMethods.map(({ label: s }) => (
           <li key={s} className="rounded-sm border border-silver-800 px-3 py-1.5 font-grotesk text-[11px] uppercase tracking-[0.12em] text-silver-300">
             {s}
           </li>

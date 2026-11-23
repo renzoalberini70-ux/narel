@@ -3,7 +3,8 @@
 import Image from 'next/image';
 import { motion, useAnimationControls } from 'framer-motion';
 import { useEffect, useRef } from 'react';
-import { PROMOS, formatARS, type Promo } from '@/lib/catalog';
+import { formatARS, type Promo } from '@/lib/catalog';
+import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Tilt } from '@/components/ui/Tilt';
 import { Countdown } from './Countdown';
@@ -18,6 +19,7 @@ import { scrollToSection } from '@/lib/scroll';
 export function PromoSector() {
   const ref = useRef<HTMLElement>(null);
   const flash = useAnimationControls();
+  const PROMOS = useStore().promos.filter((p) => p.visible);
 
   // cuando llegás desde el banner, una línea de cromo barre el header
   useEffect(() => {
@@ -30,6 +32,7 @@ export function PromoSector() {
   }, [flash]);
 
   const [main, ...rest] = PROMOS;
+  if (!main) return null;
 
   return (
     <section id="sector-2x1" ref={ref} aria-labelledby="sector-2x1-title" className="relative overflow-hidden bg-void py-20 md:py-28">
@@ -82,9 +85,9 @@ export function PromoSector() {
 
         {/* grilla de promos */}
         <div className="mt-10 grid gap-4 md:grid-cols-2 md:grid-rows-2 md:gap-5">
-          <PromoCard promo={main} index={0} featured className="md:row-span-2" />
+          <PromoCard promo={main} index={0} total={PROMOS.length} featured className={rest.length > 1 ? 'md:row-span-2' : ''} />
           {rest.map((p, i) => (
-            <PromoCard key={p.id} promo={p} index={i + 1} />
+            <PromoCard key={p.id} promo={p} index={i + 1} total={PROMOS.length} />
           ))}
         </div>
 
@@ -119,11 +122,13 @@ function PaymentRibbon() {
 function PromoCard({
   promo,
   index,
+  total,
   featured = false,
   className = '',
 }: {
   promo: Promo;
   index: number;
+  total: number;
   featured?: boolean;
   className?: string;
 }) {
@@ -163,7 +168,7 @@ function PromoCard({
           {/* top */}
           <div className="relative z-10 flex items-start justify-between gap-4">
             <span className="font-grotesk text-micro uppercase text-silver-300">
-              Combo {String(index + 1).padStart(2, '0')} / {String(PROMOS.length).padStart(2, '0')}
+              Combo {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
             </span>
             <span className="rounded-pill border border-bone/70 bg-void/70 px-3 py-1.5 font-grotesk text-micro font-bold uppercase text-bone">
               Efectivo · Transf.

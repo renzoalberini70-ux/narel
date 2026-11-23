@@ -5,24 +5,28 @@ import { VideoDrop } from '@/components/home/VideoDrop';
 import { Lookbook } from '@/components/home/Lookbook';
 import { Catalog } from '@/components/product/Catalog';
 import { InstagramFeed } from '@/components/home/InstagramFeed';
+import { getStorefront } from '@/lib/db';
 
-export default function Home() {
+/** Las secciones se prenden / apagan desde el panel → Secciones. */
+export default async function Home() {
+  const { home, promos } = await getStorefront();
+  const hasPromos = promos.some((p) => p.visible);
   return (
     <>
       {/* 1. Entrada: banner 2x1 clickeable → scroll a #sector-2x1 */}
-      <Banner2x1 />
-      {/* 2. El llamador: 3 combos (solo efectivo / transferencia) */}
-      <PromoSector />
+      {home.banner && hasPromos && home.promos && <Banner2x1 />}
+      {/* 2. El llamador: combos (solo efectivo / transferencia) */}
+      {home.promos && hasPromos && <PromoSector />}
       {/* 3. Drop destacado en video */}
-      <VideoDrop />
+      {home.videoDrop && <VideoDrop />}
       {/* 4. Conjunto destacado */}
-      <FeaturedSet />
+      {home.featuredSet && <FeaturedSet />}
       {/* 5. Catálogo con doble precio, badges y carrito */}
-      <Catalog />
+      {home.catalog && <Catalog />}
       {/* 6. Lookbook horizontal */}
-      <Lookbook />
-      {/* 7. Instagram @narel_local */}
-      <InstagramFeed />
+      {home.lookbook && <Lookbook />}
+      {/* 7. Instagram */}
+      {home.instagram && <InstagramFeed />}
     </>
   );
 }
