@@ -7,3 +7,6 @@ node_modules
 
 # notas locales (tienen credenciales)
 /PENDIENTES-PANEL.txt
+
+# generado por TypeScript al compilar
+tsconfig.tsbuildinfo
