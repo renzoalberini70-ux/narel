@@ -2,26 +2,86 @@
 //
 //   Local:   npm run db:admin -- mail@narel.com UnaClaveLarga "Nombre"
 //            (toma URL y secret key de `supabase status`)
-//   Remoto:  SUPABASE_URL=https://xxx.supabase.co SUPABASE_SECRET_KEY=sb_secret_xxx \
-//            npm run db:admin -- mail@narel.com UnaClaveLarga "Nombre"
+//   Remoto:  npm run db:admin:remote -- mail@narel.com "Nombre"
+//            (usa el proyecto vinculado con `supabase link`; la contraseña se escribe
+//             oculta en la terminal, no queda en pantalla ni en el historial)
 //
-// La secret key solo se usa acá, en tu máquina. Nunca va al front ni a .env.local con NEXT_PUBLIC_.
+// La secret key solo se usa acá, en tu máquina, y no se muestra. Nunca va al front ni al repo.
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
-const [email, password, name] = process.argv.slice(2);
-if (!email || !password) {
-  console.error('Uso: npm run db:admin -- <email> <contraseña> ["Nombre"]');
+const args = process.argv.slice(2);
+const remote = args[0] === '--remote';
+if (remote) args.shift();
+
+const [email, ...rest] = args;
+let password = remote ? undefined : rest.shift();
+const name = rest.join(' ').trim() || undefined;
+
+if (!email || (!remote && !password)) {
+  console.error('Uso local:  npm run db:admin -- <email> <contraseña> ["Nombre"]');
+  console.error('Uso remoto: npm run db:admin:remote -- <email> ["Nombre"]');
   process.exit(1);
 }
-if (password.length < 8) {
-  console.error('La contraseña tiene que tener al menos 8 caracteres.');
-  process.exit(1);
+
+/** Lee una contraseña sin mostrarla (se ven asteriscos). */
+function askHidden(question) {
+  return new Promise((resolve) => {
+    const { stdin, stdout } = process;
+    stdout.write(question);
+    let value = '';
+    stdin.setRawMode?.(true);
+    stdin.resume();
+    stdin.setEncoding('utf8');
+    const onData = (ch) => {
+      if (ch === '\r' || ch === '\n' || ch === '\u0004') {
+        stdin.setRawMode?.(false);
+        stdin.pause();
+        stdin.off('data', onData);
+        stdout.write('\n');
+        resolve(value);
+      } else if (ch === '\u0003') {
+        stdout.write('\n');
+        process.exit(1);
+      } else if (ch === '\u007f' || ch === '\b') {
+        if (value.length) {
+          value = value.slice(0, -1);
+          stdout.write('\b \b');
+        }
+      } else {
+        value += ch;
+        stdout.write('*'.repeat(ch.length));
+      }
+    };
+    stdin.on('data', onData);
+  });
 }
 
 let url = process.env.SUPABASE_URL;
 let key = process.env.SUPABASE_SECRET_KEY;
-if (!url || !key) {
+
+if (remote && (!url || !key)) {
+  // proyecto vinculado: URL y secret key por la CLI (con tu login de `supabase login`)
+  let ref;
+  try {
+    ref = readFileSync('supabase/.temp/project-ref', 'utf8').trim();
+  } catch {
+    console.error('No hay proyecto vinculado. Corré primero: npx supabase link --project-ref <ref>');
+    process.exit(1);
+  }
+  const out = execSync(`npx supabase projects api-keys --remote=${ref} --reveal --output-format json`, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  const keys = JSON.parse(out.slice(out.indexOf('{'))).keys ?? [];
+  url = `https://${ref}.supabase.co`;
+  key = keys.find((k) => k.type === 'secret')?.api_key;
+  if (!key || key.includes('·')) {
+    console.error('No pude leer la secret key del proyecto. ¿Hiciste npx supabase login con la cuenta del proyecto?');
+    process.exit(1);
+  }
+} else if (!url || !key) {
   // local: leer de `supabase status`
   const env = Object.fromEntries(
     execSync('npx supabase status -o env', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
@@ -36,6 +96,19 @@ if (!url || !key) {
     console.error('No encontré Supabase local. ¿Corriste npm run db:start? (o pasá SUPABASE_URL y SUPABASE_SECRET_KEY)');
     process.exit(1);
   }
+}
+
+if (!password) {
+  password = await askHidden(`Contraseña para ${email} (mínimo 8 caracteres): `);
+  const again = await askHidden('Repetila: ');
+  if (password !== again) {
+    console.error('Las contraseñas no coinciden.');
+    process.exit(1);
+  }
+}
+if (password.length < 8) {
+  console.error('La contraseña tiene que tener al menos 8 caracteres.');
+  process.exit(1);
 }
 
 const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -70,6 +143,6 @@ const { error } = await supabase
   .from('profiles')
   .update({ role: 'admin', active: true, ...(name ? { name } : {}) })
   .eq('id', user.id);
-if (error) throw error;
+if (error) throw new Error(`No se pudo dar el rol admin: ${error.message}. ¿Ya se aplicaron las migraciones en ese proyecto?`);
 
 console.log(`✔ ${email} es admin en ${url}`);

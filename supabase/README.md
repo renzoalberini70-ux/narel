@@ -23,29 +23,28 @@ Studio local: http://127.0.0.1:55323 · mails de Auth (invitaciones, reset de cl
 
 Los puertos locales son **553xx** (API `55321`, DB `55322`, Studio `55323`) para no chocar con otros proyectos.
 
-## Conectar con el proyecto remoto
+## Proyecto real (producción)
+
+- Proyecto **NAREL**, ref `molcrxevwbpwargjynob`, región **São Paulo** (`sa-east-1`).
+- URL de la API: `https://molcrxevwbpwargjynob.supabase.co` · la publishable key está en Project Settings → API Keys.
+- Ya tiene aplicadas todas las migraciones y el seed, y el registro público apagado.
 
 ```bash
-npx supabase login                       # con la cuenta de Supabase de NAREL
-npx supabase link --project-ref <ref>    # pide la contraseña de la base
-npm run db:push                          # aplica migraciones pendientes
-npx supabase db push --include-seed      # SOLO la primera vez, para cargar los productos
-npm run db:types:remote
+npx supabase login                                    # con la cuenta de Supabase de NAREL (una vez por compu)
+npx supabase link --project-ref molcrxevwbpwargjynob  # una vez por compu; pide la contraseña de la base
+npx supabase migration list --remote                  # qué migraciones faltan en producción
+npm run db:push                                       # aplica las migraciones nuevas (pide la contraseña de la base)
 ```
 
-En el dashboard: **Authentication → Sign In / Providers → desactivar "Allow new users to sign up"**.
+- Sin `--remote`, los comandos de la CLI apuntan a la base **local**.
+- **Nunca** volver a correr el seed en producción (`--include-seed`): ya se cargó y pisaría el catálogo.
+- Las migraciones ya aplicadas no se editan: cada cambio va en una migración nueva (`npx supabase migration new nombre`).
+- El registro público tiene que quedar apagado (Authentication → Sign In / Providers → "Allow new users to sign up").
 
-Admins del panel (crea el usuario o le cambia la clave, y le da el rol):
+Admins del panel en producción (crea el usuario o le cambia la clave, y le da el rol):
 
 ```bash
-# la secret key: Dashboard → Project Settings → API Keys. Solo en la terminal, nunca en el repo.
-SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY=sb_secret_xxx npm run db:admin -- mail@del-admin.com UnaClaveLarga "Nombre"
-```
-
-También se puede invitar desde **Authentication → Users → Invite user** y después darle el rol:
-
-```sql
-update public.profiles set role = 'admin' where email = 'mail@del-admin.com';
+npm run db:admin:remote -- mail@del-admin.com "Nombre"   # pide la contraseña oculta, dos veces
 ```
 
 Siempre tiene que quedar al menos un admin activo: la base no deja sacar el rol (ni desactivar) al último.

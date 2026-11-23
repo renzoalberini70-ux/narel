@@ -68,7 +68,7 @@ function LookbookDesktop() {
                 alt={s.label}
                 fill
                 sizes="40vh"
-                className="object-cover grayscale transition-[filter,transform] duration-700 ease-silk group-hover:scale-105 group-hover:grayscale-0"
+                className="object-cover transition-transform duration-700 ease-silk group-hover:scale-105"
               />
               <span className="absolute bottom-3 left-3 rounded-pill bg-void/80 px-3 py-1 font-grotesk text-micro uppercase">
                 {String(i + 1).padStart(2, '0')} — {s.label}
