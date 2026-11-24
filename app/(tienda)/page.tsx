@@ -6,6 +6,7 @@ import { Lookbook } from '@/components/home/Lookbook';
 import { Location } from '@/components/home/Location';
 import { Catalog } from '@/components/product/Catalog';
 import { InstagramFeed } from '@/components/home/InstagramFeed';
+import { Studio } from '@/components/home/Studio';
 import { getStorefront } from '@/lib/db';
 
 /** Las secciones se prenden / apagan desde el panel → Secciones. */
@@ -30,6 +31,8 @@ export default async function Home() {
       <Location />
       {/* 7. Instagram */}
       {home.instagram && <InstagramFeed />}
+      {/* 8. Tatuajes · Piercings · Barbería (mismo local) */}
+      <Studio />
     </>
   );
 }

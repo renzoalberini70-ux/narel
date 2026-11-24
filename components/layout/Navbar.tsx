@@ -10,6 +10,7 @@ import { lockScroll, scrollToSection } from '@/lib/scroll';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { useStore } from '@/lib/store-context';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
+import { FaqPanel } from '@/components/home/Faq';
 
 const LINKS = [
   { label: 'Sector 2x1', target: 'sector-2x1' },
@@ -30,6 +31,7 @@ export function Navbar() {
   useMotionValueEvent(scrollY, 'change', (y) => setSolid(y > 24));
 
   const [menu, setMenu] = useState(false);
+  const [faq, setFaq] = useState(false);
   const instagramUrl = useStore().settings.instagramUrl;
 
   const go = (target: string) => {
@@ -103,6 +105,18 @@ export function Navbar() {
         </Link>
 
         <div className="flex items-center gap-2 justify-self-end">
+        <button
+          type="button"
+          onClick={() => {
+            setMenu(false);
+            setFaq(true);
+          }}
+          aria-label="Preguntas frecuentes"
+          className="grid h-10 min-w-10 place-items-center rounded-pill border border-silver-800 px-0 font-grotesk text-label uppercase text-silver-200 transition-colors hover:border-bone hover:text-bone md:px-4"
+        >
+          <span className="hidden md:inline">Preguntas frecuentes</span>
+          <span className="font-brand text-base md:hidden" aria-hidden>?</span>
+        </button>
         <a
           href={instagramUrl}
           target="_blank"
@@ -155,7 +169,7 @@ export function Navbar() {
                       className="group flex w-full items-baseline gap-4 py-2 text-left"
                     >
                       <span className="font-mono text-[11px] text-silver-600">{String(i + 1).padStart(2, '0')}</span>
-                      <span className="text-chrome font-gothic text-5xl transition-transform duration-500 ease-silk group-active:translate-x-2">{l.label}</span>
+                      <span className="text-chrome font-brand uppercase text-4xl transition-transform duration-500 ease-silk group-active:translate-x-2">{l.label}</span>
                     </motion.button>
                   </li>
                 ))}
@@ -168,6 +182,15 @@ export function Navbar() {
               transition={{ duration: 0.5, delay: 0.45 }}
               className="flex items-center gap-3 border-t border-silver-900 pt-6"
             >
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  setFaq(true);
+                }}
+                className="rounded-pill border border-silver-700 px-4 py-3.5 font-grotesk text-label uppercase text-bone"
+              >
+                FAQ
+              </button>
               <button
                 onClick={() => {
                   setMenu(false);
@@ -190,6 +213,7 @@ export function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
+      <FaqPanel open={faq} onClose={() => setFaq(false)} />
     </div>
   );
 }

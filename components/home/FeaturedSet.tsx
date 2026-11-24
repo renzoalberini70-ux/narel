@@ -44,7 +44,7 @@ export function FeaturedSet() {
             <div className="scanlines absolute inset-0" />
           </Link>
           <Badges product={set} className="pointer-events-none absolute left-4 top-4" />
-          <span className="pointer-events-none absolute bottom-4 right-4 font-gothic text-6xl text-bone/80 md:text-7xl">✠</span>
+          <span className="pointer-events-none absolute bottom-4 right-4 font-brand uppercase text-6xl text-bone/80 md:text-7xl">✦</span>
         </motion.div>
 
         {/* copy */}
@@ -59,7 +59,7 @@ export function FeaturedSet() {
           </motion.p>
           <h2 id="conjunto-title" className="mt-3 overflow-hidden">
             <motion.span
-              className="text-chrome text-chrome--animated block font-gothic text-giant"
+              className="text-chrome text-chrome--animated block font-brand uppercase text-giant"
               initial={{ y: '110%' }}
               whileInView={{ y: '0%' }}
               viewport={{ once: true }}

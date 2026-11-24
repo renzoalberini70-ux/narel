@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { Space_Grotesk, Syncopate, UnifrakturMaguntia } from 'next/font/google';
+import { Russo_One, Space_Grotesk, Syncopate } from 'next/font/google';
 import './globals.css';
 
-const gothic = UnifrakturMaguntia({ weight: '400', subsets: ['latin'], variable: '--font-gothic', display: 'swap' });
+// Letra de marca (títulos de la tienda): angular, tipo wordmark NAREL
+const brand = Russo_One({ weight: '400', subsets: ['latin'], variable: '--font-brand', display: 'swap' });
 const sync = Syncopate({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-sync', display: 'swap' });
 const grotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-grotesk', display: 'swap' });
 
@@ -17,7 +18,7 @@ export const viewport: Viewport = { themeColor: '#000000' };
 /** Raíz común: fuentes y detección de equipos lentos. La tienda y el panel tienen su propio layout. */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-AR" className={`${gothic.variable} ${sync.variable} ${grotesk.variable}`} suppressHydrationWarning>
+    <html lang="es-AR" className={`${brand.variable} ${sync.variable} ${grotesk.variable}`} suppressHydrationWarning>
       <head>
         {/* detecta equipos de pocos recursos antes de pintar → activa el modo liviano */}
         <script

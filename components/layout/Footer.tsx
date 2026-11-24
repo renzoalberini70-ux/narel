@@ -41,9 +41,8 @@ export async function Footer() {
           <FooterPayShip />
         </div>
       </div>
-      <p aria-hidden className="text-chrome pointer-events-none -mb-[0.18em] select-none text-center font-gothic text-mega opacity-20">
-        Narel
-      </p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img aria-hidden src="/brand/narel-wordmark.png" alt="" loading="lazy" decoding="async" className="pointer-events-none mx-auto -mb-2 block w-[92%] max-w-[1300px] select-none opacity-15" />
     </footer>
   );
 }

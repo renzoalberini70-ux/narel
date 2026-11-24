@@ -139,9 +139,19 @@ export function Banner2x1() {
 
             <h1 className="mt-4">
               <Line delay={0.8}>
-                <span className="text-chrome text-chrome--animated block font-gothic text-[clamp(4.5rem,11vw,10rem)] leading-[0.85]">
-                  Narel
-                </span>
+                {/* wordmark NAREL (cromo) */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/brand/narel-wordmark-960.png"
+                  srcSet="/brand/narel-wordmark-960.png 960w, /brand/narel-wordmark.png 1908w"
+                  sizes="(min-width: 768px) 460px, 85vw"
+                  alt="Narel"
+                  width={1908}
+                  height={391}
+                  decoding="async"
+                  className="block h-auto w-[min(100%,460px)] select-none"
+                  draggable={false}
+                />
               </Line>
               <Line delay={0.92}>
                 <span className="mt-3 block font-sync text-[clamp(1.4rem,3.2vw,2.8rem)] font-bold uppercase leading-none">

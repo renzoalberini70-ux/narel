@@ -18,6 +18,23 @@ export const waLink = (text: string, number: string = WHATSAPP_NUMBER) => `https
 export const INSTAGRAM_URL = 'https://www.instagram.com/narel_local/';
 export const INSTAGRAM_HANDLE = '@narel_local';
 
+/** Local físico (lo usan la sección Estudio y las preguntas frecuentes). */
+export const STORE_ADDRESS = 'San Martín 2029, local 1';
+export const STORE_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('San Martín 2029, Santa Fe, Argentina');
+
+/** Estudio de tatuajes y piercings + barbería (mismo local). */
+export const TATTOO_INSTAGRAM_URL = 'https://www.instagram.com/malditoduendesf/';
+export const TATTOO_INSTAGRAM_HANDLE = '@malditoduendesf';
+export const BARBER_INSTAGRAM_URL = 'https://www.instagram.com/narel_barber/';
+export const BARBER_INSTAGRAM_HANDLE = '@narel_barber';
+
+/** WhatsApp para turnos (formato internacional, con el 9 de celular). */
+export const TATTOO_WHATSAPP = '5493424782470';
+export const TATTOO_WHATSAPP_DISPLAY = '+54 342 478-2470';
+export const BARBER_WHATSAPP = '5493425285118';
+export const BARBER_WHATSAPP_DISPLAY = '+54 342 528-5118';
+export const waLinkTo = (number: string, text: string) => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+
 /** Envío gratis desde este monto (después de descuentos). */
 export const FREE_SHIPPING_FROM = 100000;
 export const MAX_INSTALLMENTS = 3;

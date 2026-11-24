@@ -31,7 +31,7 @@ function LookbookMobile() {
   return (
     <div className="py-16 md:hidden">
       <div className="mb-6 flex items-end justify-between px-4">
-        <h2 className="font-gothic text-5xl text-silver-300">Lookbook</h2>
+        <h2 className="font-brand uppercase text-5xl text-silver-300">Lookbook</h2>
         <span className="font-grotesk text-micro uppercase text-silver-500">Deslizá →</span>
       </div>
       <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -56,7 +56,7 @@ function LookbookDesktop() {
   return (
     <div ref={ref} className="relative hidden h-[260vh] md:block">
       <div className="sticky top-[var(--header-h)] flex h-[calc(100vh-var(--header-h))] flex-col justify-center overflow-hidden">
-        <h2 className="mb-8 px-8 font-gothic text-7xl text-silver-300">Lookbook</h2>
+        <h2 className="mb-8 px-8 font-brand uppercase text-7xl text-silver-300">Lookbook</h2>
         <motion.ul style={{ x }} className="flex gap-6 pl-8">
           {SHOTS.map((s, i) => (
             <li

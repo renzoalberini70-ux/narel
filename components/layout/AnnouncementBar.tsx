@@ -14,7 +14,7 @@ export async function AnnouncementBar() {
             {row.map((m, i) => (
               <li key={i} className="flex items-center gap-6 px-6 font-grotesk text-micro uppercase text-silver-200">
                 <span>{m}</span>
-                <span className="text-chrome font-gothic text-sm normal-case tracking-normal">✠</span>
+                <span className="text-chrome font-brand uppercase text-sm normal-case tracking-normal">✦</span>
               </li>
             ))}
           </ul>

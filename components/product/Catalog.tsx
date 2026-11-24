@@ -52,7 +52,7 @@ export function Catalog() {
         <Reveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="font-grotesk text-micro uppercase text-silver-500">Drop actual — {PRODUCTS.length} piezas</p>
-            <h2 id="catalogo-title" className="text-chrome mt-2 font-gothic text-giant">
+            <h2 id="catalogo-title" className="text-chrome mt-2 font-brand uppercase text-giant">
               Catálogo
             </h2>
           </div>
@@ -86,7 +86,7 @@ export function Catalog() {
 
           {items.length === 0 ? (
             <div className="mt-10 flex flex-col items-center gap-4 border border-dashed border-silver-800 py-20 text-center">
-              <p className="font-gothic text-5xl text-silver-400">Próximamente</p>
+              <p className="font-brand uppercase text-5xl text-silver-400">Próximamente</p>
               <p className="max-w-sm font-grotesk text-sm text-silver-400">Este combo se arma en el local o por WhatsApp. Escribinos y te mostramos modelos y talles.</p>
               <a href={wa('¡Hola Narel! Quiero armar un combo 2x1.')} target="_blank" rel="noopener noreferrer" className="rounded-pill bg-bone px-6 py-3 font-grotesk text-label font-bold uppercase text-void">
                 Armar por WhatsApp

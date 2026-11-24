@@ -35,8 +35,8 @@ module.exports = {
         },
       },
       fontFamily: {
-        // Gótico moderno: logos, headings, nombres de sección
-        gothic: ['var(--font-gothic)', 'UnifrakturMaguntia', 'Chomsky', 'serif'],
+        // Letra de marca: títulos, nombres de sección y números grandes de la tienda
+        brand: ['var(--font-brand)', 'Russo One', 'sans-serif'],
         // Futurista ancho: precios y números grandes
         sync: ['var(--font-sync)', 'Syncopate', 'sans-serif'],
         // Técnico: cuerpo, labels, UI
@@ -50,7 +50,7 @@ module.exports = {
         micro: ['10px', { lineHeight: '1.4', letterSpacing: '0.22em' }],
         label: ['12px', { lineHeight: '1.4', letterSpacing: '0.16em' }],
         mega: ['clamp(4rem, 14vw, 13rem)', { lineHeight: '0.85', letterSpacing: '-0.02em' }],
-        giant: ['clamp(2.75rem, 7vw, 6.5rem)', { lineHeight: '0.9', letterSpacing: '-0.01em' }],
+        giant: ['clamp(2.1rem, 5.6vw, 5.2rem)', { lineHeight: '0.95', letterSpacing: '0' }],
       },
       backgroundImage: {
         // Cromo: degradado de bandas duras para simular reflejo metálico

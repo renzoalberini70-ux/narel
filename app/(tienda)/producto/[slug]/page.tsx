@@ -31,7 +31,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
       {related.length + fill.length > 0 && (
         <section className="border-t border-silver-900 bg-ink py-16 md:py-24">
           <div className="mx-auto max-w-[1400px] px-4 md:px-8">
-            <h2 className="text-chrome mb-10 font-gothic text-5xl md:text-6xl">También te puede gustar</h2>
+            <h2 className="text-chrome mb-10 font-brand uppercase text-5xl md:text-6xl">También te puede gustar</h2>
             <div className="grid grid-cols-2 gap-x-3 gap-y-12 md:grid-cols-4 md:gap-x-5">
               {[...related, ...fill].map((p, i) => (
                 <ProductCard key={p.id} product={p} index={i} />

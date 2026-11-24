@@ -64,7 +64,7 @@ export function VideoDrop() {
             </span>
             <span className="block overflow-hidden">
               <motion.span
-                className="text-chrome text-chrome--animated block font-gothic text-giant"
+                className="text-chrome text-chrome--animated block font-brand uppercase text-giant"
                 initial={{ y: '110%' }}
                 animate={{ y: shown ? '0%' : '110%' }}
                 transition={{ duration: 1, ease: EASE_BRUTAL, delay: 0.1 }}

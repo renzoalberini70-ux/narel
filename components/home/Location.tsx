@@ -17,7 +17,7 @@ export function Location() {
     <section id="ubicacion" aria-label="Ubicación del local" className="border-t border-silver-900 bg-void px-4 py-16 md:px-8 md:py-24">
       <div className="mx-auto max-w-[1400px]">
         <div className="mb-8 flex items-end justify-between gap-4 md:mb-12">
-          <h2 className="font-gothic text-5xl text-silver-300 md:text-7xl">Ubicación</h2>
+          <h2 className="font-brand uppercase text-5xl text-silver-300 md:text-7xl">Ubicación</h2>
           <span className="pb-2 font-grotesk text-micro uppercase text-silver-500">Visitanos en el local</span>
         </div>
 
@@ -89,7 +89,7 @@ function StorePhoto() {
         <div className="absolute inset-px grid place-items-center bg-grid bg-grid-cell">
           <span aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,#000_85%)]" />
           <div className="relative text-center">
-            <p className="text-chrome font-gothic text-6xl md:text-7xl">Narel</p>
+            <p className="text-chrome font-brand uppercase text-6xl md:text-7xl">Narel</p>
             <p className="mt-3 font-grotesk text-micro uppercase text-silver-500">El local · {L.city}</p>
           </div>
         </div>

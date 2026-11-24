@@ -85,7 +85,7 @@ export function CartDrawer() {
             transition={{ duration: 0.6, ease: EASE_BRUTAL }}
           >
             <header className="flex items-center justify-between border-b border-silver-800 px-5 py-4">
-              <h2 className="text-chrome font-gothic text-3xl">Carrito</h2>
+              <h2 className="text-chrome font-brand uppercase text-3xl">Carrito</h2>
               <div className="flex items-center gap-4">
                 <span className="font-grotesk text-micro uppercase text-silver-400">{count} prendas</span>
                 <button onClick={() => setOpen(false)} aria-label="Cerrar carrito" className="font-grotesk text-2xl leading-none text-silver-300 hover:text-bone">
@@ -124,7 +124,7 @@ export function CartDrawer() {
               />
             ) : step === 'done' && done ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-                <p className="text-chrome font-gothic text-5xl">¡Listo!</p>
+                <p className="text-chrome font-brand uppercase text-5xl">¡Listo!</p>
                 <p className="font-grotesk text-sm text-silver-300">
                   Tu pedido <strong className="font-mono text-bone">#{done.code}</strong> quedó registrado. Mandanos el mensaje de WhatsApp y te respondemos con el pago.
                 </p>
@@ -140,7 +140,7 @@ export function CartDrawer() {
             <div className="flex-1 overflow-y-auto px-5">
               {lines.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-                  <p className="font-gothic text-4xl text-silver-500">Vacío</p>
+                  <p className="font-brand uppercase text-4xl text-silver-500">Vacío</p>
                   <p className="font-grotesk text-sm text-silver-400">Todavía no agregaste nada.</p>
                   <button onClick={() => setOpen(false)} className="rounded-pill border border-silver-600 px-5 py-2.5 font-grotesk text-label uppercase hover:bg-bone hover:text-void">
                     Seguir viendo

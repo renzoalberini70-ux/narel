@@ -50,7 +50,7 @@ export function PromoSector() {
           <h2 id="sector-2x1-title" className="leading-none">
             <span className="block overflow-hidden">
               <motion.span
-                className="block font-gothic text-5xl text-silver-200 md:text-7xl"
+                className="block font-brand uppercase text-5xl text-silver-200 md:text-7xl"
                 initial={{ y: '110%' }}
                 whileInView={{ y: '0%' }}
                 viewport={{ once: true }}
@@ -109,7 +109,7 @@ function PaymentRibbon() {
             {items.map((t, i) => (
               <li key={i} className="flex items-center gap-5 px-5 font-sync text-sm font-bold uppercase md:text-base">
                 {t}
-                <span className="font-gothic text-xl font-normal">✠</span>
+                <span className="font-brand uppercase text-xl font-normal">✦</span>
               </li>
             ))}
           </ul>
@@ -179,7 +179,7 @@ function PromoCard({
           <div className="relative z-10">
             <p className="font-grotesk text-label uppercase text-silver-300">{promo.kicker}</p>
             <h3 className="mt-2 flex items-baseline gap-3 leading-none">
-              <span className="text-chrome font-gothic text-7xl md:text-8xl">{promo.qty}</span>
+              <span className="text-chrome font-brand uppercase text-7xl md:text-8xl">{promo.qty}</span>
               <span className={`font-sync font-bold uppercase ${featured ? 'text-3xl md:text-5xl' : 'text-2xl md:text-3xl'}`}>
                 {promo.title}
               </span>
