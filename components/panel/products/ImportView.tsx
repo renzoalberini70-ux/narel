@@ -21,7 +21,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
   const { pending, exec } = useAction();
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
-  const [opts, setOpts] = useState<ImportOptions>({ mode: 'set', create: true, defaultCategory: categories[0]?.id ?? '' });
+  const [opts, setOpts] = useState<ImportOptions>({ mode: 'set', create: true, defaultCategory: '' });
   const [done, setDone] = useState('');
 
   const parsed = useMemo(() => {
@@ -103,13 +103,6 @@ export function ImportView({ products, categories }: { products: P[]; categories
             <input type="checkbox" checked={opts.create} onChange={(e) => setOpts({ ...opts, create: e.target.checked })} />
             <span>Crear los productos que no existen</span>
           </label>
-          {opts.create && (
-            <Field label="Categoría si la planilla no la dice">
-              <select value={opts.defaultCategory} onChange={(e) => setOpts({ ...opts, defaultCategory: e.target.value })} className={inputCls}>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-            </Field>
-          )}
           <div className="space-y-2 border-t border-edge pt-4">
             <button onClick={() => downloadText('planilla-modelo-narel.csv', '﻿' + TEMPLATE)} className={`${btn.small} w-full`}>Descargar planilla modelo</button>
             <button onClick={() => downloadText(`narel-stock-${new Date().toISOString().slice(0, 10)}.csv`, stockToCsv(products, categories))} className={`${btn.small} w-full`}>

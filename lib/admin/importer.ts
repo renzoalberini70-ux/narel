@@ -206,7 +206,12 @@ export function planImport(lines: ImportLine[], products: ProductLite[], categor
     if (!found) {
       if (!opts.create) return { ...base, status: 'error', message: 'No existe en la tienda (activá "crear productos nuevos")' };
       const cat = findCategory(categories, line.category) ?? categories.find((c) => c.id === opts.defaultCategory);
-      if (!cat) return { ...base, status: 'error', message: `Categoría desconocida: "${line.category ?? ''}"` };
+      if (!cat)
+        return {
+          ...base,
+          status: 'error',
+          message: line.category ? `Categoría desconocida: "${line.category}"` : 'Para crear un producto nuevo hace falta la categoría (columna Categoría)',
+        };
       if (!line.price) return { ...base, status: 'error', message: 'Para crear un producto nuevo hace falta el precio' };
       const changes = line.sizes.map(([size, q]) => ({ key: stockKey('Talle', size), size, before: 0, after: q }));
       return { ...base, status: 'create', categoryId: cat.id, changes, message: 'Se crea oculto hasta que le cargues fotos' };
