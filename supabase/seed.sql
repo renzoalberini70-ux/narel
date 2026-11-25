@@ -133,5 +133,7 @@ set featured_set_id  = (select id from public.products where slug = 'conjunto-cr
       {"id": "correo",   "label": "Correo Argentino", "price": 8500},
       {"id": "viacargo", "label": "Vía Cargo",        "price": 9500},
       {"id": "retiro",   "label": "Retiro en local",  "price": 0, "pickup": true}
-    ]'  -- TODO: precios reales de envío
+    ]', -- TODO: precios reales de envío
+    -- datos para transferir (privado: solo lo ve el panel). Confirmados por el local.
+    transfer_info    = E'Alias: NAREL.LOCAL\nCVU: 0000003100037207816075\nTitular: Olivares Wanda Magali (Mercado Pago)'
 where id;

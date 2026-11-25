@@ -351,6 +351,7 @@ export function shippingLogo(label: string): { src: string; bg: string } | null 
     .replace(/\s+/g, '');
   if (n.includes('correo')) return { src: '/envios/correo-argentino.png', bg: '#FFCE00' };
   if (n.includes('viacargo')) return { src: '/envios/via-cargo.png', bg: '#FFFFFF' };
+  if (n.includes('retiro')) return { src: '/envios/retiro-local.png', bg: '#E63A08' };
   return null;
 }
 

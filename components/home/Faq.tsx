@@ -20,8 +20,7 @@ type QA = { q: string; a: string; group: 'Tienda' | 'Envíos' | 'Estudio' };
 
 type FaqSettings = { freeShippingFrom: number; maxInstallments: number; transferDiscount: number };
 
-// TODO: revisar con el local las políticas de cambios y menores de edad.
-// Envío gratis, cuotas y descuento salen del panel → Ajustes.
+// Política de cambios confirmada por el local (nov 2026). Envío gratis, cuotas y descuento salen del panel → Ajustes.
 export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount }: FaqSettings): QA[] => [
   { group: 'Estudio', q: '¿Cómo pido turno para un piercing?', a: `Escribinos por WhatsApp al ${TATTOO_WHATSAPP_DISPLAY} o por Instagram a ${TATTOO_INSTAGRAM_HANDLE}. Coordinamos día y horario y te contamos qué joyas tenemos disponibles.` },
   { group: 'Estudio', q: '¿Cómo pido turno para tatuarme?', a: `Mandanos por WhatsApp (${TATTOO_WHATSAPP_DISPLAY}) o Instagram (${TATTOO_INSTAGRAM_HANDLE}) tu idea o referencia, la zona del cuerpo y el tamaño aproximado. Con eso te pasamos presupuesto y armamos la fecha.` },
@@ -34,7 +33,9 @@ export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount 
   { group: 'Tienda', q: '¿Qué medios de pago aceptan?', a: `Transferencia y efectivo con ${Math.round(transferDiscount * 100)}% OFF, Mercado Pago, tarjetas de crédito (hasta ${maxInstallments} cuotas sin interés), tarjetas de débito y Naranja X.` },
   { group: 'Tienda', q: '¿Cómo funciona el Sector 2x1?', a: 'Son combos de dos prendas a precio cerrado (2 Baggys, 2 Bermudas Baggys o 2 Boxys). Podés mezclar modelos y talles dentro del mismo combo. Aplica sólo abonando en efectivo o transferencia.' },
   { group: 'Tienda', q: '¿Cómo sé qué talle elegir?', a: 'Nuestras prendas tienen calce oversize. Si dudás, escribinos por WhatsApp con tu altura y el talle que usás normalmente y te recomendamos.' },
-  { group: 'Tienda', q: '¿Puedo cambiar una prenda?', a: 'Sí, dentro de los 30 días, con la prenda sin uso y con su etiqueta. Coordinamos el cambio por WhatsApp o en el local.' },
+  { group: 'Tienda', q: '¿Puedo cambiar una prenda?', a: 'Sí, hacemos cambios de talle. La prenda tiene que estar en excelentes condiciones: sin uso, sin lavar y con su etiqueta. Primero nos la enviás o la traés al local y, cuando la recibimos y la revisamos, te enviamos el talle nuevo. El envío del cambio lo paga el cliente. Coordinamos todo por WhatsApp.' },
+  { group: 'Tienda', q: '¿Qué pasa si mi prenda tiene una falla?', a: 'Escribinos por WhatsApp con una foto de la falla. Podés elegir el cambio por otra prenda igual o la devolución del dinero, y en ese caso el envío corre por nuestra cuenta.' },
+  { group: 'Tienda', q: '¿Las prendas del 2x1 tienen cambio?', a: 'No. Las prendas compradas en combos 2x1 o por mayor no tienen cambio de talle. Sí aplican el cambio por falla y el botón de arrepentimiento (10 días corridos desde que la recibís).' },
 ];
 
 function useFaqs() {

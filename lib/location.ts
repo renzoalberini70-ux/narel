@@ -7,16 +7,15 @@
 export type OpeningHours = { days: string; time: string };
 
 export const STORE_LOCATION = {
-  // TODO: completar con la dirección real (calle y número). Vacío = muestra solo la ciudad.
-  street: '',
+  street: 'San Martín 2029',
   city: 'Santa Fe',
   province: 'Santa Fe',
   /** Lo que se busca en Google Maps. Con la dirección real queda el pin justo en el local. */
-  mapsQuery: 'Santa Fe, Santa Fe, Argentina',
-  // TODO: horarios de ejemplo, reemplazar por los reales.
+  mapsQuery: 'San Martín 2029, Santa Fe, Argentina',
+  // Horarios confirmados por el local (checklist, nov 2026).
   hours: [
-    { days: 'Lunes a viernes', time: '9:30 – 13:00 · 17:00 – 21:00' },
-    { days: 'Sábados', time: '9:30 – 13:30 · 17:30 – 21:00' },
+    { days: 'Lunes a miércoles', time: '10:00 – 13:00 · 16:30 – 20:30' },
+    { days: 'Jueves a sábado', time: '10:00 – 20:30 · Corrido' },
     { days: 'Domingos', time: 'Cerrado' },
   ] as OpeningHours[],
   /** Foto de la fachada o el interior (ej: '/images/local.jpg'). Null = placeholder. */
