@@ -164,3 +164,11 @@ html[data-lite] .animate-scan {
     scroll-behavior: auto !important;
   }
 }
+
+/* Intro del logo (components/brand/LogoIntro.tsx): si el JS no llega a sacarla, se va sola */
+.intro-failsafe {
+  animation: intro-failsafe 0.6s ease-out 6s forwards;
+}
+@keyframes intro-failsafe {
+  to { opacity: 0; visibility: hidden; }
+}

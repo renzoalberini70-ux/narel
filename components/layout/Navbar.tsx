@@ -100,7 +100,8 @@ export function Navbar() {
           </span>
         </button>
 
-        <Link href="/" className="justify-self-center" aria-label="Narel — inicio">
+        {/* data-logo-slot: a donde vuela el logo de la intro; mientras dura (html[data-intro]) queda vacío */}
+        <Link href="/" data-logo-slot className="justify-self-center [html[data-intro]_&]:opacity-0" aria-label="Narel — inicio">
           <Logo3D size={54} />
         </Link>
 

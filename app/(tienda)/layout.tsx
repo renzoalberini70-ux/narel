@@ -8,6 +8,7 @@ import { SmoothScroll } from '@/components/ui/SmoothScroll';
 import { ScrollChrome } from '@/components/ui/ScrollChrome';
 import { StoreProvider } from '@/lib/store-context';
 import { getStorefront } from '@/lib/db';
+import { LogoIntro } from '@/components/brand/LogoIntro';
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const data = await getStorefront();
@@ -23,6 +24,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <OffscreenPauser />
           <SmoothScroll />
           <ScrollChrome />
+          <LogoIntro />
         </CartProvider>
       </StoreProvider>
     </div>
