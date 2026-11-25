@@ -26,6 +26,7 @@ import {
   type Settings,
   type Storefront,
 } from './store-types';
+import { STUDIO_FALLBACK, isStudioSection, type StudioPhotos } from './studio';
 
 type Client = SupabaseClient<Database>;
 
@@ -327,3 +328,28 @@ export function randomCode(len = 8) {
   const bytes = crypto.getRandomValues(new Uint8Array(len));
   return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
 }
+
+// ── book del estudio y la barbería ──────────────────────────
+
+async function loadStudioPhotos(sb: Client): Promise<StudioPhotos> {
+  const res = await sb.from('studio_photos').select('id, section, url, alt, position').order('position').order('created_at');
+  // si la tabla todavía no existe (base sin migrar), la web sigue mostrando las fotos de fábrica
+  if (res.error) {
+    console.error(`No se pudieron leer las fotos del estudio: ${res.error.message}`);
+    return STUDIO_FALLBACK;
+  }
+  const out: StudioPhotos = { estudio: [], barberia: [] };
+  for (const r of res.data ?? []) if (isStudioSection(r.section)) out[r.section].push({ id: r.id, url: r.url, alt: r.alt });
+  return out;
+}
+
+const cachedStudio = unstable_cache(() => loadStudioPhotos(publicClient()), ['narel-studio'], {
+  revalidate: STORE_REVALIDATE,
+  tags: [STORE_TAG],
+});
+
+/** Fotos del book para la tienda (cacheadas; el panel las invalida al guardar). */
+export const getStudioPhotos = cache(() => cachedStudio());
+
+/** Fotos del book con la sesión del admin, sin caché. Para el panel. */
+export const readStudioPhotos = () => loadStudioPhotos(createSessionClient());

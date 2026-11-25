@@ -25,6 +25,7 @@ import {
   type SizeGroupDef,
   type StockMap,
 } from '@/lib/store-types';
+import { isStudioSection, type StudioSection } from '@/lib/studio';
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -488,6 +489,49 @@ export async function setReturnStatus(id: string, status: ReturnStatus) {
 export async function saveReturnNote(id: string, note: string) {
   return run(async (sb) => {
     must(await sb.from('return_requests').update({ internal_note: str(note, 2000) }).eq('id', id));
+    return {};
+  });
+}
+
+// ── book del estudio y la barbería ──────────────────────────
+
+/** Agrega fotos (ya subidas al bucket) al final del book de esa sección. */
+export async function addStudioPhotos(section: StudioSection, urls: string[]) {
+  return run(async (sb) => {
+    if (!isStudioSection(section)) throw new Error('Sección inválida');
+    const valid = urls.filter(isMediaUrl).slice(0, 200);
+    if (valid.length === 0) throw new Error('No llegaron fotos');
+    const { data: last } = await sb.from('studio_photos').select('position').eq('section', section).order('position', { ascending: false }).limit(1).maybeSingle();
+    const start = (last?.position ?? -1) + 1;
+    must(await sb.from('studio_photos').insert(valid.map((url, i) => ({ section, url, position: start + i }))));
+    return {};
+  });
+}
+
+/** Borra la foto del book (y el archivo del bucket si se había subido desde el panel). */
+export async function deleteStudioPhoto(id: string) {
+  return run(async (sb) => {
+    const { data: photo } = await sb.from('studio_photos').select('url').eq('id', id).maybeSingle();
+    if (!photo) throw new Error('La foto ya no existe');
+    must(await sb.from('studio_photos').delete().eq('id', id));
+    const prefix = `${STORAGE_PREFIX}products/`;
+    if (photo.url.startsWith(prefix)) await sb.storage.from('products').remove([photo.url.slice(prefix.length)]);
+    return {};
+  });
+}
+
+/** Guarda el orden de las fotos de una sección (lista de ids, la primera es la que se ve primero). */
+export async function reorderStudioPhotos(section: StudioSection, ids: string[]) {
+  return run(async (sb) => {
+    if (!isStudioSection(section)) throw new Error('Sección inválida');
+    for (let i = 0; i < ids.length; i++) must(await sb.from('studio_photos').update({ position: i }).eq('id', ids[i]).eq('section', section));
+    return {};
+  });
+}
+
+export async function saveStudioPhotoAlt(id: string, alt: string) {
+  return run(async (sb) => {
+    must(await sb.from('studio_photos').update({ alt: str(alt, 200) }).eq('id', id));
     return {};
   });
 }

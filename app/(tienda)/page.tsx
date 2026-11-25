@@ -7,11 +7,11 @@ import { Location } from '@/components/home/Location';
 import { Catalog } from '@/components/product/Catalog';
 import { InstagramFeed } from '@/components/home/InstagramFeed';
 import { Studio } from '@/components/home/Studio';
-import { getStorefront } from '@/lib/db';
+import { getStorefront, getStudioPhotos } from '@/lib/db';
 
 /** Las secciones se prenden / apagan desde el panel → Secciones. */
 export default async function Home() {
-  const { home, promos } = await getStorefront();
+  const [{ home, promos }, studio] = await Promise.all([getStorefront(), getStudioPhotos()]);
   const hasPromos = promos.some((p) => p.visible);
   return (
     <>
@@ -31,8 +31,8 @@ export default async function Home() {
       <Location />
       {/* 7. Instagram */}
       {home.instagram && <InstagramFeed />}
-      {/* 8. Tatuajes · Piercings · Barbería (mismo local) */}
-      <Studio />
+      {/* 8. Tatuajes y piercings · Barbería (mismo local; fotos desde el panel → Fotos del estudio) */}
+      <Studio photos={studio} />
     </>
   );
 }
