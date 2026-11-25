@@ -4,19 +4,38 @@
  * Logo NL en 3D con CSS puro: capas del PNG apiladas en Z (espesor de metal) y giro continuo.
  * Optimizado para equipos flojos:
  *  - las capas internas usan un PNG ya oscurecido (cero `filter` recalculado por frame)
- *  - 7 capas en vez de 9 · `will-change: transform` para que gire en la GPU
+ *  - pocas capas en tamaños chicos · `will-change: transform` para que gire en la GPU
  *  - se pausa solo fuera de pantalla (OffscreenPauser)
+ *
+ * El espesor total es siempre el 8% del ancho: en grande se usan más capas (más juntas)
+ * para que el canto se vea macizo y no como contornos sueltos.
+ * `perspective` se puede escalar (la intro usa una proporcional al tamaño para verse igual que
+ * el logo de la navbar cuando se achica hasta su lugar).
  */
-export function Logo3D({ size = 48, depth = 7, speed = 7, className = '' }: { size?: number; depth?: number; speed?: number; className?: string }) {
+export function Logo3D({
+  size = 48,
+  depth,
+  speed = 5,
+  perspective = 600,
+  className = '',
+}: {
+  size?: number;
+  depth?: number;
+  speed?: number;
+  perspective?: number;
+  className?: string;
+}) {
   const base = size <= 80 ? '/brand/narel-mark-sm' : '/brand/narel-mark';
-  const step = size / 75;
-  const mid = (depth - 1) / 2;
+  const layers = depth ?? (size <= 80 ? 7 : Math.min(25, Math.round(size / 11)));
+  const thickness = size * 0.08;
+  const step = thickness / (layers - 1);
+  const mid = (layers - 1) / 2;
 
   return (
-    <span aria-hidden className={`relative inline-block shrink-0 [perspective:600px] ${className}`} style={{ width: size, height: size * 0.9 }}>
-      <span className="absolute inset-0 animate-logo-spin will-change-transform [transform-style:preserve-3d]" style={{ animationDuration: `${speed}s` }}>
-        {Array.from({ length: depth }, (_, i) => {
-          const front = i === depth - 1;
+    <span aria-hidden className={`relative inline-block shrink-0 ${className}`} style={{ width: size, height: size * 0.9, perspective }}>
+      <span data-logo-spin className="absolute inset-0 animate-logo-spin will-change-transform [transform-style:preserve-3d]" style={{ animationDuration: `${speed}s` }}>
+        {Array.from({ length: layers }, (_, i) => {
+          const front = i === layers - 1;
           const back = i === 0;
           const src = front || back ? `${base}.png` : `${base}-edge.png`;
           const sides = front ? [false] : back ? [true] : [false, true];

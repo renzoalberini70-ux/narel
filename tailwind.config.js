@@ -92,10 +92,12 @@ module.exports = {
           '20%,24%,55%': { opacity: '0.35' },
         },
         scan: { from: { transform: 'translateY(-100%)' }, to: { transform: 'translateY(100%)' } },
+        // giro tipo moneda: inclinación fija (sin cabeceo que cambie de golpe) y cada media vuelta
+        // arranca y frena suave, así se "lee" el logo de frente y de espaldas
         'logo-spin': {
-          '0%': { transform: 'rotateX(8deg) rotateY(0deg)' },
-          '50%': { transform: 'rotateX(-8deg) rotateY(180deg)' },
-          '100%': { transform: 'rotateX(8deg) rotateY(360deg)' },
+          '0%': { transform: 'rotateX(6deg) rotateY(0deg)', animationTimingFunction: 'cubic-bezier(0.55, 0, 0.25, 1)' },
+          '50%': { transform: 'rotateX(6deg) rotateY(180deg)', animationTimingFunction: 'cubic-bezier(0.55, 0, 0.25, 1)' },
+          '100%': { transform: 'rotateX(6deg) rotateY(360deg)' },
         },
         float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
         breathe: { '0%,100%': { transform: 'translateY(-50%) scale(1)', opacity: '0.7' }, '50%': { transform: 'translateY(-50%) scale(1.15)', opacity: '1' } },
@@ -109,7 +111,7 @@ module.exports = {
         sweep: 'sweep 3.2s cubic-bezier(0.22,1,0.36,1) infinite',
         flicker: 'flicker 4s linear infinite',
         scan: 'scan 7s linear infinite',
-        'logo-spin': 'logo-spin 7s linear infinite',
+        'logo-spin': 'logo-spin 5s linear infinite',
         float: 'float 3.5s ease-in-out infinite',
         breathe: 'breathe 6s ease-in-out infinite',
         beam: 'beam 11s linear infinite',
