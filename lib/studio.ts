@@ -1,0 +1,82 @@
+// ─────────────────────────────────────────────────────────────
+// Book de fotos del local: estudio (tatuajes y piercings) y barbería.
+// Datos fijos (textos, contactos) + lectura de las fotos que se suben desde el panel.
+// ─────────────────────────────────────────────────────────────
+import {
+  BARBER_INSTAGRAM_HANDLE,
+  BARBER_INSTAGRAM_URL,
+  BARBER_WHATSAPP,
+  BARBER_WHATSAPP_DISPLAY,
+  TATTOO_INSTAGRAM_HANDLE,
+  TATTOO_INSTAGRAM_URL,
+  TATTOO_WHATSAPP,
+  TATTOO_WHATSAPP_DISPLAY,
+} from './catalog';
+
+export type StudioSection = 'estudio' | 'barberia';
+export const STUDIO_SECTIONS: StudioSection[] = ['estudio', 'barberia'];
+export const isStudioSection = (v: unknown): v is StudioSection => v === 'estudio' || v === 'barberia';
+
+export type StudioPhoto = { id: string; url: string; alt: string };
+export type StudioPhotos = Record<StudioSection, StudioPhoto[]>;
+
+export type StudioInfo = {
+  /** Ruta de la página del book. */
+  href: string;
+  /** Nombre en el panel. */
+  panelLabel: string;
+  kicker: string;
+  title: string;
+  text: string;
+  igUrl: string;
+  igHandle: string;
+  wa: string;
+  waDisplay: string;
+  waText: string;
+};
+
+export const STUDIO_INFO: Record<StudioSection, StudioInfo> = {
+  estudio: {
+    href: '/estudio',
+    panelLabel: 'Tatuajes y piercings',
+    kicker: 'Estudio · Maldito Duende',
+    title: 'Tatuajes & Piercings',
+    text: 'Realismo, black & grey, lettering y color: diseños propios o a pedido, traenos tu idea y la armamos juntos. Piercings con material esterilizado y joyería de acero quirúrgico y titanio: hélix, lóbulo, septum, labret, ombligo y más. Sesiones con turno previo.',
+    igUrl: TATTOO_INSTAGRAM_URL,
+    igHandle: TATTOO_INSTAGRAM_HANDLE,
+    wa: TATTOO_WHATSAPP,
+    waDisplay: TATTOO_WHATSAPP_DISPLAY,
+    waText: '¡Hola! Quiero pedir un turno en el estudio (tatuaje / piercing).',
+  },
+  barberia: {
+    href: '/barberia',
+    panelLabel: 'Barbería',
+    kicker: 'Barbería · Peluquería',
+    title: 'Narel Barber',
+    text: 'Cortes, fades, diseños y barba. Atendemos con turno en el mismo local.',
+    igUrl: BARBER_INSTAGRAM_URL,
+    igHandle: BARBER_INSTAGRAM_HANDLE,
+    wa: BARBER_WHATSAPP,
+    waDisplay: BARBER_WHATSAPP_DISPLAY,
+    waText: '¡Hola! Quiero pedir un turno en la barbería.',
+  },
+};
+
+/** Fotos que trae la web de fábrica: se muestran si la base todavía no tiene la tabla. */
+export const STUDIO_FALLBACK: StudioPhotos = {
+  estudio: [
+    { id: 'f1', url: '/studio/tattoo-san-miguel.jpg', alt: 'Tatuaje de San Miguel Arcángel en el brazo' },
+    { id: 'f2', url: '/studio/tattoo-cuello-angel.jpg', alt: 'Tatuaje en el cuello: ángel rezando con lettering One Life One Chance' },
+    { id: 'f3', url: '/studio/tattoo-dragon.jpg', alt: 'Tatuaje de dragón en negro y rojo en el antebrazo' },
+    { id: 'f4', url: '/studio/piercing-septum-labios.jpg', alt: 'Piercings de septum y labios con spikes' },
+    { id: 'f5', url: '/studio/piercing-helix.jpg', alt: 'Hélix piercing con strass' },
+    { id: 'f6', url: '/studio/piercing-labret.jpg', alt: 'Labret para hélix o lóbulo, ópalo y strass' },
+    { id: 'f7', url: '/studio/piercing-ombligo-serpiente.jpg', alt: 'Piercing de ombligo con forma de serpiente y strass' },
+  ],
+  barberia: [
+    { id: 'b1', url: '/studio/barber-corte-1.jpg', alt: 'Corte con degradé bajo y diseño de líneas' },
+    { id: 'b2', url: '/studio/barber-corte-2.jpg', alt: 'Corte con textura de rulos arriba y degradé' },
+    { id: 'b3', url: '/studio/barber-corte-3.jpg', alt: 'Corte mod con nuca marcada' },
+    { id: 'b4', url: '/studio/barber-corte-4.jpg', alt: 'Corte con degradé y raya diseñada' },
+  ],
+};

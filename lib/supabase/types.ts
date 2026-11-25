@@ -321,6 +321,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"studio_photos": {
+                  Row: {
+                    "alt": string,"created_at": string,"id": string,"position": number,"section": string,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alt"?: string,"created_at"?: string,"id"?: string,"position"?: number,"section": string,"url": string
+                  }
+                  Update: {
+                    "alt"?: string,"created_at"?: string,"id"?: string,"position"?: number,"section"?: string,"url"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {

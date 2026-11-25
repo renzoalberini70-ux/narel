@@ -14,6 +14,7 @@ const NAV = [
   { href: '/panel/productos/nuevo', label: 'Nuevo producto' },
   { href: '/panel/importar', label: 'Importar stock' },
   { href: '/panel/fotos', label: 'Fotos masivas' },
+  { href: '/panel/estudio', label: 'Fotos del estudio' },
   { href: '/panel/secciones', label: 'Secciones' },
   { href: '/panel/arrepentimientos', label: 'Arrepentimientos', badge: 'returns' },
   { href: '/panel/configuracion', label: 'Configuración' },
