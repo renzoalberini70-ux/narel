@@ -19,7 +19,7 @@ export const STORE_LOCATION = {
     { days: 'Domingos', time: 'Cerrado' },
   ] as OpeningHours[],
   /** Foto de la fachada o el interior (ej: '/images/local.jpg'). Null = placeholder. */
-  photo: null as string | null,
+  photo: '/images/local-fachada.jpg' as string | null,
 };
 
 export const mapsEmbedUrl = (q: string) => `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=16&hl=es&output=embed`;

@@ -79,10 +79,10 @@ function StorePhoto() {
       {L.photo ? (
         <Image
           src={L.photo}
-          alt={`Local de Narel en ${L.city}`}
+          alt={`Fachada del local de Narel en ${L.street}, ${L.city}: Urban Clothing, Tattoo & Piercing y Barber`}
           fill
           sizes="(min-width: 768px) 50vw, 100vw"
-          className="object-cover transition-transform duration-700 ease-silk group-hover:scale-[1.03]"
+          className="object-cover object-[50%_22%] transition-transform duration-700 ease-silk group-hover:scale-[1.03]"
         />
       ) : (
         // placeholder hasta tener la foto real del local
@@ -95,6 +95,8 @@ function StorePhoto() {
         </div>
       )}
       <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen opacity-20 group-hover:animate-sweep" />
+      {/* filo cromado por encima de la foto (el de .chrome-border queda debajo de la imagen) */}
+      <span aria-hidden className="chrome-border pointer-events-none absolute inset-0 rounded-[inherit]" />
     </div>
   );
 }
