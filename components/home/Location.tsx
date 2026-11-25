@@ -80,7 +80,7 @@ export function Location() {
 
 function StorePhoto() {
   return (
-    <div className="chrome-border group relative aspect-[3/4] w-full overflow-hidden rounded-media bg-carbon">
+    <div className="chrome-border group relative aspect-[1600/1898] w-full overflow-hidden rounded-media bg-carbon">
       {L.photo ? (
         <Image
           src={L.photo}
