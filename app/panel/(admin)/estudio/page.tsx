@@ -1,9 +1,11 @@
+import { requireSuperadmin } from '@/lib/admin/session';
 import { readStudioPhotos } from '@/lib/db';
 import { PageHeader } from '@/components/panel/ui';
 import { StudioPhotosView } from '@/components/panel/StudioPhotosView';
 import { STUDIO_INFO, isStudioSection } from '@/lib/studio';
 
 export default async function EstudioPage({ searchParams }: { searchParams: { s?: string } }) {
+  await requireSuperadmin(); // solo superadmins: al dueño le da "no encontrado"
   const photos = await readStudioPhotos();
   const section = isStudioSection(searchParams.s) ? searchParams.s : 'estudio';
   return (

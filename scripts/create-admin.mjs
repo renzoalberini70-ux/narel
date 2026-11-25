@@ -1,6 +1,8 @@
 // Crea (o actualiza) un usuario admin del panel.
 //
 //   Local:   npm run db:admin -- mail@narel.com UnaClaveLarga "Nombre"
+//   Superadmin (ve todo el panel, invisible para el dueño): agregar --super
+//            npm run db:admin -- --super mail@narel.com UnaClaveLarga "Nombre"
 //            (toma URL y secret key de `supabase status`)
 //   Remoto:  npm run db:admin:remote -- mail@narel.com "Nombre"
 //            (usa el proyecto vinculado con `supabase link`; la contraseña se escribe
@@ -12,8 +14,12 @@ import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
 const args = process.argv.slice(2);
-const remote = args[0] === '--remote';
-if (remote) args.shift();
+const remote = args.includes('--remote');
+const asSuper = args.includes('--super');
+for (const flag of ['--remote', '--super']) {
+  const i = args.indexOf(flag);
+  if (i >= 0) args.splice(i, 1);
+}
 
 const [email, ...rest] = args;
 let password = remote ? undefined : rest.shift();
@@ -141,8 +147,9 @@ if (user) {
 
 const { error } = await supabase
   .from('profiles')
-  .update({ role: 'admin', active: true, ...(name ? { name } : {}) })
+  // sin --super no se toca is_super: volver a correrlo para cambiar la clave no le saca el nivel a nadie
+  .update({ role: 'admin', active: true, ...(asSuper ? { is_super: true } : {}), ...(name ? { name } : {}) })
   .eq('id', user.id);
 if (error) throw new Error(`No se pudo dar el rol admin: ${error.message}. ¿Ya se aplicaron las migraciones en ese proyecto?`);
 
-console.log(`✔ ${email} es admin en ${url}`);
+console.log(`✔ ${email} es ${asSuper ? "superadmin" : "admin"} en ${url}`);

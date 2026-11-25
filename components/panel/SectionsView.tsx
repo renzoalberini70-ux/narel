@@ -10,7 +10,8 @@ import { money } from './format';
 type Props = {
   categories: CategoryDef[];
   counts: Record<string, number>;
-  promos: PromoDef[];
+  /** Null para el dueño: los combos solo los edita un superadmin. */
+  promos: PromoDef[] | null;
 };
 
 export function SectionsView({ categories, counts, promos }: Props) {
@@ -18,7 +19,7 @@ export function SectionsView({ categories, counts, promos }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState({ label: '', sizes: '' });
   const [adding, setAdding] = useState(false);
-  const [pr, setPr] = useState(promos);
+  const [pr, setPr] = useState(promos ?? []);
 
   const startEdit = (c?: CategoryDef) => {
     setAdding(!c);
@@ -33,7 +34,7 @@ export function SectionsView({ categories, counts, promos }: Props) {
     }
   };
 
-  const promosDirty = JSON.stringify(pr) !== JSON.stringify(promos);
+  const promosDirty = JSON.stringify(pr) !== JSON.stringify(promos ?? []);
 
   const editor = (
     <div className="grid gap-4 bg-canvas p-4 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end">
@@ -80,34 +81,38 @@ export function SectionsView({ categories, counts, promos }: Props) {
         {adding && <li>{editor}</li>}
       </ul>
 
-      <SectionTitle>Sector 2x1 · combos</SectionTitle>
-      <p className="mb-4 font-grotesk text-[14px] text-dim">Precio cerrado por combo, solo efectivo / transferencia. A cada producto le indicás en su ficha a qué combo entra.</p>
-      <div className="space-y-3">
-        {pr.map((p, i) => {
-          const upd = (patch: Partial<PromoDef>) => setPr(pr.map((x, k) => (k === i ? { ...x, ...patch } : x)));
-          return (
-            <div key={p.id} className={cls('rounded-lg border border-edge bg-surface p-5', !p.visible && 'opacity-60')}>
-              <div className="mb-4 flex items-center justify-between">
-                <p className="font-display text-xl uppercase">{p.qty} {p.title} · {money(p.total)}</p>
-                <Toggle checked={p.visible} onChange={(v) => upd({ visible: v })} label={`Mostrar combo ${p.title}`} />
+      {promos && (
+        <>
+        <SectionTitle>Sector 2x1 · combos</SectionTitle>
+        <p className="mb-4 font-grotesk text-[14px] text-dim">Precio cerrado por combo, solo efectivo / transferencia. A cada producto le indicás en su ficha a qué combo entra.</p>
+        <div className="space-y-3">
+          {pr.map((p, i) => {
+            const upd = (patch: Partial<PromoDef>) => setPr(pr.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+            return (
+              <div key={p.id} className={cls('rounded-lg border border-edge bg-surface p-5', !p.visible && 'opacity-60')}>
+                <div className="mb-4 flex items-center justify-between">
+                  <p className="font-display text-xl uppercase">{p.qty} {p.title} · {money(p.total)}</p>
+                  <Toggle checked={p.visible} onChange={(v) => upd({ visible: v })} label={`Mostrar combo ${p.title}`} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-[1fr_1.5fr_90px_140px]">
+                  <Field label="Título"><input value={p.title} onChange={(e) => upd({ title: e.target.value })} className={inputCls} /></Field>
+                  <Field label="Bajada"><input value={p.kicker} onChange={(e) => upd({ kicker: e.target.value })} className={inputCls} /></Field>
+                  <Field label="Prendas"><input type="number" min={1} value={p.qty} onChange={(e) => upd({ qty: Number(e.target.value) || 1 })} className={inputCls} /></Field>
+                  <Field label="Precio combo"><input type="number" min={0} step={500} value={p.total} onChange={(e) => upd({ total: Number(e.target.value) || 0 })} className={inputCls} /></Field>
+                </div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-[1fr_1.5fr_90px_140px]">
-                <Field label="Título"><input value={p.title} onChange={(e) => upd({ title: e.target.value })} className={inputCls} /></Field>
-                <Field label="Bajada"><input value={p.kicker} onChange={(e) => upd({ kicker: e.target.value })} className={inputCls} /></Field>
-                <Field label="Prendas"><input type="number" min={1} value={p.qty} onChange={(e) => upd({ qty: Number(e.target.value) || 1 })} className={inputCls} /></Field>
-                <Field label="Precio combo"><input type="number" min={0} step={500} value={p.total} onChange={(e) => upd({ total: Number(e.target.value) || 0 })} className={inputCls} /></Field>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {promosDirty && (
-        <div className="mt-3 flex gap-3">
-          <button onClick={() => exec(() => savePromos(pr), 'Combos guardados')} disabled={pending} className={btn.primary}>Guardar combos</button>
-          <button onClick={() => setPr(promos)} className={btn.link}>Descartar</button>
+            );
+          })}
         </div>
+        {promosDirty && (
+          <div className="mt-3 flex gap-3">
+            <button onClick={() => exec(() => savePromos(pr), 'Combos guardados')} disabled={pending} className={btn.primary}>Guardar combos</button>
+            <button onClick={() => setPr(promos ?? [])} className={btn.link}>Descartar</button>
+          </div>
+        )}
+        <p className="mt-4 font-grotesk text-[13px] text-dim">Acordate de actualizar también los textos de la barra de anuncios en Configuración si cambiás precios.</p>
+        </>
       )}
-      <p className="mt-4 font-grotesk text-[13px] text-dim">Acordate de actualizar también los textos de la barra de anuncios en Configuración si cambiás precios.</p>
     </div>
   );
 }

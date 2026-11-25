@@ -229,14 +229,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "active": boolean,"created_at": string,"email": string,"id": string,"name": string | null,"role": Database["public"]['Enums']["user_role"],"updated_at": string
+                    "active": boolean,"created_at": string,"email": string,"id": string,"is_super": boolean,"name": string | null,"role": Database["public"]['Enums']["user_role"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"email": string,"id": string,"name"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "active"?: boolean,"created_at"?: string,"email": string,"id": string,"is_super"?: boolean,"name"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"email"?: string,"id"?: string,"name"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
+                    "active"?: boolean,"created_at"?: string,"email"?: string,"id"?: string,"is_super"?: boolean,"name"?: string | null,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -383,6 +383,9 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_superadmin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "order_change_status":
 { Args: { "p_extra"?: string,"p_order_id": string,"p_status": Database["public"]['Enums']["order_status"] }; Returns: undefined
                            },
@@ -410,6 +413,9 @@ isOneToOne: false
 { Args: { "p_len"?: number }; Returns: string
                            },
 "require_admin":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"require_superadmin":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "resolve_order_units":

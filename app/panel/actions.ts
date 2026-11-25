@@ -32,8 +32,10 @@ export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: 
 type Sb = Awaited<ReturnType<typeof requireAdmin>>['supabase'];
 
 /** Corre una acción del panel: verifica que sea admin, captura errores y refresca tienda + panel. */
-async function run<T extends object>(fn: (sb: Sb) => Promise<T>): Promise<ActionResult<T>> {
-  const { supabase } = await requireAdmin();
+async function run<T extends object>(fn: (sb: Sb) => Promise<T>, opts: { superOnly?: boolean } = {}): Promise<ActionResult<T>> {
+  const { supabase, isSuper } = await requireAdmin();
+  // mismo mensaje que la base: el dueño no tiene por qué enterarse de que hay otro nivel
+  if (opts.superOnly && !isSuper) return { ok: false, error: 'No autorizado' };
   try {
     const r = await fn(supabase);
     revalidateTag(STORE_TAG);
@@ -43,6 +45,9 @@ async function run<T extends object>(fn: (sb: Sb) => Promise<T>): Promise<Action
     return { ok: false, error: (e as Error).message || 'Algo salió mal' };
   }
 }
+
+/** Acciones de secciones que solo ven los superadmins. */
+const SUPER = { superOnly: true };
 
 /** Corta con el mensaje de la base (ya viene en castellano) si la operación falló. */
 function must<T>(res: { data: T; error: { message: string } | null }): T {
@@ -378,7 +383,7 @@ export async function savePromos(promos: PromoDef[]) {
       );
     }
     return {};
-  });
+  }, SUPER);
 }
 
 // ── configuración ───────────────────────────────────────────
@@ -413,7 +418,7 @@ export async function saveSettings(input: Settings) {
         .eq('id', true),
     );
     return {};
-  });
+  }, SUPER);
 }
 
 // ── pedidos ─────────────────────────────────────────────────
@@ -483,14 +488,14 @@ export async function setReturnStatus(id: string, status: ReturnStatus) {
     if (!(status in RETURN_STATUS_LABEL)) throw new Error('Estado inválido');
     must(await sb.rpc('admin_set_return_status', { p_id: id, p_status: status }));
     return {};
-  });
+  }, SUPER);
 }
 
 export async function saveReturnNote(id: string, note: string) {
   return run(async (sb) => {
     must(await sb.from('return_requests').update({ internal_note: str(note, 2000) }).eq('id', id));
     return {};
-  });
+  }, SUPER);
 }
 
 // ── book del estudio y la barbería ──────────────────────────
@@ -505,7 +510,7 @@ export async function addStudioPhotos(section: StudioSection, urls: string[]) {
     const start = (last?.position ?? -1) + 1;
     must(await sb.from('studio_photos').insert(valid.map((url, i) => ({ section, url, position: start + i }))));
     return {};
-  });
+  }, SUPER);
 }
 
 /** Borra la foto del book (y el archivo del bucket si se había subido desde el panel). */
@@ -517,7 +522,7 @@ export async function deleteStudioPhoto(id: string) {
     const prefix = `${STORAGE_PREFIX}products/`;
     if (photo.url.startsWith(prefix)) await sb.storage.from('products').remove([photo.url.slice(prefix.length)]);
     return {};
-  });
+  }, SUPER);
 }
 
 /** Guarda el orden de las fotos de una sección (lista de ids, la primera es la que se ve primero). */
@@ -526,12 +531,12 @@ export async function reorderStudioPhotos(section: StudioSection, ids: string[])
     if (!isStudioSection(section)) throw new Error('Sección inválida');
     for (let i = 0; i < ids.length; i++) must(await sb.from('studio_photos').update({ position: i }).eq('id', ids[i]).eq('section', section));
     return {};
-  });
+  }, SUPER);
 }
 
 export async function saveStudioPhotoAlt(id: string, alt: string) {
   return run(async (sb) => {
     must(await sb.from('studio_photos').update({ alt: str(alt, 200) }).eq('id', id));
     return {};
-  });
+  }, SUPER);
 }

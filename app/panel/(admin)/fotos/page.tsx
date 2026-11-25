@@ -1,8 +1,10 @@
+import { requireSuperadmin } from '@/lib/admin/session';
 import { readDb } from '@/lib/db';
 import { PageHeader } from '@/components/panel/ui';
 import { BulkPhotos } from '@/components/panel/products/BulkPhotos';
 
 export default async function FotosPage() {
+  await requireSuperadmin(); // solo superadmins: al dueño le da "no encontrado"
   const db = await readDb();
   const products = db.products.map((p) => ({ id: p.id, name: p.name, variant: p.variant, images: p.images }));
   return (

@@ -1,4 +1,4 @@
--- Book del estudio / barbería: la tienda lee, solo el admin agrega, ordena o borra.
+-- Book del estudio / barbería: la tienda lee, solo el superadmin agrega, ordena o borra.
 -- Correr con: npm run db:test
 begin;
 select plan(8);
@@ -6,7 +6,8 @@ select plan(8);
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a4', 'admin-studio@test.local'),
   ('00000000-0000-0000-0000-0000000000b4', 'user-studio@test.local');
-update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000a4';
+-- el book lo edita un superadmin (ver 05_superadmins)
+update public.profiles set role = 'admin', is_super = true where id = '00000000-0000-0000-0000-0000000000a4';
 
 -- ── visitante ──
 set local role anon;

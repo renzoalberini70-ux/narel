@@ -13,11 +13,11 @@ const NAV = [
   { href: '/panel/productos', label: 'Productos y stock' },
   { href: '/panel/productos/nuevo', label: 'Nuevo producto' },
   { href: '/panel/importar', label: 'Importar stock' },
-  { href: '/panel/fotos', label: 'Fotos masivas' },
-  { href: '/panel/estudio', label: 'Fotos del estudio' },
+  { href: '/panel/fotos', label: 'Fotos masivas', super: true },
+  { href: '/panel/estudio', label: 'Fotos del estudio', super: true },
   { href: '/panel/secciones', label: 'Secciones' },
-  { href: '/panel/arrepentimientos', label: 'Arrepentimientos', badge: 'returns' },
-  { href: '/panel/configuracion', label: 'Configuración' },
+  { href: '/panel/arrepentimientos', label: 'Arrepentimientos', badge: 'returns', super: true },
+  { href: '/panel/configuracion', label: 'Configuración', super: true },
 ] as const;
 
 function isActive(path: string, href: string) {
@@ -26,14 +26,16 @@ function isActive(path: string, href: string) {
   return path === href || path.startsWith(`${href}/`);
 }
 
-export function Sidebar({ owner, counts }: { owner: string; counts: { orders: number; returns: number } }) {
+export function Sidebar({ owner, counts, isSuper }: { owner: string; counts: { orders: number; returns: number }; isSuper: boolean }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
+  // el dueño solo ve sus secciones (y la numeración sigue corrida, sin huecos)
+  const items = NAV.filter((item) => isSuper || !('super' in item));
 
   const nav = (
     <nav className="flex flex-col gap-0.5">
-      {NAV.map((item, i) => {
+      {items.map((item, i) => {
         const active = isActive(path, item.href);
         const n = 'badge' in item ? counts[item.badge] : 0;
         return (
@@ -60,7 +62,7 @@ export function Sidebar({ owner, counts }: { owner: string; counts: { orders: nu
       <a href="/" target="_blank" rel="noopener noreferrer" className="block text-silver-200 hover:text-fg">
         Ver la tienda ↗
       </a>
-      <p className="text-dim">Dueño · {owner}</p>
+      <p className="text-dim">{owner}</p>
       <form action={logout}>
         <button className="text-silver-400 underline decoration-silver-700 underline-offset-4 hover:text-fg">Cerrar sesión</button>
       </form>

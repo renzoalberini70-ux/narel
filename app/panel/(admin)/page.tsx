@@ -1,12 +1,14 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
 import { readDb, isPublished } from '@/lib/db';
+import { requireAdmin } from '@/lib/admin/session';
 import { ORDER_STATUS_LABEL, PAYMENT_LABEL, sellableStock, stockKey, totalStock } from '@/lib/store-types';
 import { Card, Empty, PageHeader, Pill, SectionTitle, StatCard, btn } from '@/components/panel/ui';
 import { fmtDateTime, money } from '@/components/panel/format';
 import { statusTone } from '@/components/panel/orders/status';
 
 export default async function ResumenPage() {
+  const { isSuper } = await requireAdmin();
   const db = await readDb();
   const { products, orders, returns, settings, categories } = db;
   const low = settings.lowStockThreshold;
@@ -72,9 +74,11 @@ export default async function ResumenPage() {
           <StatCard value={waiting.length} label="esperando pago" hint="todavía no descuentan stock" />
         </Link>
         <StatCard value={money(monthTotal)} label="vendido este mes" hint={`${monthOrders.length} pedidos · ${monthUnits} prendas`} />
-        <Link href="/panel/arrepentimientos" className="block hover:outline hover:outline-1 hover:outline-fg">
-          <StatCard value={pendingReturns.length} label="arrepentimientos" hint="pendientes de responder" tone={pendingReturns.length ? 'bad' : undefined} />
-        </Link>
+        {isSuper && (
+          <Link href="/panel/arrepentimientos" className="block hover:outline hover:outline-1 hover:outline-fg">
+            <StatCard value={pendingReturns.length} label="arrepentimientos" hint="pendientes de responder" tone={pendingReturns.length ? 'bad' : undefined} />
+          </Link>
+        )}
       </div>
 
       {noPhotos.length > 0 && (
@@ -82,7 +86,7 @@ export default async function ResumenPage() {
           <p className="font-grotesk text-[15px] text-amber-200">
             <strong>{noPhotos.length} producto{noPhotos.length === 1 ? '' : 's'} sin fotos</strong> — no aparecen en la tienda hasta que les cargues al menos una.
           </p>
-          <Link href="/panel/fotos" className={btn.small}>Subir fotos</Link>
+          <Link href={isSuper ? "/panel/fotos" : "/panel/productos"} className={btn.small}>Subir fotos</Link>
         </div>
       )}
 

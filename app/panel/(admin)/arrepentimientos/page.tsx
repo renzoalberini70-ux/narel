@@ -1,3 +1,4 @@
+import { requireSuperadmin } from '@/lib/admin/session';
 import Link from 'next/link';
 import { readDb } from '@/lib/db';
 import { RETURN_STATUS_LABEL, type ReturnStatus } from '@/lib/store-types';
@@ -7,6 +8,7 @@ import { ReturnCard } from '@/components/panel/ReturnCard';
 const TABS: (ReturnStatus | 'todos')[] = ['pendiente', 'en_proceso', 'resuelto', 'rechazado', 'todos'];
 
 export default async function ArrepentimientosPage({ searchParams }: { searchParams: { estado?: string } }) {
+  await requireSuperadmin(); // solo superadmins: al dueño le da "no encontrado"
   const db = await readDb();
   const estado = (TABS.includes(searchParams.estado as ReturnStatus) ? searchParams.estado : 'pendiente') as ReturnStatus | 'todos';
   const list = db.returns.filter((r) => estado === 'todos' || r.status === estado);

@@ -9,7 +9,9 @@ export const dynamic = 'force-dynamic';
  * Es una copia para tener a mano: Supabase además hace sus propios backups del proyecto.
  */
 export async function GET() {
-  if (!(await getAdmin())) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  // la copia está en Configuración: solo superadmins
+  const admin = await getAdmin();
+  if (!admin?.isSuper) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const db = await readDb();
   const date = new Date().toISOString().slice(0, 10);
   return new Response(JSON.stringify(db, null, 2), {
