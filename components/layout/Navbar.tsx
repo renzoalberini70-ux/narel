@@ -28,7 +28,17 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  useMotionValueEvent(scrollY, 'change', (y) => setSolid(y > 24));
+  // En el inicio el menú queda transparente mientras se ve el hero y se vuelve negro recién cuando el hero
+  // termina de pasar por debajo de la barra. En las demás páginas, apenas se scrollea un poco.
+  const calcSolid = (y: number) => {
+    const hero = pathname === '/' ? document.getElementById('inicio') : null;
+    if (!hero) return y > 24;
+    const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+    return hero.getBoundingClientRect().bottom <= headerBottom + 1;
+  };
+  useMotionValueEvent(scrollY, 'change', (y) => setSolid(calcSolid(y)));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setSolid(calcSolid(window.scrollY)), [pathname]);
 
   const [menu, setMenu] = useState(false);
   const [faq, setFaq] = useState(false);
