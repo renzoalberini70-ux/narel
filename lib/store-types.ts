@@ -121,6 +121,48 @@ export type Order = {
   /** true cuando el stock ya se descontó (al pasar a pagado). */
   stockApplied: boolean;
   history: OrderEvent[];
+  /** Pagos online (Mercado Pago), el más nuevo primero. */
+  payments: OrderPayment[];
+  paidAt: string | null;
+  /** Comprobante de transferencia que subió el cliente (link temporal, solo panel). */
+  receiptUrl?: string;
+};
+
+export type OrderPayment = {
+  providerId: string;
+  /** approved · pending · in_process · rejected · cancelled · refunded · charged_back… */
+  status: string;
+  statusDetail: string;
+  /** visa, master, naranja, rapipago, pagofacil, account_money… */
+  method: string;
+  /** credit_card, debit_card, ticket, account_money… */
+  type: string;
+  installments: number;
+  amount: number;
+  ticketUrl: string;
+  updatedAt: string;
+};
+
+export const MP_STATUS_LABEL: Record<string, string> = {
+  approved: 'Aprobado',
+  authorized: 'Autorizado',
+  pending: 'Pendiente',
+  in_process: 'En revisión',
+  in_mediation: 'En disputa',
+  rejected: 'Rechazado',
+  cancelled: 'Cancelado',
+  refunded: 'Devuelto',
+  charged_back: 'Contracargo',
+};
+
+export const MP_TYPE_LABEL: Record<string, string> = {
+  credit_card: 'Crédito',
+  debit_card: 'Débito',
+  prepaid_card: 'Prepaga',
+  ticket: 'Efectivo',
+  account_money: 'Dinero en cuenta',
+  digital_currency: 'Cuotas sin tarjeta',
+  bank_transfer: 'Transferencia',
 };
 
 // ── arrepentimientos (Res. 424/2020) ───────────────────────

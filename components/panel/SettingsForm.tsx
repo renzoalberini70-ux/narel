@@ -76,7 +76,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         <Field label="Instagram (usuario)">
           <input value={s.instagramHandle} onChange={txt('instagramHandle')} className={inputCls} />
         </Field>
-        <Field label="Datos para transferir" hint="Alias, CBU, titular. Se usan en el mensaje “Datos de pago” de cada pedido." className="sm:col-span-2">
+        <Field label="Datos para transferir" hint="Alias, CBU y titular. Se le muestran al cliente cuando elige pagar por transferencia (y van en el mensaje “Datos de pago”)." className="sm:col-span-2">
           <textarea value={s.transferInfo} onChange={txt('transferInfo')} rows={3} placeholder={'Alias: narel.local\nCBU: 0000000000000000000000\nTitular: ...'} className={inputCls} />
         </Field>
         <Field label="Nombre que aparece en el panel">

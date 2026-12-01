@@ -29,14 +29,17 @@ export default async function TerminosPage() {
 
       <LegalSection title="Cómo se hace un pedido">
         <p>
-          Al confirmar el carrito, el pedido queda registrado con un código y te contactamos por WhatsApp para coordinar el pago. El pedido se confirma cuando
-          recibimos el pago. Si una prenda se queda sin stock antes de eso, te avisamos y te devolvemos lo que hayas abonado.
+          El pedido se hace y se paga en la web: al confirmar el carrito queda registrado con un código y pasás a pagar. Con tarjeta, Mercado Pago o efectivo
+          (Pago Fácil / Rapipago) el pago se procesa en Mercado Pago y el pedido se confirma solo cuando se acredita. Por transferencia te mostramos los datos
+          bancarios y lo confirmamos cuando vemos el dinero acreditado. En la página de tu pedido podés seguir su estado. Si una prenda se queda sin stock antes de
+          confirmarlo, te avisamos y te devolvemos lo que hayas abonado.
         </p>
       </LegalSection>
 
       <LegalSection title="Medios de pago">
         <p>
-          Transferencia bancaria, efectivo en el local, Mercado Pago y tarjetas de débito y crédito (hasta {settings.maxInstallments} cuotas sin interés).
+          Tarjetas de crédito y débito (hasta {settings.maxInstallments} cuotas), Mercado Pago, efectivo en Pago Fácil o Rapipago y transferencia bancaria. Los
+          pagos con tarjeta los procesa Mercado Pago: nosotros no vemos ni guardamos los datos de tu tarjeta. El cupón de Pago Fácil / Rapipago vence a los 3 días.
         </p>
       </LegalSection>
 

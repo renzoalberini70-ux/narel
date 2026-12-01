@@ -15,6 +15,7 @@
     "db:lint": "supabase db lint --level warning",
     "db:admin": "node scripts/create-admin.mjs",
     "db:admin:remote": "node scripts/create-admin.mjs --remote",
+    "pay:key": "node scripts/payments-key.mjs",
     "db:push": "supabase db push --remote",
     "db:types": "supabase gen types typescript --local > lib/supabase/types.ts",
     "db:types:remote": "supabase gen types typescript --linked > lib/supabase/types.ts",

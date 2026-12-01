@@ -9,12 +9,13 @@ import { ScrollChrome } from '@/components/ui/ScrollChrome';
 import { StoreProvider } from '@/lib/store-context';
 import { getStorefront } from '@/lib/db';
 import { LogoIntro } from '@/components/brand/LogoIntro';
+import { onlinePaymentsReady } from '@/lib/payments/gateway';
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const data = await getStorefront();
   return (
     <div className="grain">
-      <StoreProvider data={data}>
+      <StoreProvider data={data} onlinePayments={onlinePaymentsReady()}>
         <CartProvider>
           <Header />
           {children}

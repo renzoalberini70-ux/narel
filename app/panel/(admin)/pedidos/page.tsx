@@ -34,7 +34,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: { es
     <>
       <PageHeader
         title="Pedidos"
-        subtitle="Los pedidos del carrito de la web entran solos en “Esperando pago”. Al marcarlos como pagados se descuenta el stock; si los cancelás, vuelve."
+        subtitle="Los pedidos de la web entran solos en “Esperando pago”. Los que se pagan con Mercado Pago pasan solos a “Para preparar”; las transferencias las marcás vos al ver el comprobante. Al pasar a pagado se descuenta el stock; si los cancelás, vuelve."
         actions={
           <>
             <RefreshButton />

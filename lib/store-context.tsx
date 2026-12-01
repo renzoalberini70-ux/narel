@@ -10,11 +10,13 @@ type StoreCtx = Storefront & {
   gridProducts: Product[];
   /** Link de WhatsApp con el número configurado en el panel. */
   wa: (text: string) => string;
+  /** true si se puede pagar online (Mercado Pago configurado en el servidor). */
+  onlinePayments: boolean;
 };
 
 const Ctx = createContext<StoreCtx | null>(null);
 
-export function StoreProvider({ data, children }: { data: Storefront; children: React.ReactNode }) {
+export function StoreProvider({ data, onlinePayments = false, children }: { data: Storefront; onlinePayments?: boolean; children: React.ReactNode }) {
   const value = useMemo<StoreCtx>(() => {
     const byId = new Map(data.products.map((p) => [p.id, p]));
     const dropId = data.home.videoDrop ? data.home.videoDropId : null;
@@ -23,8 +25,9 @@ export function StoreProvider({ data, children }: { data: Storefront; children: 
       getById: (id) => byId.get(id),
       gridProducts: data.products.filter((p) => p.id !== dropId),
       wa: (text) => waLink(text, data.settings.whatsappNumber),
+      onlinePayments,
     };
-  }, [data]);
+  }, [data, onlinePayments]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

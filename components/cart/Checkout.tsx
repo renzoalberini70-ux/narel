@@ -5,12 +5,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useCart } from '@/lib/cart';
 import { discountLabel, formatARS } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
-import { DISCOUNTED_PAYMENTS, PAYMENT_LABEL, type PaymentMethodId } from '@/lib/store-types';
+import { DISCOUNTED_PAYMENTS, type PaymentMethodId } from '@/lib/store-types';
 
 /**
  * CHECKOUT del carrito: datos del cliente, envío y medio de pago.
- * La base registra el pedido (precios, descuento y envío los calcula ella) y recién
- * ahí se abre WhatsApp con el resumen. Si falla (ej. un talle se agotó), el cliente lo ve acá.
+ * La base registra el pedido (precios, descuento y envío los calcula ella) y el cliente sigue:
+ *  - tarjeta / Mercado Pago / efectivo (Pago Fácil, Rapipago) → checkout de Mercado Pago
+ *  - transferencia → /pedido/<código> con el alias / CBU y para subir el comprobante
+ * Si falla (ej. un talle se agotó), el cliente lo ve acá. WhatsApp queda solo para consultas.
  */
 
 type PayId = Exclude<PaymentMethodId, 'a_definir'>;
@@ -27,20 +29,18 @@ type Form = {
   zip: string;
   note: string;
 };
-type Summary = {
-  code: string;
-  subtotal: number;
-  discount: number;
-  shippingCost: number;
-  freeShipping: boolean;
-  total: number;
-  paymentMethod: PaymentMethodId;
-  shippingLabel: string;
-};
-
 const SAVED_KEY = 'narel-checkout-v1';
 const EMPTY: Form = { name: '', phone: '', email: '', dni: '', paymentMethod: '', methodId: '', address: '', city: '', province: '', zip: '', note: '' };
-const PAYS: PayId[] = ['transferencia', 'efectivo', 'mercadopago', 'tarjeta'];
+const PAYS: PayId[] = ['transferencia', 'efectivo', 'tarjeta', 'mercadopago'];
+/** Se cobran con Mercado Pago (necesitan el pago online configurado). */
+const ONLINE: PayId[] = ['efectivo', 'tarjeta', 'mercadopago'];
+
+const PAY_INFO: Record<PayId, { title: string; text: string }> = {
+  transferencia: { title: 'Transferencia bancaria', text: 'Al confirmar te mostramos el alias / CBU' },
+  efectivo: { title: 'Efectivo · Pago Fácil / Rapipago', text: 'Te damos un cupón para pagar en cualquier sucursal' },
+  tarjeta: { title: 'Tarjeta de crédito o débito', text: 'Visa, Mastercard, Amex, Naranja, Cabal y todas las demás' },
+  mercadopago: { title: 'Mercado Pago', text: 'Dinero en cuenta, tarjetas guardadas o Cuotas sin tarjeta' },
+};
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function newOrderCode() {
@@ -48,9 +48,9 @@ export function newOrderCode() {
   return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 }
 
-export function Checkout({ code, onBack, onDone }: { code: string; onBack: () => void; onDone: (waUrl: string, summary: Summary) => void }) {
+export function Checkout({ code, onBack, onDone }: { code: string; onBack: () => void; onDone: (next: string, external: boolean) => void }) {
   const { lines, subtotal, clear } = useCart();
-  const { settings, wa } = useStore();
+  const { settings, onlinePayments } = useStore();
   const [f, setF] = useState<Form>(EMPTY);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -89,9 +89,9 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
     if (!f.paymentMethod) return setError('Elegí cómo vas a pagar');
     if (!method) return setError('Elegí cómo te llega el pedido');
     if (needsAddress && (!f.address.trim() || !f.city.trim() || !f.province.trim())) return setError('Completá dirección, ciudad y provincia');
+    if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setError('Revisá el email');
+    if (ONLINE.includes(f.paymentMethod) && !onlinePayments) return setError('El pago online no está disponible ahora. Elegí transferencia.');
 
-    // se abre la pestaña ya (en el click) para que el navegador no la bloquee; la URL se pone al confirmar
-    const win = window.open('', '_blank');
     setSending(true);
     try {
       const res = await fetch('/api/pedidos', {
@@ -112,26 +112,24 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.order) throw new Error(data.error || 'No pudimos registrar el pedido. Probá de nuevo o escribinos por WhatsApp.');
-      const summary = data.order as Summary;
+      if (!res.ok || !data.order || !data.next) throw new Error(data.error || 'No pudimos registrar el pedido. Probá de nuevo en un momento.');
 
       try {
         const { note: _n, ...keep } = f;
         localStorage.setItem(SAVED_KEY, JSON.stringify(keep));
       } catch {}
 
-      const url = wa(orderMessage(summary, lines, f, method.pickup ? '' : addressText(f)));
-      if (win) win.location.href = url;
-      else window.location.href = url;
       clear();
-      onDone(url, summary);
+      onDone(String(data.next), !!data.external);
+      // si sale a Mercado Pago el botón queda en "Redirigiendo…" hasta que cambia la página
+      if (!data.external) setSending(false);
     } catch (err) {
-      win?.close();
       setError((err as Error).message);
-    } finally {
       setSending(false);
     }
   };
+
+  const online = !!f.paymentMethod && ONLINE.includes(f.paymentMethod);
 
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
@@ -142,9 +140,9 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
 
         <Group title="Tus datos">
           <Input label="Nombre y apellido" value={f.name} onChange={(v) => set({ name: v })} autoComplete="name" required />
-          <Input label="WhatsApp / teléfono" value={f.phone} onChange={(v) => set({ phone: v })} autoComplete="tel" inputMode="tel" placeholder="342 555-1234" required />
+          <Input label="Teléfono" value={f.phone} onChange={(v) => set({ phone: v })} autoComplete="tel" inputMode="tel" placeholder="342 555-1234" required />
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Email (opcional)" value={f.email} onChange={(v) => set({ email: v })} autoComplete="email" inputMode="email" />
+            <Input label="Email (para el comprobante)" value={f.email} onChange={(v) => set({ email: v })} autoComplete="email" inputMode="email" />
             <Input label="DNI (opcional)" value={f.dni} onChange={(v) => set({ dni: v })} inputMode="numeric" />
           </div>
         </Group>
@@ -172,18 +170,24 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
 
         <Group title="¿Cómo pagás?">
           <div className="grid gap-2">
-            {PAYS.map((p) => (
-              <Choice key={p} name="pago" checked={f.paymentMethod === p} onChange={() => set({ paymentMethod: p })}>
-                <span>{PAYMENT_LABEL[p]}</span>
-                <span className={DISCOUNTED_PAYMENTS.includes(p) ? 'font-bold text-bone' : 'text-silver-400'}>
-                  {DISCOUNTED_PAYMENTS.includes(p)
-                    ? discountLabel(settings.transferDiscount)
-                    : p === 'tarjeta' && settings.maxInstallments > 1
-                      ? `Hasta ${settings.maxInstallments} cuotas`
-                      : 'Precio de lista'}
-                </span>
-              </Choice>
-            ))}
+            {PAYS.map((p) => {
+              const off = ONLINE.includes(p) && !onlinePayments;
+              return (
+                <Choice key={p} name="pago" checked={f.paymentMethod === p} disabled={off} onChange={() => set({ paymentMethod: p })}>
+                  <span className="min-w-0">
+                    <span className="block">{PAY_INFO[p].title}</span>
+                    <span className="mt-0.5 block normal-case tracking-normal text-silver-500">{off ? 'No disponible por el momento' : PAY_INFO[p].text}</span>
+                  </span>
+                  <span className={`shrink-0 text-right ${off ? 'text-silver-700' : DISCOUNTED_PAYMENTS.includes(p) ? 'font-bold text-bone' : 'text-silver-400'}`}>
+                    {DISCOUNTED_PAYMENTS.includes(p)
+                      ? discountLabel(settings.transferDiscount)
+                      : settings.maxInstallments > 1
+                        ? `Hasta ${settings.maxInstallments} cuotas`
+                        : 'Precio de lista'}
+                  </span>
+                </Choice>
+              );
+            })}
           </div>
         </Group>
 
@@ -216,40 +220,35 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
           disabled={sending}
           className="mt-2 flex w-full items-center justify-center gap-3 rounded-pill bg-bone py-4 font-grotesk text-label font-bold uppercase text-void transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60"
         >
-          {sending ? 'Registrando pedido…' : 'Confirmar y enviar por WhatsApp'}
+          {sending ? (online ? 'Redirigiendo a Mercado Pago…' : 'Registrando pedido…') : online ? 'Ir a pagar' : 'Confirmar pedido'}
+          {!sending && <span aria-hidden>→</span>}
         </button>
-        <p className="text-center font-grotesk text-[10px] uppercase tracking-[0.14em] text-silver-600">
-          Te respondemos con el link de pago o los datos para transferir
+        <p className="flex items-center justify-center gap-1.5 text-center font-grotesk text-[10px] uppercase tracking-[0.14em] text-silver-600">
+          {online ? (
+            <>
+              <LockIcon className="h-3 w-3" /> Pago seguro con Mercado Pago · no guardamos datos de tarjetas
+            </>
+          ) : f.paymentMethod === 'transferencia' ? (
+            'Al confirmar te mostramos los datos para transferir'
+          ) : (
+            'Elegí cómo pagar para continuar'
+          )}
         </p>
       </footer>
     </form>
   );
 }
 
-// ── mensaje de WhatsApp ─────────────────────────────────────
-
-const addressText = (f: Form) => [f.address, f.city, f.province, f.zip && `CP ${f.zip}`].filter(Boolean).join(', ');
-
-function orderMessage(s: Summary, lines: ReturnType<typeof useCart>['lines'], f: Form, address: string) {
-  return [
-    `¡Hola Narel! Hice el pedido #${s.code}:`,
-    '',
-    ...lines.map((l) => `• ${l.qty}x ${l.product.name} (${l.product.variant}) — ${l.size}`),
-    '',
-    `Pago: ${PAYMENT_LABEL[s.paymentMethod]}`,
-    `Envío: ${s.shippingLabel}${address ? ` — ${address}` : ''}`,
-    '',
-    `Subtotal: ${formatARS(s.subtotal)}`,
-    ...(s.discount > 0 ? [`Descuento: −${formatARS(s.discount)}`] : []),
-    `Envío: ${s.shippingCost > 0 ? formatARS(s.shippingCost) : s.freeShipping ? 'gratis' : 'sin costo'}`,
-    `Total: ${formatARS(s.total)}`,
-    '',
-    `A nombre de ${f.name.trim()} · ${f.phone.trim()}`,
-    ...(f.note.trim() ? [`Nota: ${f.note.trim()}`] : []),
-  ].join('\n');
-}
-
 // ── piezas del formulario ───────────────────────────────────
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className} aria-hidden>
+      <rect x="5" y="11" width="14" height="10" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -279,14 +278,30 @@ function Input({
   );
 }
 
-function Choice({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {
+function Choice({
+  name,
+  checked,
+  disabled,
+  onChange,
+  children,
+}: {
+  name: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <label
-      className={`flex cursor-pointer items-center justify-between gap-3 border px-3 py-3 font-grotesk text-sm transition-colors ${
-        checked ? 'border-bone bg-graphite text-bone' : 'border-silver-800 text-silver-300 hover:border-silver-500'
+      className={`flex items-center justify-between gap-3 border px-3 py-3 font-grotesk text-sm transition-colors ${
+        disabled
+          ? 'cursor-not-allowed border-silver-900 text-silver-600'
+          : checked
+            ? 'cursor-pointer border-bone bg-graphite text-bone'
+            : 'cursor-pointer border-silver-800 text-silver-300 hover:border-silver-500'
       }`}
     >
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
+      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} className="sr-only" />
       <span aria-hidden className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${checked ? 'border-bone' : 'border-silver-600'}`}>
         {checked && <span className="h-2 w-2 rounded-full bg-bone" />}
       </span>

@@ -123,17 +123,51 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "code": string,"created_at": string,"customer_dni": string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_pct": number,"extra_discount": number,"id": string,"internal_note": string,"note": string,"origin": Database["public"]['Enums']["order_origin"],"payment_method": Database["public"]['Enums']["payment_method"],"shipping_address": string,"shipping_city": string,"shipping_cost": number,"shipping_method_id": string,"shipping_method_label": string,"shipping_pickup": boolean,"shipping_province": string,"shipping_zip": string,"status": Database["public"]['Enums']["order_status"],"stock_applied": boolean,"subtotal": number,"total": number,"tracking": string,"updated_at": string
+                    "code": string,"created_at": string,"customer_dni": string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_pct": number,"extra_discount": number,"id": string,"internal_note": string,"mp_preference_id": string,"note": string,"origin": Database["public"]['Enums']["order_origin"],"paid_at": string | null,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_at": string | null,"receipt_path": string,"shipping_address": string,"shipping_city": string,"shipping_cost": number,"shipping_method_id": string,"shipping_method_label": string,"shipping_pickup": boolean,"shipping_province": string,"shipping_zip": string,"status": Database["public"]['Enums']["order_status"],"stock_applied": boolean,"subtotal": number,"total": number,"tracking": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"created_at"?: string,"customer_dni"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_pct"?: number,"extra_discount"?: number,"id"?: string,"internal_note"?: string,"note"?: string,"origin"?: Database["public"]['Enums']["order_origin"],"payment_method"?: Database["public"]['Enums']["payment_method"],"shipping_address"?: string,"shipping_city"?: string,"shipping_cost"?: number,"shipping_method_id"?: string,"shipping_method_label"?: string,"shipping_pickup"?: boolean,"shipping_province"?: string,"shipping_zip"?: string,"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal"?: number,"total"?: number,"tracking"?: string,"updated_at"?: string
+                    "code": string,"created_at"?: string,"customer_dni"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_pct"?: number,"extra_discount"?: number,"id"?: string,"internal_note"?: string,"mp_preference_id"?: string,"note"?: string,"origin"?: Database["public"]['Enums']["order_origin"],"paid_at"?: string | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_at"?: string | null,"receipt_path"?: string,"shipping_address"?: string,"shipping_city"?: string,"shipping_cost"?: number,"shipping_method_id"?: string,"shipping_method_label"?: string,"shipping_pickup"?: boolean,"shipping_province"?: string,"shipping_zip"?: string,"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal"?: number,"total"?: number,"tracking"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"customer_dni"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_pct"?: number,"extra_discount"?: number,"id"?: string,"internal_note"?: string,"note"?: string,"origin"?: Database["public"]['Enums']["order_origin"],"payment_method"?: Database["public"]['Enums']["payment_method"],"shipping_address"?: string,"shipping_city"?: string,"shipping_cost"?: number,"shipping_method_id"?: string,"shipping_method_label"?: string,"shipping_pickup"?: boolean,"shipping_province"?: string,"shipping_zip"?: string,"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal"?: number,"total"?: number,"tracking"?: string,"updated_at"?: string
+                    "code"?: string,"created_at"?: string,"customer_dni"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_pct"?: number,"extra_discount"?: number,"id"?: string,"internal_note"?: string,"mp_preference_id"?: string,"note"?: string,"origin"?: Database["public"]['Enums']["order_origin"],"paid_at"?: string | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_at"?: string | null,"receipt_path"?: string,"shipping_address"?: string,"shipping_city"?: string,"shipping_cost"?: number,"shipping_method_id"?: string,"shipping_method_label"?: string,"shipping_pickup"?: boolean,"shipping_province"?: string,"shipping_zip"?: string,"status"?: Database["public"]['Enums']["order_status"],"stock_applied"?: boolean,"subtotal"?: number,"total"?: number,"tracking"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"payment_gateway_keys": {
+                  Row: {
+                    "id": boolean,"key_hash": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: boolean,"key_hash": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "id"?: boolean,"key_hash"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"payments": {
+                  Row: {
+                    "amount": number,"created_at": string,"id": string,"installments": number,"method": string,"order_id": string,"provider": string,"provider_id": string,"status": string,"status_detail": string,"ticket_url": string,"type": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount"?: number,"created_at"?: string,"id"?: string,"installments"?: number,"method"?: string,"order_id": string,"provider"?: string,"provider_id": string,"status": string,"status_detail"?: string,"ticket_url"?: string,"type"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string,"id"?: string,"installments"?: number,"method"?: string,"order_id"?: string,"provider"?: string,"provider_id"?: string,"status"?: string,"status_detail"?: string,"ticket_url"?: string,"type"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_order_id_fkey"
+      columns: ["order_id"]
+isOneToOne: false
+      referencedRelation: "orders"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"product_media": {
                   Row: {
@@ -374,11 +408,23 @@ isOneToOne: false
 "apply_stock_map":
 { Args: { "p_product_id": string,"p_stock": Json }; Returns: undefined
                            },
+"attach_transfer_receipt":
+{ Args: { "p_code": string,"p_path": string }; Returns: undefined
+                           },
 "create_return":
 { Args: { "p": Json }; Returns: string
                            },
 "create_web_order":
 { Args: { "p_code": string,"p_customer"?: Json,"p_items": Json }; Returns: Json
+                           },
+"gateway_order":
+{ Args: { "p_code": string,"p_key": string }; Returns: Json
+                           },
+"gateway_record_payment":
+{ Args: { "p": Json,"p_key": string }; Returns: string
+                           },
+"gateway_set_preference":
+{ Args: { "p_code": string,"p_key": string,"p_preference_id": string }; Returns: undefined
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -404,6 +450,9 @@ isOneToOne: false
 "order_status_label":
 { Args: { "p_status": Database["public"]['Enums']["order_status"] }; Returns: string
                            },
+"payment_status_label":
+{ Args: { "p_status": string }; Returns: string
+                           },
 "product_stock_targets":
 { Args: { "p_product_id": string }; Returns: {
               "group_label": string,"group_pos": number,"size": string,"size_pos": number,"stock": number,"variant_id": string
@@ -412,8 +461,14 @@ isOneToOne: false
 "random_code":
 { Args: { "p_len"?: number }; Returns: string
                            },
+"receipt_upload_allowed":
+{ Args: { "p_name": string }; Returns: boolean
+                           },
 "require_admin":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"require_gateway_key":
+{ Args: { "p_key": string }; Returns: undefined
                            },
 "require_superadmin":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -425,6 +480,9 @@ isOneToOne: false
                            },
 "transfer_price":
 { Args: { "p_discount": number,"p_price": number }; Returns: number
+                           },
+"web_order_status":
+{ Args: { "p_code": string }; Returns: Json
                            }
           }
           Enums: {

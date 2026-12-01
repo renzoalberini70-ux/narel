@@ -2,8 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  MP_STATUS_LABEL,
+  MP_TYPE_LABEL,
   ORDER_STATUS_LABEL,
   ORIGIN_LABEL,
   PAYMENT_LABEL,
@@ -24,6 +26,9 @@ export function OrderCard({ order: o, settings }: Props) {
   const [shipping, setShipping] = useState(false);
   const [tracking, setTracking] = useState(o.shipping.tracking);
   const [note, setNote] = useState(o.internalNote);
+  // dominio de la tienda para el link del pedido (recién en el navegador, para no romper la hidratación)
+  const [origin, setOrigin] = useState('');
+  useEffect(() => setOrigin(window.location.origin), []);
   const missingData = !o.customer.name || !o.customer.phone;
   const discount = o.subtotal - o.total - o.extraDiscount + o.shipping.cost;
   const firstName = o.customer.name.split(' ')[0] || '';
@@ -33,7 +38,9 @@ export function OrderCard({ order: o, settings }: Props) {
   const templates = [
     {
       label: 'Datos de pago',
-      text: `¡Hola ${firstName}! Gracias por tu pedido #${o.code} en Narel. El total es ${money(o.total)}.${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}\n\nCuando transfieras mandanos el comprobante por acá.`,
+      text: `¡Hola ${firstName}! Gracias por tu pedido #${o.code} en Narel. El total es ${money(o.total)}.${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}${
+        o.origin === 'web' ? `\n\nPodés ver el pedido y subir el comprobante acá: ${origin}/pedido/${o.code}` : '\n\nCuando transfieras mandanos el comprobante por acá.'
+      }`,
     },
     {
       label: 'Pago recibido',
@@ -106,6 +113,8 @@ export function OrderCard({ order: o, settings }: Props) {
           )}
 
           {o.note && <p className="mt-4 bg-canvas px-4 py-3 font-grotesk text-[14px] italic">“{o.note}”</p>}
+
+          <PaymentInfo order={o} />
         </div>
 
         {/* prendas */}
@@ -237,6 +246,50 @@ export function OrderCard({ order: o, settings }: Props) {
         </details>
       </footer>
     </article>
+  );
+}
+
+/** Cobro del pedido: pagos de Mercado Pago y comprobante de transferencia. */
+function PaymentInfo({ order: o }: { order: Order }) {
+  if (!o.payments.length && !o.receiptUrl) {
+    if (o.origin !== 'web' || o.status !== 'esperando_pago') return null;
+    return (
+      <p className="mt-4 border-l-2 border-edge pl-4 font-grotesk text-[13px] text-dim">
+        {o.paymentMethod === 'transferencia'
+          ? 'Todavía no subió el comprobante. Cuando veas la transferencia acreditada, marcalo pagado.'
+          : 'Todavía no completó el pago en Mercado Pago. Cuando se apruebe, el pedido pasa solo a “Para preparar”.'}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-4 space-y-2 border-l-2 border-edge pl-4 font-grotesk text-[14px]">
+      <p className="font-semibold">Cobro</p>
+      {o.receiptUrl && (
+        <p>
+          <a href={o.receiptUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-fg/30 underline-offset-4 hover:decoration-fg">
+            Ver comprobante de transferencia ↗
+          </a>
+          <span className="block text-[12px] text-dim">Revisá que la plata esté acreditada antes de marcarlo pagado.</span>
+        </p>
+      )}
+      {o.payments.map((p) => (
+        <div key={p.providerId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Pill tone={p.status === 'approved' ? 'dark' : 'neutral'}>{MP_STATUS_LABEL[p.status] ?? p.status}</Pill>
+          <span className="tabular-nums">{money(p.amount)}</span>
+          <span className="text-dim">
+            Mercado Pago · {[MP_TYPE_LABEL[p.type] ?? p.type, p.method, p.installments > 1 ? `${p.installments} cuotas` : ''].filter(Boolean).join(' · ')}
+          </span>
+          <a
+            href={`https://www.mercadopago.com.ar/activities?q=${p.providerId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-[12px] text-dim hover:text-fg hover:underline"
+          >
+            #{p.providerId} ↗
+          </a>
+        </div>
+      ))}
+    </div>
   );
 }
 

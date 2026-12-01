@@ -4,6 +4,7 @@ import Image from '@/components/ui/SmartImage';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { discountLabel, formatARS, MAX_QTY, transferPrice } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
@@ -12,19 +13,18 @@ import { lockScroll } from '@/lib/scroll';
 import { Checkout, newOrderCode } from './Checkout';
 
 /**
- * Carrito lateral → checkout (datos, envío y pago) → el pedido queda registrado en el panel
- * y se abre WhatsApp con el resumen. Si la tienda no tiene medios de envío configurados,
- * vuelve al modo simple: WhatsApp con el detalle y los dos totales.
+ * Carrito lateral → checkout (datos, envío y pago) → el pedido queda registrado en el panel y el
+ * cliente paga en la web (Mercado Pago o transferencia, ver Checkout). WhatsApp queda solo para consultas.
  */
 export function CartDrawer() {
   const { lines, count, subtotal, subtotalTransfer, open, setOpen, setQty, remove, notice, clearNotice } = useCart();
-  const { settings, wa } = useStore();
+  const { settings } = useStore();
+  const router = useRouter();
   const FREE_SHIPPING_FROM = settings.freeShippingFrom;
   const discount = settings.transferDiscount;
   // código del pedido: se genera al abrir el carrito y queda registrado en el panel al finalizar
   const [code, setCode] = useState('');
-  const [step, setStep] = useState<'cart' | 'checkout' | 'done'>('cart');
-  const [done, setDone] = useState<{ url: string; code: string } | null>(null);
+  const [step, setStep] = useState<'cart' | 'checkout'>('cart');
   useEffect(() => {
     if (!open) {
       clearNotice();
@@ -49,16 +49,6 @@ export function CartDrawer() {
       lockScroll(false);
     };
   }, [open, setOpen]);
-
-  const orderText = () =>
-    [
-      `¡Hola Narel! Quiero hacer este pedido${code ? ` (#${code})` : ''}:`,
-      '',
-      ...lines.map((l) => `• ${l.qty}x ${l.product.name} (${l.product.variant}) — ${l.size} — ${formatARS(l.product.price * l.qty)}`),
-      '',
-      `Total lista/tarjeta: ${formatARS(subtotal)}`,
-      `Total transferencia/efectivo: ${formatARS(subtotalTransfer)}`,
-    ].join('\n');
 
   return (
     <AnimatePresence>
@@ -104,7 +94,7 @@ export function CartDrawer() {
               </div>
             </div>
 
-            {notice && step !== 'done' && (
+            {notice && (
               <div role="status" className="flex items-start gap-3 border-b border-silver-800 bg-graphite px-5 py-3">
                 <p className="flex-1 font-grotesk text-xs text-bone">{notice}</p>
                 <button onClick={clearNotice} aria-label="Cerrar aviso" className="font-grotesk text-lg leading-none text-silver-400 hover:text-bone">
@@ -117,24 +107,15 @@ export function CartDrawer() {
               <Checkout
                 code={code}
                 onBack={() => setStep('cart')}
-                onDone={(url, s) => {
-                  setDone({ url, code: s.code });
-                  setStep('done');
+                onDone={(next, external) => {
+                  // Mercado Pago es otra web: se va la página entera. La transferencia sigue en /pedido/<código>.
+                  if (external) window.location.assign(next);
+                  else {
+                    router.push(next);
+                    setOpen(false);
+                  }
                 }}
               />
-            ) : step === 'done' && done ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-                <p className="text-chrome font-brand uppercase text-5xl">¡Listo!</p>
-                <p className="font-grotesk text-sm text-silver-300">
-                  Tu pedido <strong className="font-mono text-bone">#{done.code}</strong> quedó registrado. Mandanos el mensaje de WhatsApp y te respondemos con el pago.
-                </p>
-                <a href={done.url} target="_blank" rel="noopener noreferrer" className="rounded-pill bg-bone px-6 py-3 font-grotesk text-label font-bold uppercase text-void">
-                  Abrir WhatsApp
-                </a>
-                <button onClick={() => setOpen(false)} className="font-grotesk text-[11px] uppercase tracking-[0.16em] text-silver-400 hover:text-bone">
-                  Seguir viendo
-                </button>
-              </div>
             ) : (
             <>
             <div className="flex-1 overflow-y-auto px-5">
@@ -218,18 +199,12 @@ export function CartDrawer() {
                     Continuar con el pedido →
                   </button>
                 ) : (
-                  <a
-                    href={wa(orderText())}
-                    onClick={() => registerOrder(code, lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty })))}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex w-full items-center justify-center gap-3 rounded-pill bg-bone py-4 font-grotesk text-label font-bold uppercase text-void transition-transform hover:-translate-y-0.5"
-                  >
-                    Finalizar pedido por WhatsApp
-                  </a>
+                  <p className="border border-silver-800 px-3 py-3 text-center font-grotesk text-xs text-silver-400">
+                    Muy pronto vas a poder finalizar la compra acá.
+                  </p>
                 )}
                 <p className="text-center font-grotesk text-[10px] uppercase tracking-[0.14em] text-silver-600">
-                  Te respondemos con el link de pago o los datos para transferir
+                  Tarjetas · Mercado Pago · Transferencia · Pago Fácil / Rapipago
                 </p>
               </footer>
             )}
@@ -242,13 +217,3 @@ export function CartDrawer() {
   );
 }
 
-/** Modo simple (sin medios de envío configurados): registra el pedido sin frenar la apertura de WhatsApp. */
-function registerOrder(code: string, items: { productId: string; size: string; qty: number }[]) {
-  if (!code) return;
-  const body = JSON.stringify({ code, items });
-  try {
-    const blob = new Blob([body], { type: 'application/json' });
-    if (navigator.sendBeacon?.('/api/pedidos', blob)) return;
-  } catch {}
-  fetch('/api/pedidos', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
-}

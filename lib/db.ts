@@ -191,6 +191,20 @@ function toOrder(o: Row): Order {
     history: [...(o.events ?? [])]
       .sort((a: Row, b: Row) => b.id - a.id)
       .map((e: Row) => ({ at: e.created_at, text: e.text + who(e) })),
+    payments: [...(o.payments ?? [])]
+      .sort((a: Row, b: Row) => (a.updated_at < b.updated_at ? 1 : -1))
+      .map((p: Row) => ({
+        providerId: p.provider_id,
+        status: p.status,
+        statusDetail: p.status_detail,
+        method: p.method,
+        type: p.type,
+        installments: p.installments,
+        amount: num(p.amount),
+        ticketUrl: p.ticket_url,
+        updatedAt: p.updated_at,
+      })),
+    paidAt: o.paid_at ?? null,
   };
 }
 
@@ -256,7 +270,7 @@ export async function readDb(): Promise<Db> {
     loadCatalog(sb, true),
     sb
       .from('orders')
-      .select('*, items:order_items(*, units:order_item_units(group_label, size)), events:order_events(id, text, created_at, author:profiles(name, email))')
+      .select('*, items:order_items(*, units:order_item_units(group_label, size)), events:order_events(id, text, created_at, author:profiles(name, email)), payments(*)')
       .order('created_at', { ascending: false })
       .limit(5000),
     sb
@@ -265,10 +279,18 @@ export async function readDb(): Promise<Db> {
       .order('created_at', { ascending: false })
       .limit(5000),
   ]);
+  const orderRows = must<Row[]>(orders as never, 'los pedidos');
+  // comprobantes de transferencia: links temporales (el bucket es privado)
+  const receipts = orderRows.filter((o) => o.receipt_path).map((o) => o.receipt_path as string);
+  const signed = new Map<string, string>();
+  if (receipts.length) {
+    const { data } = await sb.storage.from('receipts').createSignedUrls(receipts, 60 * 60);
+    for (const s of data ?? []) if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
+  }
   return {
     version: 1,
     ...catalog,
-    orders: must<Row[]>(orders as never, 'los pedidos').map(toOrder),
+    orders: orderRows.map((o) => ({ ...toOrder(o), ...(signed.has(o.receipt_path) ? { receiptUrl: signed.get(o.receipt_path) } : {}) })),
     returns: must<Row[]>(returns as never, 'los arrepentimientos').map(toReturn),
   };
 }
@@ -306,10 +328,15 @@ export function buildStorefront(db: Omit<Db, 'orders' | 'returns' | 'version'>):
   };
 }
 
-/** Cliente sin sesión (rol anon): para la tienda pública y los formularios públicos. */
+/**
+ * Cliente sin sesión (rol anon): para la tienda pública, los formularios públicos y la pasarela de pago.
+ * Siempre lee en vivo (`no-store`): si no, Next guarda las respuestas en su caché de fetch y, por ejemplo,
+ * la página del pedido mostraría un estado de pago viejo. Lo que sí se cachea (la tienda) va por unstable_cache.
+ */
 export function publicClient(): Client {
   return createAnonClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
   });
 }
 
