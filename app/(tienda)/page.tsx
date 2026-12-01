@@ -1,5 +1,5 @@
 // Banner2x1 era el hero anterior: queda en components/home por si se vuelve a él
-import { HeroMonumental } from '@/components/home/HeroMonumental';
+import { HeroDuo } from '@/components/home/HeroDuo'; // antes: HeroMonumental (components/home/HeroMonumental.tsx)
 import { PromoSector } from '@/components/home/PromoSector';
 import { FeaturedSet } from '@/components/home/FeaturedSet';
 import { VideoDrop } from '@/components/home/VideoDrop';
@@ -17,7 +17,7 @@ export default async function Home() {
   return (
     <>
       {/* 1. Entrada: hero Monumental (foto + wordmark gigante). Se apaga desde el panel → Secciones */}
-      {home.banner && <HeroMonumental />}
+      {home.banner && <HeroDuo />}
       {/* 2. El llamador: combos (solo efectivo / transferencia) */}
       {home.promos && hasPromos && <PromoSector />}
       {/* 3. Drop destacado en video */}
