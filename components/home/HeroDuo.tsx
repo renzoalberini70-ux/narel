@@ -11,23 +11,26 @@ import { STORE_LOCATION } from '@/lib/location';
  * con NAREL, el texto y los botones centrados abajo (sobre el hueco entre los dos grupos de la foto).
  *
  * - La foto arranca debajo del menú: los textos que trae arriba (STREETWEAR CULTURE…) no quedan tapados por la barra.
- * - En la compu entra casi entera (es 16:9); en el celular va arriba, encuadrada en el grupo de buzos negros completo,
- *   y los textos quedan abajo sobre negro.
+ * - Compu / tablet: la panorámica (campana-*), entra casi entera (es 16:9).
+ * - Celular (< 640 px): otra foto, vertical (campana-movil-*), a pantalla completa; el navegador baja solo esa.
  * (Antes: dos fotos lado a lado, duo-izq / duo-der en public/images/hero.)
  */
 
-const SRC = (name: string, ext: 'avif' | 'webp') => [640, 960, 1280, 1672].map((w) => `/images/hero/${name}-${w}.${ext} ${w}w`).join(', ');
-// celular: recuadro casi cuadrado → la foto se ve a ~184% del ancho; horizontal: todo el ancho; tablet vertical: por el alto
-const SIZES = '(max-width: 639px) 184vw, (min-aspect-ratio: 1/1) 100vw, 178vh';
+const srcset = (name: string, widths: number[], ext: 'avif' | 'webp') => widths.map((w) => `/images/hero/${name}-${w}.${ext} ${w}w`).join(', ');
+const MOVIL = { name: 'campana-movil', widths: [480, 720, 941], media: '(max-width: 639px)', sizes: '100vw' };
+// horizontal: todo el ancho; tablet vertical: se ajusta por el alto (16:9 → ~178% del alto)
+const PC = { name: 'campana', widths: [640, 960, 1280, 1672], sizes: '(min-aspect-ratio: 1/1) 100vw, 178vh' };
 
-function Foto({ name, alt, className }: { name: string; alt: string; className: string }) {
+function Foto({ alt, className }: { alt: string; className: string }) {
   return (
     <picture className="absolute inset-0">
-      <source type="image/avif" srcSet={SRC(name, 'avif')} sizes={SIZES} />
-      <source type="image/webp" srcSet={SRC(name, 'webp')} sizes={SIZES} />
+      <source media={MOVIL.media} type="image/avif" srcSet={srcset(MOVIL.name, MOVIL.widths, 'avif')} sizes={MOVIL.sizes} />
+      <source media={MOVIL.media} type="image/webp" srcSet={srcset(MOVIL.name, MOVIL.widths, 'webp')} sizes={MOVIL.sizes} />
+      <source type="image/avif" srcSet={srcset(PC.name, PC.widths, 'avif')} sizes={PC.sizes} />
+      <source type="image/webp" srcSet={srcset(PC.name, PC.widths, 'webp')} sizes={PC.sizes} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/images/hero/${name}-1280.webp`}
+        src={`/images/hero/${PC.name}-1280.webp`}
         alt={alt}
         width={1672}
         height={941}
@@ -60,17 +63,13 @@ export function HeroDuo() {
       aria-label="Narel — urban clothing"
       className="hero-screen relative isolate -mt-[var(--nav-h)] overflow-hidden bg-void"
     >
-      {/* ── la foto, desde abajo del menú ──
-          celular: un recuadro casi cuadrado arriba con el grupo de buzos entero (los 5), fundido a negro,
-                   y los textos debajo (así no pisan caras ni se cortan cabezas a los costados).
-          compu / tablet: a todo el hero. */}
-      <div className="absolute inset-x-0 top-[var(--nav-h)] -z-20 h-[104vw] overflow-hidden sm:bottom-0 sm:h-auto">
+      {/* ── la foto, desde abajo del menú hasta el final del hero (vertical en el celular, panorámica en la compu) ── */}
+      <div className="absolute inset-x-0 bottom-0 top-[var(--nav-h)] -z-20 overflow-hidden">
         <Foto
-          name="campana"
           alt="Grupo con buzos negros con capucha y baggies negros bordados, y una pareja con baggies de jean gastado, en la calle un día de lluvia"
-          className="object-[6%_50%] sm:object-[30%_50%] lg:object-center"
+          // celular: anclada abajo, así en pantallas petisas (barra de Safari) se recorta el cielo y no las caras del grupo
+          className="object-[50%_100%] sm:object-[30%_50%] lg:object-center"
         />
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-b from-transparent to-void sm:hidden" />
       </div>
 
       {/* oscurecido: parejo sobre las dos fotos, más fuerte donde van los textos y fundido a negro abajo */}
