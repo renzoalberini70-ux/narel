@@ -58,9 +58,17 @@ export function Navbar() {
   useEffect(() => setMenu(false), [pathname]);
 
   return (
-    <div className={`h-[var(--nav-h)] border-b transition-colors duration-500 ${solid ? 'border-silver-800 bg-void/95' : 'border-transparent bg-void'}`}>
+    <div
+      className={`h-[var(--nav-h)] border-b transition-colors duration-500 ${
+        solid || menu
+          ? 'border-silver-800 bg-void/95'
+          : pathname === '/'
+            ? 'border-transparent bg-transparent' // inicio arriba de todo: el menú flota sobre la foto del hero
+            : 'border-transparent bg-void'
+      }`}
+    >
       {/* grilla de 3 columnas: links | logo 3D centrado | instagram + carrito */}
-      <nav className="mx-auto grid h-full max-w-[1400px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 md:px-8">
+      <nav className="mx-auto grid h-full max-w-[1920px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 md:px-8">
         <ul className="hidden items-center gap-1 justify-self-start lg:flex">
           {LINKS.map((l) => (
             <li key={l.target}>
@@ -102,7 +110,10 @@ export function Navbar() {
 
         {/* data-logo-slot: a donde vuela el logo de la intro; mientras dura (html[data-intro]) queda vacío */}
         <Link href="/" data-logo-slot className="justify-self-center [html[data-intro]_&]:opacity-0" aria-label="Narel — inicio">
-          <Logo3D size={54} />
+          {/* ~36 px de alto en el celular, ~47 px en la compu.
+              El chico lleva la perspectiva a escala del grande para que la intro aterrice igual en los dos */}
+          <Logo3D size={40} perspective={(600 * 40) / 52} className="md:hidden" />
+          <Logo3D size={52} className="hidden md:inline-block" />
         </Link>
 
         <div className="flex items-center gap-2 justify-self-end">
@@ -113,7 +124,8 @@ export function Navbar() {
             setFaq(true);
           }}
           aria-label="Preguntas frecuentes"
-          className="grid h-10 min-w-10 place-items-center rounded-pill border border-silver-800 px-0 font-grotesk text-label uppercase text-silver-200 transition-colors hover:border-bone hover:text-bone md:px-4"
+          // en el celular está dentro del menú hamburguesa: la barra queda menú · logo · carrito
+          className="hidden h-10 min-w-10 place-items-center rounded-pill md:grid border border-silver-800 px-0 font-grotesk text-label uppercase text-silver-200 transition-colors hover:border-bone hover:text-bone md:px-4"
         >
           <span className="hidden md:inline">Preguntas frecuentes</span>
           <span className="font-brand text-base md:hidden" aria-hidden>?</span>
@@ -123,7 +135,7 @@ export function Navbar() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Instagram de Narel"
-          className="grid h-10 w-10 place-items-center rounded-full border border-silver-800 text-silver-200 transition-colors hover:border-bone hover:text-bone"
+          className="hidden h-10 w-10 place-items-center rounded-full border border-silver-800 text-silver-200 transition-colors hover:border-bone hover:text-bone md:grid"
         >
           <InstagramIcon />
         </a>

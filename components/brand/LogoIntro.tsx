@@ -6,7 +6,7 @@ import { Logo3D } from './Logo3D';
 
 /** Tamaño del logo grande de la intro y del logo de la navbar (tiene que coincidir con Navbar). */
 const BIG = 280;
-const SLOT = 54;
+const SLOT = 52;
 /** La intro dura al menos esto (para que se vea) y como mucho esto (si la página tarda en cargar). */
 const MIN_MS = 1300;
 const MAX_MS = 3800;
@@ -28,7 +28,7 @@ function syncSpin(el: Element | null, ref: Element | null) {
  * vuela achicándose hasta su lugar en la navbar (que mientras tanto queda vacío: ver `data-intro`).
  *
  * Para que el relevo sea invisible, el logo grande es una copia exacta del de la navbar:
- *  - misma perspectiva a escala (600px a 54px ⇒ proporcional a 280px)
+ *  - misma perspectiva a escala (600px a 52px ⇒ proporcional a 280px)
  *  - mismo punto del giro (se sincroniza la animación CSS de la navbar con la de la intro)
  *  - no se esconde la barra de scroll (sacarla / volver a ponerla corría toda la página)
  *
@@ -82,16 +82,19 @@ export function LogoIntro() {
       await Promise.race([Promise.all([loaded, wait(MIN_MS)]), wait(MAX_MS)]);
       if (cancelled) return;
 
-      const slotEl = document.querySelector<HTMLElement>('[data-logo-slot]');
-      const slot = slotEl?.querySelector<HTMLElement>('[data-logo-spin]')?.parentElement?.getBoundingClientRect();
+      // la navbar tiene un logo para celular y otro para compu: se usa el que está visible
+      const slotSpin = Array.from(document.querySelectorAll<HTMLElement>('[data-logo-slot] [data-logo-spin]')).find(
+        (el) => (el.parentElement?.getBoundingClientRect().width ?? 0) > 0,
+      );
+      const slot = slotSpin?.parentElement?.getBoundingClientRect();
       const from = logoRef.current?.querySelector('[data-logo-spin]')?.parentElement?.getBoundingClientRect();
-      if (!slotEl || !slot || !from || slot.width === 0) {
+      if (!slotSpin || !slot || !from) {
         await backdrop.start({ opacity: 0, transition: { duration: 0.5 } });
         return end();
       }
 
       // el logo de la navbar (oculto) gira desde ya al mismo compás que el de la intro
-      syncSpin(slotEl.querySelector('[data-logo-spin]'), logoRef.current?.querySelector('[data-logo-spin]') ?? null);
+      syncSpin(slotSpin, logoRef.current?.querySelector('[data-logo-spin]') ?? null);
 
       const dx = slot.left + slot.width / 2 - (from.left + from.width / 2);
       const dy = slot.top + slot.height / 2 - (from.top + from.height / 2);
@@ -101,7 +104,7 @@ export function LogoIntro() {
       ]);
       if (cancelled) return;
       // relevo: se muestra el de la navbar (mismo lugar, tamaño y giro) y recién después se saca la intro
-      syncSpin(slotEl.querySelector('[data-logo-spin]'), logoRef.current?.querySelector('[data-logo-spin]') ?? null);
+      syncSpin(slotSpin, logoRef.current?.querySelector('[data-logo-spin]') ?? null);
       html.removeAttribute('data-intro');
       requestAnimationFrame(() => requestAnimationFrame(() => !cancelled && end()));
     })();
