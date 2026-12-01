@@ -7,18 +7,17 @@ import { scrollToSection } from '@/lib/scroll';
 import { STORE_LOCATION } from '@/lib/location';
 
 /**
- * HERO DE ENTRADA — "Dúo": dos fotos, una a la izquierda y otra a la derecha,
- * con NAREL, el texto y los botones centrados sobre la unión.
+ * HERO DE ENTRADA: una foto de campaña panorámica a todo el ancho,
+ * con NAREL, el texto y los botones centrados abajo (sobre el hueco entre los dos grupos de la foto).
  *
- * - En todas las pantallas las fotos van lado a lado, mitad y mitad (grupo a la izquierda, buzo rojo a la derecha).
- * - En el celular cada mitad es angosta: la foto del grupo se encuadra en la chica y el chico del medio.
- * - Las fotos arrancan debajo del menú, así ninguna cabeza queda tapada por la barra.
- * - Ancho de NAREL y del texto acotado (~30% de la pantalla) para que no pise ninguna cara de la foto del grupo.
+ * - La foto arranca debajo del menú: los textos que trae arriba (STREETWEAR CULTURE…) no quedan tapados por la barra.
+ * - En la compu entra casi entera (es 16:9); en el celular se encuadra en el grupo de buzos negros.
+ * (Antes: dos fotos lado a lado, duo-izq / duo-der en public/images/hero.)
  */
 
-const SRC = (name: string, ext: 'avif' | 'webp') => [640, 960, 1179].map((w) => `/images/hero/${name}-${w}.${ext} ${w}w`).join(', ');
-// pantalla horizontal: cada foto ocupa media pantalla de ancho; vertical (celular): se ajusta por el alto (~80% del alto)
-const SIZES = '(min-aspect-ratio: 1/1) 50vw, 80vh';
+const SRC = (name: string, ext: 'avif' | 'webp') => [640, 960, 1280, 1672].map((w) => `/images/hero/${name}-${w}.${ext} ${w}w`).join(', ');
+// pantalla horizontal: la foto ocupa todo el ancho; vertical (celular): se ajusta por el alto (16:9 → ~178% del alto)
+const SIZES = '(min-aspect-ratio: 1/1) 100vw, 178vh';
 
 function Foto({ name, alt, className }: { name: string; alt: string; className: string }) {
   return (
@@ -27,10 +26,10 @@ function Foto({ name, alt, className }: { name: string; alt: string; className: 
       <source type="image/webp" srcSet={SRC(name, 'webp')} sizes={SIZES} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/images/hero/${name}-960.webp`}
+        src={`/images/hero/${name}-1280.webp`}
         alt={alt}
-        width={1179}
-        height={1478}
+        width={1672}
+        height={941}
         fetchPriority="high"
         loading="eager"
         decoding="async"
@@ -60,19 +59,13 @@ export function HeroDuo() {
       aria-label="Narel — urban clothing"
       className="hero-screen relative isolate -mt-[var(--nav-h)] overflow-hidden bg-void"
     >
-      {/* ── las dos fotos: arriba/abajo en el celular, izquierda/derecha en la compu ── */}
-      {/* las dos fotos lado a lado, subiendo por detrás del menú transparente */}
-      <div className="absolute inset-0 -z-20 grid grid-cols-2">
-        <div className="relative overflow-hidden">
-          <Foto
-            name="duo-izq"
-            alt="Cuatro personas con camisas cuadrillé estampadas y baggies de Narel"
-            className="object-[47%_0%] lg:object-[50%_0%]"
-          />
-        </div>
-        <div className="relative overflow-hidden">
-          <Foto name="duo-der" alt="Buzo rojo con arañas de strass y baggie negro con cruz" className="object-[50%_35%]" />
-        </div>
+      {/* ── la foto, desde abajo del menú hasta el final del hero ── */}
+      <div className="absolute inset-x-0 bottom-0 top-[var(--nav-h)] -z-20 overflow-hidden">
+        <Foto
+          name="campana"
+          alt="Grupo con buzos negros con capucha y baggies negros bordados, y una pareja con baggies de jean gastado, en la calle un día de lluvia"
+          className="object-[22%_50%] sm:object-[30%_50%] lg:object-center"
+        />
       </div>
 
       {/* oscurecido: parejo sobre las dos fotos, más fuerte donde van los textos y fundido a negro abajo */}
@@ -80,25 +73,6 @@ export function HeroDuo() {
         aria-hidden
         className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,0.5)_0px,rgba(0,0,0,0)_150px),radial-gradient(ellipse_70%_55%_at_50%_78%,rgba(0,0,0,0.55),rgba(0,0,0,0)_70%),linear-gradient(180deg,rgba(0,0,0,0.25),rgba(0,0,0,0.25)),linear-gradient(180deg,rgba(0,0,0,0)_calc(100%-160px),#000_100%)]"
       />
-
-      {/* trazo decorativo sobre la foto de la derecha (como la línea de la referencia) */}
-      <svg
-        aria-hidden
-        viewBox="0 0 240 320"
-        fill="none"
-        className="pointer-events-none absolute right-0 top-[calc(var(--nav-h)+48px)] -z-10 hidden w-[min(17vw,260px)] lg:block"
-      >
-        <motion.path
-          d="M240 8 C 200 0, 190 40, 160 52 C 120 68, 80 40, 92 110 C 104 180, 150 210, 120 260 C 100 292, 60 300, 0 312"
-          stroke="#ececee"
-          strokeOpacity="0.8"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          initial={reduce ? false : { pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 2, ease: EASE_SILK, delay: 0.6 }}
-        />
-      </svg>
 
       {/* ── textos centrados sobre la unión de las fotos ── */}
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-4 px-4 pb-6 text-center md:gap-5 lg:pb-[7vh]">
