@@ -12,12 +12,13 @@ import { STORE_LOCATION } from '@/lib/location';
  *
  * - La foto arranca debajo del menú: los textos que trae arriba (STREETWEAR CULTURE…) no quedan tapados por la barra.
  * - Compu / tablet: la panorámica (campana-*), entra casi entera (es 16:9).
- * - Celular (< 640 px): otra foto, vertical (campana-movil-*), a pantalla completa; el navegador baja solo esa.
+ * - Celular (< 640 px): otra foto, vertical (movil-*), a pantalla completa; el navegador baja solo esa.
+ *   Prioridad: que se vean las personas → NAREL más chico y sin el renglón de datos, para tapar lo menos posible.
  * (Antes: dos fotos lado a lado, duo-izq / duo-der en public/images/hero.)
  */
 
 const srcset = (name: string, widths: number[], ext: 'avif' | 'webp') => widths.map((w) => `/images/hero/${name}-${w}.${ext} ${w}w`).join(', ');
-const MOVIL = { name: 'campana-movil', widths: [480, 720, 941], media: '(max-width: 639px)', sizes: '100vw' };
+const MOVIL = { name: 'movil', widths: [480, 720, 941], media: '(max-width: 639px)', sizes: '100vw' };
 // horizontal: todo el ancho; tablet vertical: se ajusta por el alto (16:9 → ~178% del alto)
 const PC = { name: 'campana', widths: [640, 960, 1280, 1672], sizes: '(min-aspect-ratio: 1/1) 100vw, 178vh' };
 
@@ -80,7 +81,7 @@ export function HeroDuo() {
 
       {/* ── textos centrados sobre la unión de las fotos ── */}
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-4 px-4 pb-6 text-center md:gap-5 lg:pb-[7vh]">
-        <h1 className="w-[86%] max-w-[420px] overflow-hidden lg:w-[min(30vw,560px)] lg:max-w-none">
+        <h1 className="w-[66%] max-w-[420px] overflow-hidden sm:w-[86%] lg:w-[min(30vw,560px)] lg:max-w-none">
           <motion.span
             className="block"
             initial={reduce ? false : { y: '105%' }}
@@ -107,7 +108,7 @@ export function HeroDuo() {
         </Rise>
 
         <Rise delay={0.55}>
-          <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 font-grotesk lg:gap-x-2 text-[11px] uppercase tracking-[0.08em] text-silver-200 lg:text-[12px] lg:tracking-[0.16em]">
+          <ul className="hidden flex-wrap sm:flex justify-center gap-x-4 gap-y-1 font-grotesk lg:gap-x-2 text-[11px] uppercase tracking-[0.08em] text-silver-200 lg:text-[12px] lg:tracking-[0.16em]">
             {facts.map((f, i) => (
               <li key={f} className="whitespace-nowrap">
                 {/* separador solo en la compu (en el celular el renglón se corta y quedaría un punto suelto) */}
