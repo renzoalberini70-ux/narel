@@ -1,6 +1,8 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store-context';
 
 export function WhatsAppIcon({ className = 'h-6 w-6' }: { className?: string }) {
@@ -11,9 +13,19 @@ export function WhatsAppIcon({ className = 'h-6 w-6' }: { className?: string }) 
   );
 }
 
-/** CTA flotante de WhatsApp, siempre visible. */
+/**
+ * CTA flotante de WhatsApp. En el inicio se esconde mientras se ve el hero (tapaba la fila de
+ * datos de abajo) y aparece apenas se baja un poco; en el resto de las páginas está siempre.
+ */
 export function WhatsAppFloat() {
   const { wa, settings } = useStore();
+  const home = usePathname() === '/';
+  const { scrollY } = useScroll();
+  const [pastHero, setPastHero] = useState(false);
+  const check = (y: number) => setPastHero(y > window.innerHeight * 0.35);
+  useMotionValueEvent(scrollY, 'change', check);
+  useEffect(() => check(window.scrollY), []);
+  const show = !home || pastHero;
   return (
     <motion.a
       href={wa('¡Hola Narel! Quería hacer una consulta.')}
@@ -21,8 +33,11 @@ export function WhatsAppFloat() {
       rel="noopener noreferrer"
       aria-label={`Escribinos por WhatsApp al ${settings.whatsappDisplay}`}
       initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 1.6, duration: 0.6 }}
+      animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
+      transition={{ delay: show && !home ? 1.6 : 0, duration: 0.5 }}
+      aria-hidden={!show}
+      tabIndex={show ? undefined : -1}
+      style={{ pointerEvents: show ? 'auto' : 'none' }}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
       data-floating

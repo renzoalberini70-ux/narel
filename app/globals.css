@@ -6,7 +6,8 @@
   :root {
     color-scheme: dark;
     --nav-h: 64px;
-    --header-h: 98px; /* anuncios + navbar */
+    --ann-h: 37px; /* barra de anuncios (alto fijo, ver AnnouncementBar) */
+    --header-h: calc(var(--ann-h) + var(--nav-h)); /* anuncios + navbar */
   }
   html {
     @apply bg-void text-bone antialiased;
@@ -35,6 +36,14 @@
 }
 
 @layer components {
+  /* Hero del inicio: exactamente una pantalla debajo de la barra de anuncios.
+     100svh = alto visible en el celular con las barras del navegador; 100vh queda de respaldo. */
+  .hero-screen {
+    height: calc(100vh - var(--ann-h));
+    height: calc(100svh - var(--ann-h));
+    min-height: 640px;
+  }
+
   /* Texto cromado: degradado con bandas duras recortado al texto */
   .text-chrome {
     background-image: linear-gradient(

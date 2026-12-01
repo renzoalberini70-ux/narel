@@ -1,4 +1,5 @@
-import { Banner2x1 } from '@/components/home/Banner2x1';
+// Banner2x1 era el hero anterior: queda en components/home por si se vuelve a él
+import { HeroMonumental } from '@/components/home/HeroMonumental';
 import { PromoSector } from '@/components/home/PromoSector';
 import { FeaturedSet } from '@/components/home/FeaturedSet';
 import { VideoDrop } from '@/components/home/VideoDrop';
@@ -15,8 +16,8 @@ export default async function Home() {
   const hasPromos = promos.some((p) => p.visible);
   return (
     <>
-      {/* 1. Entrada: banner 2x1 clickeable → scroll a #sector-2x1 */}
-      {home.banner && hasPromos && home.promos && <Banner2x1 />}
+      {/* 1. Entrada: hero Monumental (foto + wordmark gigante). Se apaga desde el panel → Secciones */}
+      {home.banner && <HeroMonumental />}
       {/* 2. El llamador: combos (solo efectivo / transferencia) */}
       {home.promos && hasPromos && <PromoSector />}
       {/* 3. Drop destacado en video */}

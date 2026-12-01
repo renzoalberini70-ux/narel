@@ -17,7 +17,8 @@ export function Location() {
   return (
     <section id="ubicacion" aria-label="Ubicación del local" className="border-t border-silver-900 bg-void px-4 py-16 md:px-8 md:py-24">
       <div className="mx-auto max-w-[1400px]">
-        <div className="mb-8 flex items-end justify-between gap-4 md:mb-12">
+        {/* flex-wrap: en celulares de 360 px el título y la bajada no entran en una línea (ensanchaban la página) */}
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 md:mb-12">
           <h2 className="font-brand uppercase text-5xl text-silver-300 md:text-7xl">Ubicación</h2>
           <span className="pb-2 font-grotesk text-micro uppercase text-silver-500">Visitanos en el local</span>
         </div>

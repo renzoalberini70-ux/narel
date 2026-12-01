@@ -7,7 +7,8 @@ export async function AnnouncementBar() {
   if (msgs.length === 0) return null;
   const row = [...msgs, ...msgs];
   return (
-    <div className="relative z-50 overflow-hidden border-b border-silver-800 bg-void py-2">
+    // alto fijo (--ann-h): el hero del inicio lo usa para ocupar justo el resto de la pantalla
+    <div className="relative z-50 flex h-[var(--ann-h)] items-center overflow-hidden border-b border-silver-800 bg-void">
       <div className="flex w-max animate-marquee hover:[animation-play-state:paused]">
         {[0, 1].map((dup) => (
           <ul key={dup} aria-hidden={dup === 1} className="flex shrink-0 items-center">
