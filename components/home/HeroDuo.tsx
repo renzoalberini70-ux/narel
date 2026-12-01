@@ -11,13 +11,14 @@ import { STORE_LOCATION } from '@/lib/location';
  * con NAREL, el texto y los botones centrados abajo (sobre el hueco entre los dos grupos de la foto).
  *
  * - La foto arranca debajo del menú: los textos que trae arriba (STREETWEAR CULTURE…) no quedan tapados por la barra.
- * - En la compu entra casi entera (es 16:9); en el celular se encuadra en el grupo de buzos negros.
+ * - En la compu entra casi entera (es 16:9); en el celular va arriba, encuadrada en el grupo de buzos negros completo,
+ *   y los textos quedan abajo sobre negro.
  * (Antes: dos fotos lado a lado, duo-izq / duo-der en public/images/hero.)
  */
 
 const SRC = (name: string, ext: 'avif' | 'webp') => [640, 960, 1280, 1672].map((w) => `/images/hero/${name}-${w}.${ext} ${w}w`).join(', ');
-// pantalla horizontal: la foto ocupa todo el ancho; vertical (celular): se ajusta por el alto (16:9 → ~178% del alto)
-const SIZES = '(min-aspect-ratio: 1/1) 100vw, 178vh';
+// celular: recuadro casi cuadrado → la foto se ve a ~184% del ancho; horizontal: todo el ancho; tablet vertical: por el alto
+const SIZES = '(max-width: 639px) 184vw, (min-aspect-ratio: 1/1) 100vw, 178vh';
 
 function Foto({ name, alt, className }: { name: string; alt: string; className: string }) {
   return (
@@ -59,13 +60,17 @@ export function HeroDuo() {
       aria-label="Narel — urban clothing"
       className="hero-screen relative isolate -mt-[var(--nav-h)] overflow-hidden bg-void"
     >
-      {/* ── la foto, desde abajo del menú hasta el final del hero ── */}
-      <div className="absolute inset-x-0 bottom-0 top-[var(--nav-h)] -z-20 overflow-hidden">
+      {/* ── la foto, desde abajo del menú ──
+          celular: un recuadro casi cuadrado arriba con el grupo de buzos entero (los 5), fundido a negro,
+                   y los textos debajo (así no pisan caras ni se cortan cabezas a los costados).
+          compu / tablet: a todo el hero. */}
+      <div className="absolute inset-x-0 top-[var(--nav-h)] -z-20 h-[104vw] overflow-hidden sm:bottom-0 sm:h-auto">
         <Foto
           name="campana"
           alt="Grupo con buzos negros con capucha y baggies negros bordados, y una pareja con baggies de jean gastado, en la calle un día de lluvia"
-          className="object-[22%_50%] sm:object-[30%_50%] lg:object-center"
+          className="object-[6%_50%] sm:object-[30%_50%] lg:object-center"
         />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-b from-transparent to-void sm:hidden" />
       </div>
 
       {/* oscurecido: parejo sobre las dos fotos, más fuerte donde van los textos y fundido a negro abajo */}
