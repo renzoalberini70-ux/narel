@@ -340,7 +340,20 @@ export function publicClient(): Client {
   });
 }
 
-const cachedStorefront = unstable_cache(async () => buildStorefront(await loadCatalog(publicClient(), false)), ['narel-storefront'], {
+/**
+ * Cliente sin sesión para lo que la tienda guarda en caché (unstable_cache).
+ * NO puede leer con `no-store`: cuando Next regenera una página estática (por ejemplo después de que
+ * el panel guarda un producto), una lectura `no-store` corta la regeneración con "Dynamic server usage"
+ * y la tienda da error 500. Lee con el mismo tag que el panel invalida al guardar, así que no muestra datos viejos.
+ */
+function storeClient(): Client {
+  return createAnonClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, next: { tags: [STORE_TAG], revalidate: STORE_REVALIDATE } }) },
+  });
+}
+
+const cachedStorefront = unstable_cache(async () => buildStorefront(await loadCatalog(storeClient(), false)), ['narel-storefront'], {
   revalidate: STORE_REVALIDATE,
   tags: [STORE_TAG],
 });
@@ -370,7 +383,7 @@ async function loadStudioPhotos(sb: Client): Promise<StudioPhotos> {
   return out;
 }
 
-const cachedStudio = unstable_cache(() => loadStudioPhotos(publicClient()), ['narel-studio'], {
+const cachedStudio = unstable_cache(() => loadStudioPhotos(storeClient()), ['narel-studio'], {
   revalidate: STORE_REVALIDATE,
   tags: [STORE_TAG],
 });
