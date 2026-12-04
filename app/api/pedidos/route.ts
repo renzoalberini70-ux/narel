@@ -27,9 +27,6 @@ export async function POST(req: Request) {
   const customer = body.customer && typeof body.customer === 'object' ? (body.customer as Record<string, unknown>) : null;
   if (!customer) return NextResponse.json({ error: 'Completá tus datos para hacer el pedido' }, { status: 400 });
   const method = String(customer.paymentMethod ?? '');
-  if (isGatewayMethod(method) && !onlinePaymentsReady()) {
-    return NextResponse.json({ error: 'El pago online no está disponible en este momento. Elegí transferencia.' }, { status: 400 });
-  }
 
   const { data, error } = await publicClient().rpc('create_web_order', {
     p_code: String(body.code ?? ''),
@@ -41,7 +38,9 @@ export async function POST(req: Request) {
 
   const order = data as { code: string };
   const statusPage = `/pedido/${order.code}`;
-  if (!isGatewayMethod(method)) return NextResponse.json({ ok: true, order, next: statusPage });
+  // transferencia, o pago online todavía sin credenciales de Mercado Pago: el pedido queda registrado y
+  // su página le dice al cliente cómo sigue (sin Mercado Pago, que escriba al local para coordinar el pago)
+  if (!isGatewayMethod(method) || !onlinePaymentsReady()) return NextResponse.json({ ok: true, order, next: statusPage });
 
   try {
     const url = await createPaymentLink(order.code, req);

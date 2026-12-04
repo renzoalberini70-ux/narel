@@ -50,7 +50,7 @@ export function newOrderCode() {
 
 export function Checkout({ code, onBack, onDone }: { code: string; onBack: () => void; onDone: (next: string, external: boolean) => void }) {
   const { lines, subtotal, clear } = useCart();
-  const { settings, onlinePayments } = useStore();
+  const { settings } = useStore();
   const [f, setF] = useState<Form>(EMPTY);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -90,7 +90,6 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
     if (!method) return setError('Elegí cómo te llega el pedido');
     if (needsAddress && (!f.address.trim() || !f.city.trim() || !f.province.trim())) return setError('Completá dirección, ciudad y provincia');
     if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setError('Revisá el email');
-    if (ONLINE.includes(f.paymentMethod) && !onlinePayments) return setError('El pago online no está disponible ahora. Elegí transferencia.');
 
     setSending(true);
     try {
@@ -171,7 +170,9 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
         <Group title="¿Cómo pagás?">
           <div className="grid gap-2">
             {PAYS.map((p) => {
-              const off = ONLINE.includes(p) && !onlinePayments;
+              // todos los medios quedan disponibles: sin credenciales de Mercado Pago el pedido se registra igual
+              // y el local coordina el pago (lo avisa la página del pedido)
+              const off = false;
               return (
                 <Choice key={p} name="pago" checked={f.paymentMethod === p} disabled={off} onChange={() => set({ paymentMethod: p })}>
                   <span className="min-w-0">
