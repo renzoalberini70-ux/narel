@@ -32,7 +32,8 @@ export function FeaturedSet() {
           className="chrome-border relative aspect-[3/4] overflow-hidden rounded-media"
         >
           <Link href={href} className="group absolute inset-0" aria-label={`Ver ${set.name}`}>
-            <motion.div style={{ y }} className="absolute -inset-y-[10%] inset-x-0">
+            {/* parallax solo en la compu: en táctil (data-touch-static) la foto queda quieta */}
+            <motion.div data-touch-static style={{ y }} className="absolute -inset-y-[10%] inset-x-0">
               <Image
                 src={set.images[0]}
                 alt={`${set.name} — ${set.variant}`}
@@ -57,17 +58,17 @@ export function FeaturedSet() {
           >
             Conjunto destacado de la semana
           </motion.p>
-          <h2 id="conjunto-title" className="mt-3 overflow-hidden">
+          {/* la animación la dispara el h2 (visible): el texto arranca escondido dentro de su caja
+              y el navegador nunca lo detectaría como "en pantalla" */}
+          <motion.h2 id="conjunto-title" className="mt-3 overflow-hidden" initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.3 }}>
             <motion.span
               className="text-chrome text-chrome--animated block font-brand uppercase text-giant"
-              initial={{ y: '110%' }}
-              whileInView={{ y: '0%' }}
-              viewport={{ once: true }}
+              variants={{ hidden: { y: '110%' }, show: { y: '0%' } }}
               transition={{ duration: 1, ease: EASE_BRUTAL }}
             >
               {set.name.replace(/^conjunto\s+/i, '')}
             </motion.span>
-          </h2>
+          </motion.h2>
           <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{set.description}</p>
 
           <ul className="mt-8 divide-y divide-silver-800 border-y border-silver-800">

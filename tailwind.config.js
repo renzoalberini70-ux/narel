@@ -106,7 +106,7 @@ module.exports = {
       },
       animation: {
         marquee: 'marquee 28s linear infinite',
-        'marquee-fast': 'marquee 14s linear infinite',
+        'marquee-fast': 'marquee 20s linear infinite',
         'chrome-pan': 'chrome-pan 6s ease-in-out infinite',
         sweep: 'sweep 3.2s cubic-bezier(0.22,1,0.36,1) infinite',
         flicker: 'flicker 4s linear infinite',

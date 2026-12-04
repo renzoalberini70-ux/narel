@@ -7,7 +7,6 @@ import { formatARS, type Promo } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Tilt } from '@/components/ui/Tilt';
-import { Countdown } from './Countdown';
 import { FILTER_EVENT } from '@/components/product/Catalog';
 import { scrollToSection } from '@/lib/scroll';
 
@@ -35,7 +34,7 @@ export function PromoSector() {
   if (!main) return null;
 
   return (
-    <section id="sector-2x1" ref={ref} aria-labelledby="sector-2x1-title" className="relative overflow-hidden bg-void py-20 md:py-28">
+    <section id="sector-2x1" ref={ref} aria-labelledby="sector-2x1-title" className="relative overflow-hidden bg-void pb-20 pt-10 md:pb-28 md:pt-14">
       {/* línea de llegada */}
       <motion.span
         aria-hidden
@@ -45,40 +44,8 @@ export function PromoSector() {
       />
 
       <div className="mx-auto max-w-[1400px] px-4 md:px-8">
-        {/* header */}
-        <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-          <h2 id="sector-2x1-title" className="leading-none">
-            <span className="block overflow-hidden">
-              <motion.span
-                className="block font-brand uppercase text-5xl text-silver-200 md:text-7xl"
-                initial={{ y: '110%' }}
-                whileInView={{ y: '0%' }}
-                viewport={{ once: true }}
-                transition={{ duration: 1, ease: EASE_BRUTAL }}
-              >
-                Sector
-              </motion.span>
-            </span>
-            <span className="block overflow-hidden">
-              <motion.span
-                className="text-chrome text-chrome--animated block font-sync text-mega font-bold"
-                initial={{ y: '110%' }}
-                whileInView={{ y: '0%' }}
-                viewport={{ once: true }}
-                transition={{ duration: 1.1, ease: EASE_BRUTAL, delay: 0.1 }}
-              >
-                2x1
-              </motion.span>
-            </span>
-          </h2>
-
-          <div className="flex flex-col gap-5 md:items-end md:pb-6">
-            <Countdown />
-            <p className="max-w-sm font-grotesk text-sm text-silver-300 md:text-right">
-              Combos de dos prendas a precio cerrado. Mezclá talles y modelos dentro de cada combo.
-            </p>
-          </div>
-        </div>
+        {/* sin título visible: después del hero arranca directo la cinta y los combos (el título queda para lectores de pantalla) */}
+        <h2 id="sector-2x1-title" className="sr-only">Sector 2x1</h2>
 
         {/* cinta de condición — imposible no verla */}
         <PaymentRibbon />
@@ -102,7 +69,7 @@ export function PromoSector() {
 function PaymentRibbon() {
   const items = Array.from({ length: 8 }, () => 'Solo efectivo / transferencia');
   return (
-    <div className="relative mt-12 -rotate-1 overflow-hidden bg-chrome-x bg-chrome-wide py-3 text-void shadow-chrome-glow">
+    <div className="relative -rotate-1 overflow-hidden bg-chrome-x bg-chrome-wide py-3 text-void shadow-chrome-glow">
       <div className="flex w-max animate-marquee-fast">
         {[0, 1].map((d) => (
           <ul key={d} aria-hidden={d === 1} className="flex shrink-0">
@@ -136,6 +103,8 @@ function PromoCard({
 
   return (
     <motion.div
+      // en táctil (data-touch-static) solo hace el fundido: el desplazamiento y el recorte se ven como tirones al scrollear
+      data-touch-static
       initial={{ opacity: 0, y: 60, clipPath: 'inset(12% 0% 0% 0%)' }}
       whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }}
       viewport={{ once: true, margin: '-10% 0px' }}

@@ -5,7 +5,7 @@ import { motion, useAnimationControls } from 'framer-motion';
 import { Logo3D } from './Logo3D';
 
 /** Tamaño del logo grande de la intro y del logo de la navbar (tiene que coincidir con Navbar). */
-const BIG = 280;
+const BIG = 170;
 const SLOT = 52;
 /** La intro dura al menos esto (para que se vea) y como mucho esto (si la página tarda en cargar). */
 const MIN_MS = 1300;
@@ -122,7 +122,7 @@ export function LogoIntro() {
     <div aria-hidden className="intro-failsafe fixed inset-0 z-[80] motion-reduce:hidden">
       <motion.div animate={backdrop} initial={{ opacity: 1 }} className="absolute inset-0 bg-void">
         {/* resplandor cromado detrás del logo */}
-        <span className="absolute left-1/2 top-1/2 h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(217,217,221,0.12)_0%,transparent_65%)]" />
+        <span className="absolute left-1/2 top-1/2 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(217,217,221,0.12)_0%,transparent_65%)]" />
       </motion.div>
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
         <motion.div ref={logoRef} animate={logo} initial={{ x: 0, y: 0, scale: 1 }} className="flex origin-center will-change-transform">

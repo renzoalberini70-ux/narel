@@ -30,15 +30,24 @@ export function Navbar() {
 
   // En el inicio el menú queda transparente mientras se ve el hero y se vuelve negro recién cuando el hero
   // termina de pasar por debajo de la barra. En las demás páginas, apenas se scrollea un poco.
-  const calcSolid = (y: number) => {
+  // El hero se vigila con IntersectionObserver (no se mide nada en cada evento de scroll: en iPhone eso traba).
+  const [hasHero, setHasHero] = useState(false);
+  useEffect(() => {
     const hero = pathname === '/' ? document.getElementById('inicio') : null;
-    if (!hero) return y > 24;
-    const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-    return hero.getBoundingClientRect().bottom <= headerBottom + 1;
-  };
-  useMotionValueEvent(scrollY, 'change', (y) => setSolid(calcSolid(y)));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => setSolid(calcSolid(window.scrollY)), [pathname]);
+    setHasHero(!!hero);
+    if (!hero) {
+      setSolid(window.scrollY > 24);
+      return;
+    }
+    // la "línea" de corte es el borde de abajo del header (anuncios + menú, alto fijo)
+    const headerH = Math.round(document.querySelector('header')?.getBoundingClientRect().height ?? 0);
+    const io = new IntersectionObserver(([e]) => setSolid(!e.isIntersecting), { rootMargin: `-${headerH + 1}px 0px 0px 0px` });
+    io.observe(hero);
+    return () => io.disconnect();
+  }, [pathname]);
+  useMotionValueEvent(scrollY, 'change', (y) => {
+    if (!hasHero) setSolid(y > 24);
+  });
 
   const [menu, setMenu] = useState(false);
   const [faq, setFaq] = useState(false);

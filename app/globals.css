@@ -17,6 +17,13 @@
     @apply min-h-screen bg-void font-grotesk text-bone;
     overflow-x: hidden;
   }
+  /* clip recorta igual pero sin convertir el body en un contenedor de scroll:
+     con hidden, Safari de iPhone hace temblar el header sticky y corta la inercia del scroll */
+  @supports (overflow: clip) {
+    body {
+      overflow-x: clip;
+    }
+  }
   ::selection {
     @apply bg-bone text-void;
   }
@@ -158,6 +165,26 @@ html[data-lite] .text-chrome--animated,
 html[data-lite] .animate-flicker,
 html[data-lite] .animate-scan {
   animation: none !important;
+}
+
+/* Pantallas táctiles (celular / tablet): el scroll es 100% nativo y nada lo tiene que acompañar con JS.
+   Mantiene el diseño; apaga lo que en iOS se repinta o se recompone en cada cuadro de scroll. */
+@media (hover: none) and (pointer: coarse) {
+  /* grano fijo sobre toda la pantalla: Safari lo recompone cada vez que aparece/desaparece la barra */
+  .grain::after {
+    display: none;
+  }
+  /* brillo cromado en loop: anima background-position (repinta el texto entero en cada cuadro) */
+  .animate-chrome-pan,
+  .text-chrome--animated {
+    animation: none !important;
+  }
+  /* elementos que en la compu se mueven con el scroll (parallax) o entran desplazándose:
+     en táctil solo hacen el fundido (la posición ya no la toca JS mientras el dedo scrollea) */
+  [data-touch-static] {
+    transform: none !important;
+    clip-path: none !important;
+  }
 }
 
 @keyframes chrome-pan {

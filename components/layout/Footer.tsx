@@ -5,6 +5,7 @@ import { BUSINESS } from '@/lib/business';
 import { getStorefront } from '@/lib/db';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
 import { FooterPayShip } from '@/components/product/PaymentMethods';
+import { FooterReveal } from './FooterReveal';
 
 function GmailIcon({ className }: { className?: string }) {
   return (
@@ -16,8 +17,9 @@ function GmailIcon({ className }: { className?: string }) {
 
 export async function Footer() {
   const { settings } = await getStorefront();
+  // "hoja que se abre": sube por encima de la sección anterior (ver FooterReveal). z-10 para taparla; el header (z-50) sigue arriba
   return (
-    <footer className="relative overflow-hidden border-t border-silver-800 bg-void">
+    <FooterReveal className="relative z-10 overflow-hidden border-t border-silver-800 bg-void motion-safe:rounded-t-2xl motion-safe:shadow-[0_-20px_60px_rgba(0,0,0,0.65)] md:motion-safe:rounded-t-[28px]">
       <div className="mx-auto flex max-w-[1400px] flex-col items-center px-4 py-16 text-center md:px-8">
         <div className="flex flex-col items-center">
           <p className="mx-auto max-w-sm font-grotesk text-sm text-silver-400">
@@ -77,6 +79,6 @@ export async function Footer() {
           <Logo3D size={110} className="mt-12" />
         </div>
       </div>
-    </footer>
+    </FooterReveal>
   );
 }
