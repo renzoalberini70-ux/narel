@@ -19,19 +19,23 @@
     "db:push": "supabase db push --remote",
     "db:types": "supabase gen types typescript --local > lib/supabase/types.ts",
     "db:types:remote": "supabase gen types typescript --linked > lib/supabase/types.ts",
-    "images": "node scripts/optimize-images.mjs"
+    "images": "node scripts/optimize-images.mjs",
+    "cf:preview": "node scripts/cloudflare.mjs preview",
+    "cf:deploy": "node scripts/cloudflare.mjs deploy",
+    "cf:types": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.1",
     "framer-motion": "11.11.17",
     "lenis": "1.1.13",
-    "next": "14.2.18",
+    "next": "14.2.35",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "sharp": "0.33.5"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.15.1",
     "@types/node": "20.17.6",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
@@ -39,6 +43,7 @@
     "postcss": "8.4.49",
     "supabase": "3.2.0",
     "tailwindcss": "3.4.15",
-    "typescript": "5.6.3"
+    "typescript": "5.6.3",
+    "wrangler": "4.171.0"
   }
 }

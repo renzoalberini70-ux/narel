@@ -1,0 +1,44 @@
+// Cloudflare Workers — la tienda NAREL (Next.js con el adaptador OpenNext).
+// Guía paso a paso: DEPLOY-CLOUDFLARE.md
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "narel-tienda",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  // archivos estáticos (public/ y lo que genera Next): los sirve Cloudflare directo, sin pasar por el worker
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  // el worker se llama a sí mismo para regenerar páginas en segundo plano (el nombre tiene que coincidir con "name")
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "narel-tienda" }],
+
+  // caché de páginas y datos (ver open-next.config.ts)
+  "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "6eb8816e6230461e81debf65e4cc2ac6" }],
+
+  // registro de invalidaciones: cuando el panel guarda, la tienda deja de usar lo cacheado al instante
+  "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "narel-cache-tags", "database_id": "c269b283-bac4-4e93-9af1-2c3a80a27838" }],
+
+  // cola que regenera las páginas vencidas (cada 60 s como máximo, como en el servidor actual)
+  "durable_objects": {
+    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+
+  // optimización de imágenes de next/image (Cloudflare Images; el plan gratis incluye 5.000 transformaciones únicas por mes)
+  "images": { "binding": "IMAGES" },
+
+  // logs del worker visibles en el panel de Cloudflare
+  "observability": { "enabled": true }
+
+  // DOMINIO PROPIO: cuando el dominio esté activo en Cloudflare (nameservers delegados desde nic.ar),
+  // agregar acá (y quitar la coma/llave según corresponda):
+  //
+  // , "routes": [
+  //   { "pattern": "DOMINIO.com.ar", "custom_domain": true },
+  //   { "pattern": "www.DOMINIO.com.ar", "custom_domain": true }
+  // ]
+}

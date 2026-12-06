@@ -8,6 +8,8 @@ const sync = Syncopate({ weight: ['400', '700'], subsets: ['latin'], variable: '
 const grotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-grotesk', display: 'swap' });
 
 export const metadata: Metadata = {
+  // dominio público (en Cloudflare sale de .env.cloudflare): base de los links absolutos de las vistas previas
+  ...(process.env.NEXT_PUBLIC_SITE_URL ? { metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL) } : {}),
   title: 'Narel — Urban Clothing',
   description: 'Baggies, hoodies y camperas. Sector 2x1 abonando en efectivo o transferencia.',
   icons: { icon: '/brand/narel-mark.png' },

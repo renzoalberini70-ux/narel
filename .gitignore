@@ -10,3 +10,8 @@ node_modules
 
 # generado por TypeScript al compilar
 tsconfig.tsbuildinfo
+
+# Cloudflare (OpenNext / Wrangler): builds y estado local
+.open-next
+.wrangler
+.dev.vars*
