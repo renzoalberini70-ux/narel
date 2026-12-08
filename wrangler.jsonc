@@ -32,13 +32,15 @@
   "images": { "binding": "IMAGES" },
 
   // logs del worker visibles en el panel de Cloudflare
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
 
-  // DOMINIO PROPIO: cuando el dominio esté activo en Cloudflare (nameservers delegados desde nic.ar),
-  // agregar acá (y quitar la coma/llave según corresponda):
-  //
-  // , "routes": [
-  //   { "pattern": "DOMINIO.com.ar", "custom_domain": true },
-  //   { "pattern": "www.DOMINIO.com.ar", "custom_domain": true }
-  // ]
+  // la dirección narel-tienda.<cuenta>.workers.dev sigue activa además del dominio
+  "workers_dev": true,
+  "preview_urls": true,
+
+  // dominio propio (zona narelocal.com.ar en Cloudflare, nameservers delegados desde nic.ar)
+  "routes": [
+    { "pattern": "narelocal.com.ar", "custom_domain": true },
+    { "pattern": "www.narelocal.com.ar", "custom_domain": true }
+  ]
 }
