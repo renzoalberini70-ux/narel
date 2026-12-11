@@ -42,3 +42,15 @@ export const waTo = (phone: string, text = '') => {
   const n = waNumber(phone);
   return n ? `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ''}` : '';
 };
+
+/** "x1 Pantalón Baggy (talle 42), x2 Remera Oversize (talle L) y x1 Gorra" — para mensajes y la cabecera del pedido. */
+export function itemsSummary(items: { name: string; size: string; qty: number }[], withSize = true) {
+  const parts = items.map((i) => `x${i.qty} ${i.name.trim()}${withSize && i.size.trim() ? ` (talle ${i.size.trim()})` : ''}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}` : (parts[0] ?? '');
+}
+
+/** Primer nombre del cliente con mayúscula inicial ("rEnZo alberini" → "Renzo"). */
+export function firstNameOf(full: string) {
+  const n = full.trim().split(/\s+/)[0] ?? '';
+  return n ? n.charAt(0).toLocaleUpperCase('es-AR') + n.slice(1).toLocaleLowerCase('es-AR') : '';
+}

@@ -16,7 +16,7 @@ import {
 import { deleteOrder, saveOrderNote, setOrderPayment, setOrderStatus } from '@/app/panel/actions';
 import { useAction } from '../client';
 import { Pill, btn, cls, inputCls } from '../ui';
-import { fmtDateTime, money, waTo } from '../format';
+import { firstNameOf, fmtDateTime, itemsSummary, money, waTo } from '../format';
 import { statusTone } from './status';
 
 type Props = { order: Order; settings: { transferInfo: string; whatsappDisplay: string } };
@@ -31,26 +31,30 @@ export function OrderCard({ order: o, settings }: Props) {
   useEffect(() => setOrigin(window.location.origin), []);
   const missingData = !o.customer.name || !o.customer.phone;
   const discount = o.subtotal - o.total - o.extraDiscount + o.shipping.cost;
-  const firstName = o.customer.name.split(' ')[0] || '';
+  // "¡Hola Renzo!" con el nombre del cliente, o "¡Hola!" si no hay nombre
+  const hola = `¡Hola${firstNameOf(o.customer.name) ? ` ${firstNameOf(o.customer.name)}` : ''}!`;
+  const compra = itemsSummary(o.items) || 'tu pedido';
 
   const go = (status: OrderStatus, msg: string, extra?: string) => exec(() => setOrderStatus(o.id, status, extra), msg);
 
   const templates = [
     {
       label: 'Datos de pago',
-      text: `¡Hola ${firstName}! Gracias por tu pedido #${o.code} en Narel. El total es ${money(o.total)}.${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}${
+      text: `${hola} Gracias por tu compra de ${compra} en Narel. El total es ${money(o.total)}.${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}${
         o.origin === 'web' ? `\n\nPodés ver el pedido y subir el comprobante acá: ${origin}/pedido/${o.code}` : '\n\nCuando transfieras mandanos el comprobante por acá.'
       }`,
     },
     {
       label: 'Pago recibido',
-      text: `¡Hola ${firstName}! Recibimos el pago de tu pedido #${o.code}. Ya lo estamos preparando 🙌`,
+      text: `${hola} Recibimos el pago de tu compra de ${compra}. Ya lo estamos preparando 🙌`,
     },
     o.shipping.pickup
-      ? { label: 'Listo para retirar', text: `¡Hola ${firstName}! Tu pedido #${o.code} ya está listo para retirar en el local.` }
+      ? { label: 'Listo para retirar', text: `${hola} Tu compra de ${compra} ya está lista para retirar en el local.` }
       : {
           label: 'Aviso de despacho',
-          text: `¡Hola ${firstName}! Tu pedido #${o.code} ya salió por ${o.shipping.methodLabel || 'correo'}.${o.shipping.tracking ? ` Código de seguimiento: ${o.shipping.tracking}` : ''}`,
+          text: `${hola} Tu pedido de NAREL (${compra}) ya salió por ${o.shipping.methodLabel || 'correo'} 📦${
+            o.shipping.tracking ? ` Tu número de seguimiento es: ${o.shipping.tracking} Lo podés seguir en la web de ${o.shipping.methodLabel || 'la empresa de envíos'}.` : ''
+          } ¡Gracias por tu compra!`,
         },
   ];
 
@@ -64,6 +68,7 @@ export function OrderCard({ order: o, settings }: Props) {
         <Pill tone={o.origin === 'web' ? 'dark' : 'neutral'}>{ORIGIN_LABEL[o.origin]}</Pill>
         <span className="font-mono text-[12px] text-dim">{fmtDateTime(o.createdAt)}</span>
         <span className="ml-auto font-display text-2xl tabular-nums md:text-3xl">{money(o.total)}</span>
+        {o.items.length > 0 && <p className="w-full font-grotesk text-[14px] font-medium">{itemsSummary(o.items, false)}</p>}
       </header>
 
       <div className="grid gap-6 px-5 py-5 md:px-6 lg:grid-cols-2 lg:gap-10">

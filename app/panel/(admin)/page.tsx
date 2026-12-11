@@ -4,7 +4,7 @@ import { readDb, isPublished } from '@/lib/db';
 import { requireAdmin } from '@/lib/admin/session';
 import { ORDER_STATUS_LABEL, PAYMENT_LABEL, sellableStock, stockKey, totalStock } from '@/lib/store-types';
 import { Card, Empty, PageHeader, Pill, SectionTitle, StatCard, btn } from '@/components/panel/ui';
-import { fmtDateTime, money } from '@/components/panel/format';
+import { fmtDateTime, itemsSummary, money } from '@/components/panel/format';
 import { statusTone } from '@/components/panel/orders/status';
 
 export default async function ResumenPage() {
@@ -136,6 +136,7 @@ export default async function ResumenPage() {
                         <span className="font-mono text-[13px] font-medium">{o.code}</span>
                         <Pill tone={statusTone(o.status)}>{ORDER_STATUS_LABEL[o.status]}</Pill>
                       </span>
+                      {o.items.length > 0 && <span className="mt-0.5 block truncate font-grotesk text-[14px]">{itemsSummary(o.items, false)}</span>}
                       <span className="mt-0.5 block truncate font-grotesk text-[13px] text-dim">
                         {o.customer.name || 'Sin datos del cliente'} · {PAYMENT_LABEL[o.paymentMethod]} · {fmtDateTime(o.createdAt)}
                       </span>
