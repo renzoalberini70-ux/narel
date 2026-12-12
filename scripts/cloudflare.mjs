@@ -10,7 +10,7 @@
 // Ojo: los dos comandos reescriben la carpeta .next. Después de un cf:deploy, para volver a usar
 // la tienda local con `npx next start`, correr antes `npm run build`.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 
 const mode = process.argv[2];
 if (!['preview', 'deploy'].includes(mode)) {
@@ -43,4 +43,11 @@ const run = (args) => {
 };
 
 run(['build']);
+
+// Páginas prerenderizadas del build → static assets (las lee cloudflare/incremental-cache.ts cuando no
+// están en KV). Así el deploy no escribe nada en KV: antes subía ~35 entradas por deploy.
+if (existsSync('.open-next/cache')) {
+  cpSync('.open-next/cache', '.open-next/assets/cdn-cgi/_next_cache', { recursive: true });
+}
+
 run([mode]);
