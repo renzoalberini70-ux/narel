@@ -14,6 +14,7 @@ import {
   type PaymentMethodId,
 } from '@/lib/store-types';
 import { deleteOrder, saveOrderNote, setOrderPayment, setOrderStatus } from '@/app/panel/actions';
+import { SITE_URL } from '@/lib/hosts';
 import { useAction } from '../client';
 import { Pill, btn, cls, inputCls } from '../ui';
 import { firstNameOf, fmtDateTime, itemsSummary, money, waTo } from '../format';
@@ -28,7 +29,7 @@ export function OrderCard({ order: o, settings }: Props) {
   const [note, setNote] = useState(o.internalNote);
   // dominio de la tienda para el link del pedido (recién en el navegador, para no romper la hidratación)
   const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => setOrigin(SITE_URL || window.location.origin), []);
   const missingData = !o.customer.name || !o.customer.phone;
   const discount = o.subtotal - o.total - o.extraDiscount + o.shipping.cost;
   // "¡Hola Renzo!" con el nombre del cliente, o "¡Hola!" si no hay nombre

@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element */
-import Link from 'next/link';
+import { storeUrl } from '@/lib/hosts';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { transferPrice } from '@/lib/catalog';
@@ -354,7 +354,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
           </button>
           <span className="font-mono text-[12px] text-dim">{totalUnits} unidades en total{dirty ? ' · sin guardar' : ''}</span>
           {product && published && (
-            <Link href={`/producto/${product.slug}`} target="_blank" className={btn.link}>Ver en la tienda ↗</Link>
+            <a href={storeUrl(`/producto/${product.slug}`)} target="_blank" rel="noopener noreferrer" className={btn.link}>Ver en la tienda ↗</a>
           )}
           {product && (
             <div className="ml-auto flex items-center gap-5">

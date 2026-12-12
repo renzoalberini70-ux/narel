@@ -1,6 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element */
+import { storeUrl } from '@/lib/hosts';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -59,7 +60,7 @@ export function Sidebar({ owner, counts, isSuper }: { owner: string; counts: { o
 
   const footer = (
     <div className="mt-auto space-y-3 border-t border-edge pt-6 font-grotesk text-[14px]">
-      <a href="/" target="_blank" rel="noopener noreferrer" className="block text-silver-200 hover:text-fg">
+      <a href={storeUrl()} target="_blank" rel="noopener noreferrer" className="block text-silver-200 hover:text-fg">
         Ver la tienda ↗
       </a>
       <p className="text-dim">{owner}</p>

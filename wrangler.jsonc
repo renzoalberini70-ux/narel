@@ -41,6 +41,8 @@
   // dominio propio (zona narelocal.com.ar en Cloudflare, nameservers delegados desde nic.ar)
   "routes": [
     { "pattern": "narelocal.com.ar", "custom_domain": true },
-    { "pattern": "www.narelocal.com.ar", "custom_domain": true }
+    { "pattern": "www.narelocal.com.ar", "custom_domain": true },
+    // panel de administración (el middleware manda /panel de la tienda acá)
+    { "pattern": "panel.narelocal.com.ar", "custom_domain": true }
   ]
 }
