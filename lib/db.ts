@@ -142,6 +142,7 @@ function toSettings(s: Row): Settings {
       label: String(m.label),
       price: num(m.price),
       ...(m.pickup ? { pickup: true } : {}),
+      ...(Array.isArray(m.zones) ? { zones: (m.zones as unknown[]).slice(0, 5).map((z) => (z === null || z === undefined || z === '' ? null : num(z))) } : {}),
     })),
     transferInfo: s.transfer_info ?? '',
     ownerName: s.owner_name ?? 'Narel',

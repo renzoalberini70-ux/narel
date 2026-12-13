@@ -1,11 +1,12 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCart } from '@/lib/cart';
 import { discountLabel, formatARS } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
-import { DISCOUNTED_PAYMENTS, type PaymentMethodId } from '@/lib/store-types';
+import { fetchQuote, isValidCp, normalizeCp, savedCp } from '@/lib/shipping-quote';
+import { DISCOUNTED_PAYMENTS, type PaymentMethodId, type ShippingQuote } from '@/lib/store-types';
 
 /**
  * CHECKOUT del carrito: datos del cliente, envío y medio de pago.
@@ -60,17 +61,64 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
     try {
       const saved = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null');
       if (saved && typeof saved === 'object') setF((x) => ({ ...x, ...saved, note: '' }));
+      const cp = savedCp();
+      if (cp && !saved?.zip) setF((x) => ({ ...x, zip: cp }));
     } catch {}
   }, []);
+
+  // cotización del envío según el código postal (la misma cuenta que hace la base al cobrar)
+  const [quote, setQuote] = useState<Extract<ShippingQuote, { ok: true }> | null>(null);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoting, setQuoting] = useState(false);
+  const autoProvince = useRef('');
+  useEffect(() => {
+    if (!isValidCp(f.zip)) {
+      setQuote(null);
+      setQuoteError('');
+      return;
+    }
+    let alive = true;
+    setQuoting(true);
+    fetchQuote(f.zip)
+      .then((q) => {
+        if (!alive) return;
+        setQuote(q);
+        setQuoteError('');
+        // provincia sugerida (si no la escribió a mano)
+        setF((x) => {
+          if (x.province.trim() && x.province !== autoProvince.current) return x; // la escribió a mano
+          // códigos compartidos entre dos provincias ("Neuquén / Río Negro"): que la complete el cliente
+          const next = q.province.includes('/') ? '' : q.province;
+          autoProvince.current = next;
+          return { ...x, province: next };
+        });
+      })
+      .catch((e) => alive && (setQuote(null), setQuoteError((e as Error).message)))
+      .finally(() => alive && setQuoting(false));
+    return () => {
+      alive = false;
+    };
+  }, [f.zip]);
 
   const set = (patch: Partial<Form>) => {
     setError('');
     setF((x) => ({ ...x, ...patch }));
   };
 
-  const methods = settings.shippingMethods;
+  // envíos que llegan al código postal (con su precio) + retiro en el local
+  const methods = useMemo(
+    () => [
+      ...(quote?.methods.map((m) => ({ ...m, pickup: false })) ?? []),
+      ...settings.shippingMethods.filter((m) => m.pickup).map((m) => ({ id: m.id, label: m.label, price: 0, pickup: true })),
+    ],
+    [quote, settings.shippingMethods],
+  );
   const method = methods.find((m) => m.id === f.methodId);
   const needsAddress = !!method && !method.pickup;
+  // si cambia el código postal y el envío elegido ya no llega, se deselecciona
+  useEffect(() => {
+    if (f.methodId && !methods.some((m) => m.id === f.methodId) && !quoting) setF((x) => ({ ...x, methodId: '' }));
+  }, [methods, f.methodId, quoting]);
 
   // mismo cálculo que la base (orderTotals / create_web_order): es solo la vista previa
   const preview = useMemo(() => {
@@ -88,6 +136,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
     if (!/^[0-9+() -]{8,25}$/.test(f.phone.trim())) return setError('Ingresá un teléfono válido (con característica)');
     if (!f.paymentMethod) return setError('Elegí cómo vas a pagar');
     if (!method) return setError('Elegí cómo te llega el pedido');
+    if (needsAddress && !quote) return setError('Ingresá tu código postal para calcular el envío');
     if (needsAddress && (!f.address.trim() || !f.city.trim() || !f.province.trim())) return setError('Completá dirección, ciudad y provincia');
     if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setError('Revisá el email');
 
@@ -105,7 +154,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
             email: f.email,
             dni: f.dni,
             paymentMethod: f.paymentMethod,
-            shipping: { methodId: f.methodId, address: f.address, city: f.city, province: f.province, zip: f.zip },
+            shipping: { methodId: f.methodId, address: f.address, city: f.city, province: f.province, zip: normalizeCp(f.zip) },
             note: f.note,
           },
         }),
@@ -147,6 +196,16 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
         </Group>
 
         <Group title="¿Cómo te llega?">
+          <Input label="Código postal" value={f.zip} onChange={(v) => set({ zip: normalizeCp(v) })} autoComplete="postal-code" inputMode="numeric" placeholder="Ej: 3000" maxLength={8} />
+          <p className="-mt-1 font-grotesk text-[11px] text-silver-500">
+            {quoting
+              ? 'Calculando envío…'
+              : quoteError
+                ? <span className="text-red-300">{quoteError}</span>
+                : quote
+                  ? `Envíos a ${quote.province}`
+                  : <>Ingresalo para ver las opciones y el costo de envío · <a href="https://www.correoargentino.com.ar/formularios/cpa" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-bone">No sé mi código postal</a></>}
+          </p>
           <div className="grid gap-2">
             {methods.map((m) => (
               <Choice key={m.id} name="envio" checked={f.methodId === m.id} onChange={() => set({ methodId: m.id })}>
@@ -162,7 +221,6 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
                 <Input label="Ciudad" value={f.city} onChange={(v) => set({ city: v })} autoComplete="address-level2" required />
                 <Input label="Provincia" value={f.province} onChange={(v) => set({ province: v })} autoComplete="address-level1" required />
               </div>
-              <Input label="Código postal (opcional)" value={f.zip} onChange={(v) => set({ zip: v })} autoComplete="postal-code" inputMode="numeric" />
             </div>
           )}
         </Group>

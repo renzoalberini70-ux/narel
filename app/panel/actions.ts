@@ -395,7 +395,18 @@ export async function saveSettings(input: Settings) {
     const wa = str(input.whatsappNumber, 20).replace(/\D/g, '');
     if (wa.length < 10) throw new Error('El número de WhatsApp tiene que ir con código de país, sin + ni espacios (ej: 5493425903077)');
     const methods = (input.shippingMethods ?? [])
-      .map((m) => ({ id: str(m.id, 30) || slugify(m.label) || Math.random().toString(36).slice(2, 6), label: str(m.label, 40), price: money(m.price), ...(m.pickup ? { pickup: true } : {}) }))
+      .map((m) => {
+        const zones = !m.pickup && Array.isArray(m.zones) ? Array.from({ length: 5 }, (_, i) => (m.zones?.[i] === null || m.zones?.[i] === undefined || Number.isNaN(Number(m.zones?.[i])) ? null : money(Number(m.zones[i])))) : null;
+        const priced = zones?.filter((z): z is number => z !== null) ?? [];
+        return {
+          id: str(m.id, 30) || slugify(m.label) || Math.random().toString(36).slice(2, 6),
+          label: str(m.label, 60),
+          // referencia para pedidos manuales: la zona más cara a la que llega
+          price: zones ? (priced.length ? Math.max(...priced) : 0) : money(m.price),
+          ...(m.pickup ? { pickup: true } : {}),
+          ...(zones ? { zones } : {}),
+        };
+      })
       .filter((m) => m.label);
     must(
       await sb

@@ -19,7 +19,9 @@ import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { scrollToY } from '@/lib/scroll';
 import { Badges } from './Badges';
 import { PaymentMethods, ShippingInfo } from './PaymentMethods';
+import { ShippingCalculator } from './ShippingCalculator';
 import { SizePicker, sizeLabel } from './SizePicker';
+import { TrustBadges } from './TrustBadges';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppFloat';
 import { VideoCycler } from '@/components/ui/VideoCycler';
 
@@ -314,6 +316,12 @@ export function ProductDetail({ product }: { product: Product }) {
           <div className="mt-8 border-t border-silver-800 pt-6">
             <p className="mb-3 font-grotesk text-micro uppercase text-silver-500">Medios de envío</p>
             <ShippingInfo />
+            <p className="mb-3 mt-6 font-grotesk text-micro uppercase text-silver-500">Calculá el costo de envío</p>
+            <ShippingCalculator price={final * qty} />
+          </div>
+
+          <div className="mt-8 border-t border-silver-800 pt-6">
+            <TrustBadges />
           </div>
         </motion.div>
       </div>

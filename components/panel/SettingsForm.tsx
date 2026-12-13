@@ -1,11 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import type { Settings, ShippingMethod } from '@/lib/store-types';
+import { SHIPPING_ZONES, type Settings, type ShippingMethod } from '@/lib/store-types';
 import { saveSettings } from '@/app/panel/actions';
 import { useAction, useUnsavedWarning } from './client';
 import { Field, SectionTitle, btn, inputCls } from './ui';
-import { money } from './format';
 
 export function SettingsForm({ settings }: { settings: Settings }) {
   const { pending, exec } = useAction();
@@ -44,22 +43,62 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
       <SectionTitle>Envíos</SectionTitle>
       <div className="space-y-2">
-        {s.shippingMethods.map((m, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-3 rounded-lg border border-edge bg-surface px-4 py-3">
-            <input value={m.label} onChange={(e) => setMethod(i, { label: e.target.value })} placeholder="Nombre" className="min-w-0 flex-1 border border-edge px-3 py-2 font-grotesk text-[14px]" />
-            <label className="flex items-center gap-2 font-mono text-[11px] text-dim">
-              $
-              <input type="number" min={0} step={100} disabled={m.pickup} value={m.pickup ? 0 : m.price} onChange={(e) => setMethod(i, { price: Number(e.target.value) || 0 })} className="w-28 border border-edge px-3 py-2 text-fg disabled:bg-canvas" />
-            </label>
-            <label className="flex items-center gap-2 font-grotesk text-[13px]">
-              <input type="checkbox" checked={!!m.pickup} onChange={(e) => setMethod(i, { pickup: e.target.checked })} />
-              Retiro en local
-            </label>
-            <button type="button" onClick={() => set({ shippingMethods: s.shippingMethods.filter((_, k) => k !== i) })} className="font-mono text-[18px] leading-none text-dim hover:text-red-400" aria-label="Quitar">×</button>
-          </div>
-        ))}
-        <button type="button" onClick={() => set({ shippingMethods: [...s.shippingMethods, { id: '', label: '', price: 0 }] })} className={btn.small}>+ Método de envío</button>
-        <p className="font-grotesk text-[13px] text-dim">Los precios son de referencia para cargar pedidos ({s.shippingMethods.filter((m) => !m.pickup).map((m) => `${m.label} ${money(m.price)}`).join(' · ') || 'sin envíos'}). En la tienda se muestran los nombres.</p>
+        {s.shippingMethods.map((m, i) => {
+          const zoned = !m.pickup && Array.isArray(m.zones);
+          return (
+            <div key={i} className="rounded-lg border border-edge bg-surface px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <input value={m.label} onChange={(e) => setMethod(i, { label: e.target.value })} placeholder="Nombre" className="min-w-0 flex-1 border border-edge px-3 py-2 font-grotesk text-[14px]" />
+                {!m.pickup && !zoned && (
+                  <label className="flex items-center gap-2 font-mono text-[11px] text-dim">
+                    $
+                    <input type="number" min={0} step={100} value={m.price} onChange={(e) => setMethod(i, { price: Number(e.target.value) || 0 })} className="w-28 border border-edge px-3 py-2 text-fg" />
+                  </label>
+                )}
+                {!m.pickup && (
+                  <label className="flex items-center gap-2 font-grotesk text-[13px]">
+                    <input type="checkbox" checked={zoned} onChange={(e) => setMethod(i, { zones: e.target.checked ? Array(5).fill(m.price || 0) : undefined })} />
+                    Precio por zona
+                  </label>
+                )}
+                <label className="flex items-center gap-2 font-grotesk text-[13px]">
+                  <input type="checkbox" checked={!!m.pickup} onChange={(e) => setMethod(i, { pickup: e.target.checked, ...(e.target.checked ? { zones: undefined } : {}) })} />
+                  Retiro en local
+                </label>
+                <button type="button" onClick={() => set({ shippingMethods: s.shippingMethods.filter((_, k) => k !== i) })} className="font-mono text-[18px] leading-none text-dim hover:text-red-400" aria-label="Quitar">×</button>
+              </div>
+              {zoned && (
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {SHIPPING_ZONES.map((z, k) => (
+                    <label key={z.n} className="block" title={z.hint}>
+                      <span className="mb-1 block font-mono text-[10px] uppercase text-dim">{z.label}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={100}
+                        value={m.zones?.[k] ?? ''}
+                        placeholder="No llega"
+                        onChange={(e) => setMethod(i, { zones: (m.zones ?? Array(5).fill(null)).map((v, j) => (j === k ? (e.target.value === '' ? null : Number(e.target.value)) : v)) })}
+                        className="w-full border border-edge px-2 py-1.5 font-grotesk text-[13px] text-fg placeholder:text-dim"
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <button type="button" onClick={() => set({ shippingMethods: [...s.shippingMethods, { id: '', label: '', price: 0, zones: [0, 0, 0, 0, 0] }] })} className={btn.small}>+ Método de envío</button>
+        <div className="font-grotesk text-[13px] leading-relaxed text-dim">
+          <p>El precio por zona se calcula con el código postal del cliente, desde Santa Fe capital. Dejá vacía una zona si ese envío no llega ahí.</p>
+          <ul className="mt-1">
+            {SHIPPING_ZONES.map((z) => (
+              <li key={z.n}>
+                <strong className="font-semibold text-fg">{z.label}:</strong> {z.hint}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <SectionTitle>Contacto</SectionTitle>

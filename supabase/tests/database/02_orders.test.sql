@@ -1,6 +1,6 @@
 -- Pedidos (modelo del panel): pedido web, pedido manual, estados y stock compartido de conjuntos.
 begin;
-select plan(29);
+select plan(34);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000a1';
@@ -31,12 +31,12 @@ select is((public.create_web_order('WEBTEST2', '[]') ->> 'subtotal')::numeric, 1
 
 -- checkout con datos del cliente
 create temp table cust on commit drop as select
-  '{"name":"Ana Paz","phone":"+54 9 342 555-0000","paymentMethod":"transferencia","shipping":{"methodId":"correo","address":"San Martín 123","city":"Santa Fe","province":"Santa Fe"}}'::jsonb as c;
+  '{"name":"Ana Paz","phone":"+54 9 342 555-0000","paymentMethod":"transferencia","shipping":{"methodId":"correo","address":"San Martín 123","city":"Buenos Aires","province":"CABA","zip":"C1425ABC"}}'::jsonb as c;
 grant select on cust to anon;
 insert into result select 'chk', public.create_web_order('WEBCHK22',
   jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 1)), (select c from cust));
--- 52000 − 20% = 41600, no llega a envío gratis (100000) → + 8500 de Correo
-select is((select (v ->> 'total')::numeric from result where k = 'chk'), 50100::numeric, 'checkout: descuento por transferencia + envío del método');
+-- 52000 − 20% = 41600, no llega a envío gratis → + 9500 de Correo a CABA (zona 3)
+select is((select (v ->> 'total')::numeric from result where k = 'chk'), 51100::numeric, 'checkout: descuento por transferencia + envío según la zona del código postal');
 select is((select v ->> 'shippingLabel' from result where k = 'chk'), 'Correo Argentino', 'checkout: devuelve el envío elegido');
 insert into result select 'free', public.create_web_order('WEBFREE2',
   jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 3)), (select c from cust));
@@ -45,6 +45,19 @@ select throws_ok($$ select public.create_web_order('WEBBAD22', jsonb_build_array
                      (select c - 'paymentMethod' from cust)) $$, 'P0001', 'Elegí cómo vas a pagar', 'checkout: exige el medio de pago');
 select throws_ok($$ select public.create_web_order('WEBBAD23', jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 1)),
                      jsonb_set((select c from cust), '{shipping,address}', '""')) $$, 'P0001', 'Completá dirección, ciudad y provincia para el envío', 'checkout: exige la dirección si no retira');
+
+-- envío por zona de código postal
+insert into result select 'sf', public.create_web_order('WEBZON22', jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 1)),
+  jsonb_set((select c from cust), '{shipping,zip}', '"3000"'));
+select is((select (v ->> 'shippingCost')::numeric from result where k = 'sf'), 5000::numeric, 'checkout: Correo a Santa Fe capital cobra la zona 1');
+select throws_ok($$ select public.create_web_order('WEBZON23', jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 1)),
+                     jsonb_set((select c from cust), '{shipping,zip}', '"12"')) $$, 'P0001', 'Revisá el código postal: no lo reconocemos', 'checkout: exige un código postal válido');
+select throws_ok($$ select public.create_web_order('WEBZON24', jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 1)),
+                     jsonb_set((select c from cust), '{shipping,methodId}', '"moto"')) $$, 'P0001', 'Moto (Santa Fe capital y alrededores) no llega a tu código postal: elegí otra forma de envío', 'checkout: un método que no llega a la zona se rechaza');
+select ok((select bool_and(z1 <= z2) from (
+  select (public.shipping_quote(a) -> 'methods' -> 0 ->> 'price')::numeric z1, (public.shipping_quote(b) -> 'methods' -> 0 ->> 'price')::numeric z2
+    from (values ('2000', '1425'), ('1425', '5500'), ('5500', '8300'), ('3100', '4400')) v(a, b)) t), 'envío: más lejos nunca sale más barato');
+select is(public.shipping_quote('9410') ->> 'province', 'Tierra del Fuego', 'envío: reconoce la provincia del código postal');
 select throws_ok($$ select public.create_web_order('abc', '[]') $$, 'P0001', 'Código inválido', 'valida el código');
 select throws_ok($$ select public.create_web_order('WEBTEST3', jsonb_build_array(
     jsonb_build_object('productId', (select conjunto from ids), 'size', 'Campera L', 'qty', 1))) $$,

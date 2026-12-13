@@ -44,7 +44,25 @@ export type HomeConfig = {
   featuredSetId: string;
 };
 
-export type ShippingMethod = { id: string; label: string; price: number; pickup?: boolean };
+/**
+ * Método de envío. `zones`: precio por zona de código postal (z1 Santa Fe capital … z5 Patagonia; null = no llega).
+ * Sin `zones` se cobra `price` fijo. `price` también es el valor de referencia para pedidos cargados a mano.
+ */
+export type ShippingMethod = { id: string; label: string; price: number; pickup?: boolean; zones?: (number | null)[] };
+
+/** Zonas de envío desde Santa Fe capital (el código postal → zona lo resuelve la base). */
+export const SHIPPING_ZONES = [
+  { n: 1, label: 'Zona 1', hint: 'Santa Fe capital y alrededores' },
+  { n: 2, label: 'Zona 2', hint: 'Resto de Santa Fe, Entre Ríos, Córdoba, norte de Bs. As.' },
+  { n: 3, label: 'Zona 3', hint: 'CABA, GBA, oeste de Bs. As., Corrientes, Chaco, Sgo. del Estero' },
+  { n: 4, label: 'Zona 4', hint: 'NOA, Cuyo, Misiones, Formosa, La Pampa, sur de Bs. As.' },
+  { n: 5, label: 'Zona 5', hint: 'Patagonia' },
+] as const;
+
+/** Respuesta del calculador de envío (/api/envio?cp=…). */
+export type ShippingQuote =
+  | { ok: true; zip: number; zone: number; province: string; freeShippingFrom: number; methods: { id: string; label: string; price: number }[] }
+  | { ok: false };
 
 export type Settings = {
   /** 0.2 = 20% OFF por transferencia / efectivo. */

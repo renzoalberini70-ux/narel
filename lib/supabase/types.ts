@@ -329,6 +329,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"shipping_postal_ranges": {
+                  Row: {
+                    "cp_from": number,"cp_to": number,"province": string,"zone": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cp_from": number,"cp_to": number,"province": string,"zone": number
+                  }
+                  Update: {
+                    "cp_from"?: number,"cp_to"?: number,"province"?: string,"zone"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"store_settings": {
                   Row: {
                     "announcements": (string)[],"featured_set_id": string | null,"free_shipping_from": number,"home_sections": NonNullable<Json>,"id": boolean,"instagram_handle": string,"instagram_url": string,"low_stock_threshold": number,"max_installments": number,"new_days": number,"owner_name": string,"shipping_methods": NonNullable<Json>,"transfer_discount": number,"transfer_info": string,"updated_at": string,"video_drop_id": string | null,"whatsapp_display": string,"whatsapp_number": string
@@ -476,6 +490,14 @@ isOneToOne: false
 "resolve_order_units":
 { Args: { "p_product_id": string,"p_size": string }; Returns: {
               "group_label": string,"product_id": string,"size": string,"variant_id": string
+            }[]
+                           },
+"shipping_quote":
+{ Args: { "p_zip": string }; Returns: Json
+                           },
+"shipping_zone":
+{ Args: { "p_zip": string }; Returns: {
+              "province": string,"zip": number,"zone": number
             }[]
                            },
 "transfer_price":
