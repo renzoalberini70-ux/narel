@@ -16,6 +16,7 @@ const NAV = [
   { href: '/panel/importar', label: 'Importar stock' },
   { href: '/panel/fotos', label: 'Fotos masivas', super: true },
   { href: '/panel/estudio', label: 'Fotos del estudio', super: true },
+  { href: '/panel/destacados', label: 'Destacados' },
   { href: '/panel/secciones', label: 'Secciones' },
   { href: '/panel/arrepentimientos', label: 'Arrepentimientos', badge: 'returns', super: true },
   { href: '/panel/configuracion', label: 'Configuración', super: true },

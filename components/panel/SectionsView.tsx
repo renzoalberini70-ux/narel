@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { CategoryDef, PromoDef } from '@/lib/store-types';
-import { deleteCategory, moveCategory, saveCategory, savePromos, setCategoryVisible } from '@/app/panel/actions';
+import { deleteCategory, moveCategory, saveCategory, savePromos, setCategoryVisible, setPromosEnabled } from '@/app/panel/actions';
 import { Toggle, useAction } from './client';
 import { Field, SectionTitle, btn, cls, inputCls } from './ui';
 import { money } from './format';
@@ -12,9 +12,11 @@ type Props = {
   counts: Record<string, number>;
   /** Null para el dueño: los combos solo los edita un superadmin. */
   promos: PromoDef[] | null;
+  /** Interruptor general del Sector 2x1 (lo ven el dueño y el superadmin). */
+  promosOn: boolean;
 };
 
-export function SectionsView({ categories, counts, promos }: Props) {
+export function SectionsView({ categories, counts, promos, promosOn }: Props) {
   const { pending, exec } = useAction();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState({ label: '', sizes: '' });
@@ -49,6 +51,15 @@ export function SectionsView({ categories, counts, promos }: Props) {
 
   return (
     <div className="max-w-4xl">
+      <SectionTitle>Sector 2x1</SectionTitle>
+      <div className={cls('mb-2 flex items-center gap-4 rounded-lg border border-edge bg-surface px-5 py-4', !promosOn && 'bg-canvas/60')}>
+        <div className="min-w-0 flex-1">
+          <p className="font-grotesk text-[16px] font-semibold">{promosOn ? 'Visible en la tienda' : 'Oculto en la tienda'}</p>
+          <p className="font-grotesk text-[13px] text-dim">Apagado, no se ve nada del 2x1: ni la sección, ni las etiquetas de las prendas, ni el filtro del catálogo, ni los anuncios de combos.</p>
+        </div>
+        <Toggle checked={promosOn} disabled={pending} label="Mostrar el Sector 2x1" onChange={(v) => exec(() => setPromosEnabled(v), v ? 'Sector 2x1 visible' : 'Sector 2x1 oculto')} />
+      </div>
+
       <SectionTitle aside={!adding && <button onClick={() => startEdit()} className={btn.small}>+ Nueva categoría</button>}>Categorías del catálogo</SectionTitle>
       <p className="mb-4 font-grotesk text-[14px] text-dim">Si apagás una categoría, sus productos dejan de verse en la tienda (no se borran). En el catálogo solo aparecen las que tienen productos.</p>
       <ul className="rounded-lg border border-edge bg-surface">

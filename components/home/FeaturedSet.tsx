@@ -8,6 +8,7 @@ import { formatARS, transferPrice, type Product } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Badges } from '@/components/product/Badges';
+import { HOME_DEFAULTS } from '@/lib/store-types';
 
 /** CONJUNTO DESTACADO — foto editorial a sangre + desglose de prendas + precio del set. */
 export function FeaturedSet() {
@@ -19,6 +20,9 @@ export function FeaturedSet() {
   if (!set) return null;
   const parts = (set.includes ?? []).map((id) => getById(id)).filter(Boolean) as Product[];
   const href = `/producto/${set.slug}`;
+  // textos y foto editables desde el panel → Destacados (vacío = lo del producto)
+  const c = home.content.set;
+  const image = c.image || set.images[0];
 
   return (
     <section id="conjunto" ref={ref} aria-labelledby="conjunto-title" className="relative overflow-hidden border-t border-silver-900 bg-void py-20 md:py-28">
@@ -35,7 +39,7 @@ export function FeaturedSet() {
             {/* parallax solo en la compu: en táctil (data-touch-static) la foto queda quieta */}
             <motion.div data-touch-static style={{ y }} className="absolute -inset-y-[10%] inset-x-0">
               <Image
-                src={set.images[0]}
+                src={image}
                 alt={`${set.name} — ${set.variant}`}
                 fill
                 sizes="(min-width: 768px) 50vw, 100vw"
@@ -56,7 +60,7 @@ export function FeaturedSet() {
             viewport={{ once: true }}
             className="font-grotesk text-micro uppercase text-silver-500"
           >
-            Conjunto destacado de la semana
+            {c.kicker || HOME_DEFAULTS.set.kicker}
           </motion.p>
           {/* la animación la dispara el h2 (visible): el texto arranca escondido dentro de su caja
               y el navegador nunca lo detectaría como "en pantalla" */}
@@ -66,10 +70,10 @@ export function FeaturedSet() {
               variants={{ hidden: { y: '110%' }, show: { y: '0%' } }}
               transition={{ duration: 1, ease: EASE_BRUTAL }}
             >
-              {set.name.replace(/^conjunto\s+/i, '')}
+              {c.title || set.name.replace(/^conjunto\s+/i, '')}
             </motion.span>
           </motion.h2>
-          <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{set.description}</p>
+          <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{c.description || set.description}</p>
 
           <ul className="mt-8 divide-y divide-silver-800 border-y border-silver-800">
             {parts.map((p, i) => (
@@ -109,7 +113,7 @@ export function FeaturedSet() {
             href={href}
             className="group mt-8 inline-flex items-center gap-4 rounded-pill bg-bone px-8 py-4 font-grotesk text-label font-bold uppercase text-void transition-transform hover:-translate-y-0.5"
           >
-            Llevar el conjunto
+            {c.cta || HOME_DEFAULTS.set.cta}
             <span className="transition-transform duration-500 ease-silk group-hover:translate-x-1">→</span>
           </Link>
         </div>

@@ -42,7 +42,20 @@ export type HomeConfig = {
   instagram: boolean;
   videoDropId: string;
   featuredSetId: string;
+  /** Textos y foto de los destacados (panel → Destacados). Vacío = lo del producto. */
+  content: HomeContent;
 };
+
+export type HomeContent = {
+  drop: { kicker?: string; eyebrow?: string; title?: string; description?: string };
+  set: { kicker?: string; title?: string; description?: string; image?: string; cta?: string };
+};
+
+/** Textos de fábrica de los destacados (si el panel los deja vacíos). */
+export const HOME_DEFAULTS = {
+  drop: { kicker: 'Drop destacado · en video', eyebrow: 'Narel si garpa' },
+  set: { kicker: 'Conjunto destacado de la semana', cta: 'Llevar el conjunto' },
+} as const;
 
 /**
  * Método de envío. `zones`: precio por zona de código postal (z1 Santa Fe capital … z5 Patagonia; null = no llega).

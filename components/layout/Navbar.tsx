@@ -51,7 +51,17 @@ export function Navbar() {
 
   const [menu, setMenu] = useState(false);
   const [faq, setFaq] = useState(false);
-  const instagramUrl = useStore().settings.instagramUrl;
+  const { settings, promos, home } = useStore();
+  const instagramUrl = settings.instagramUrl;
+  // solo los links de las secciones que se ven en la tienda
+  const links = LINKS.filter((l) =>
+    l.target === 'sector-2x1' ? home.promos && promos.some((p) => p.visible)
+    : l.target === 'drop' ? home.videoDrop && !!home.videoDropId
+    : l.target === 'conjunto' ? home.featuredSet && !!home.featuredSetId
+    : l.target === 'catalogo' ? home.catalog
+    : l.target === 'lookbook' ? home.lookbook
+    : true,
+  );
 
   const go = (target: string) => {
     setMenu(false);
@@ -89,7 +99,7 @@ export function Navbar() {
       {/* grilla de 3 columnas: links | logo 3D centrado | instagram + carrito */}
       <nav className="mx-auto grid h-full max-w-[1920px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 md:px-8">
         <ul className="hidden items-center gap-1 justify-self-start lg:flex">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <li key={l.target}>
               <button
                 onClick={() => go(l.target)}
@@ -190,7 +200,7 @@ export function Navbar() {
           >
             <nav aria-label="Secciones" className="flex-1">
               <ul className="space-y-1">
-                {LINKS.map((l, i) => (
+                {links.map((l, i) => (
                   <li key={l.target} className="overflow-hidden">
                     <motion.button
                       onClick={() => go(l.target)}

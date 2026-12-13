@@ -35,7 +35,7 @@ export const STORE_TAG = 'store';
 /** Segundos máximos que la tienda puede mostrar datos viejos si algo no invalidó la caché. */
 export const STORE_REVALIDATE = 60;
 
-const DEFAULT_HOME: Omit<HomeConfig, 'videoDropId' | 'featuredSetId'> = {
+const DEFAULT_HOME: Omit<HomeConfig, 'videoDropId' | 'featuredSetId' | 'content'> = {
   banner: true,
   promos: true,
   videoDrop: true,
@@ -49,7 +49,7 @@ const DEFAULT_HOME: Omit<HomeConfig, 'videoDropId' | 'featuredSetId'> = {
 const PUBLIC_PRODUCT_COLS =
   'id, slug, name, variant, description, details, price, compare_at, installments, model3d_url, active, added_at, created_at, updated_at';
 const PUBLIC_SETTINGS_COLS =
-  'transfer_discount, new_days, free_shipping_from, max_installments, low_stock_threshold, announcements, shipping_methods, home_sections, featured_set_id, video_drop_id, whatsapp_number, whatsapp_display, instagram_url, instagram_handle';
+  'transfer_discount, new_days, free_shipping_from, max_installments, low_stock_threshold, announcements, shipping_methods, home_sections, home_content, featured_set_id, video_drop_id, whatsapp_number, whatsapp_display, instagram_url, instagram_handle';
 
 const productSelect = (cols: string) => `
   ${cols},
@@ -246,6 +246,7 @@ async function loadCatalog(sb: Client, admin: boolean) {
       ...(s.home_sections ?? {}),
       videoDropId: s.video_drop_id ?? '',
       featuredSetId: s.featured_set_id ?? '',
+      content: { drop: s.home_content?.drop ?? {}, set: s.home_content?.set ?? {} },
     } as HomeConfig,
     categories: must<Row[]>(categories as never, 'las categorías').map(
       (c): CategoryDef => ({ id: c.slug, label: c.name, visible: c.active, sizes: c.default_sizes ?? [] }),
@@ -318,14 +319,22 @@ export function isPublished(p: DbProduct, db: Pick<Db, 'categories'>) {
   return p.visible && p.images.length > 0 && (!cat || cat.visible);
 }
 
+/** Anuncio del 2x1: "Sector 2x1 activo" o un combo tipo "2 Baggies x $58.000". */
+const isPromoAnnouncement = (a: string) => /2\s*x\s*1/i.test(a) || /^\s*\d+\s.+\sx\s*\$/i.test(a);
+
 export function buildStorefront(db: Omit<Db, 'orders' | 'returns' | 'version'>): Storefront {
   const { transferInfo: _t, ownerName: _o, ...settings } = db.settings;
+  // Sector 2x1 apagado desde el panel: la tienda no ve ningún combo (sección, etiquetas, filtros ni anuncios)
+  const promosOn = db.home.promos;
   return {
-    products: db.products.filter((p) => isPublished(p, db)).map(toStoreProduct),
+    products: db.products
+      .filter((p) => isPublished(p, db))
+      .map(toStoreProduct)
+      .map((p) => (promosOn ? p : { ...p, promoId: undefined })),
     categories: db.categories,
-    promos: db.promos,
+    promos: promosOn ? db.promos : db.promos.map((p) => ({ ...p, visible: false })),
     home: db.home,
-    settings,
+    settings: promosOn ? settings : { ...settings, announcements: settings.announcements.filter((a) => !isPromoAnnouncement(a)) },
   };
 }
 

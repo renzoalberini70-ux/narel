@@ -41,8 +41,10 @@ export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount 
 ];
 
 function useFaqs() {
-  const { settings } = useStore();
-  return useMemo(() => buildFaqs(settings), [settings]);
+  const { settings, promos } = useStore();
+  // Sector 2x1 apagado desde el panel: sin preguntas del 2x1
+  const promosOn = promos.some((p) => p.visible);
+  return useMemo(() => buildFaqs(settings).filter((f) => promosOn || !/2x1/i.test(f.q)), [settings, promosOn]);
 }
 
 /** Acordeón de preguntas. */

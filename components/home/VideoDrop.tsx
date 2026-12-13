@@ -9,6 +9,7 @@ import { useCart } from '@/lib/cart';
 import { EASE_BRUTAL } from '@/lib/motion';
 import { VideoCycler } from '@/components/ui/VideoCycler';
 import { Badges } from '@/components/product/Badges';
+import { HOME_DEFAULTS } from '@/lib/store-types';
 import { SizePicker, sizeLabel } from '@/components/product/SizePicker';
 
 /**
@@ -32,6 +33,8 @@ export function VideoDrop() {
   const chosen = sizeLabel(p.sizeGroups, sizes);
   const per = installmentValue(p);
   const href = `/producto/${p.slug}`;
+  // textos editables desde el panel → Destacados (vacío = lo del producto)
+  const c = home.content.drop;
 
   return (
     <section ref={sectionRef} id="drop" aria-labelledby="drop-title" className="relative overflow-hidden border-t border-silver-900 bg-void py-20 md:py-28">
@@ -48,7 +51,7 @@ export function VideoDrop() {
         <div className="order-2 md:order-1">
           <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="flex items-center gap-3 font-grotesk text-micro uppercase text-silver-400">
             <span className="h-1.5 w-1.5 animate-flicker rounded-full bg-bone" />
-            Drop destacado · en video
+            {c.kicker || HOME_DEFAULTS.drop.kicker}
           </motion.p>
 
           <h2 id="drop-title" className="mt-3">
@@ -59,7 +62,7 @@ export function VideoDrop() {
                 animate={{ y: shown ? '0%' : '110%' }}
                 transition={{ duration: 0.9, ease: EASE_BRUTAL }}
               >
-                Narel si garpa
+                {c.eyebrow || HOME_DEFAULTS.drop.eyebrow}
               </motion.span>
             </span>
             <span className="block overflow-hidden">
@@ -69,13 +72,13 @@ export function VideoDrop() {
                 animate={{ y: shown ? '0%' : '110%' }}
                 transition={{ duration: 1, ease: EASE_BRUTAL, delay: 0.1 }}
               >
-                {p.name}
+                {c.title || p.name}
               </motion.span>
             </span>
           </h2>
 
           <Badges product={p} max={4} className="mt-5" />
-          <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{p.description}</p>
+          <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{c.description || p.description}</p>
 
           {/* precios */}
           <div className="mt-8 flex flex-wrap items-end gap-6">

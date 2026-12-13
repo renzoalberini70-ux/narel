@@ -15,6 +15,7 @@ import {
   slugify,
   stockKey,
   type DbProduct,
+  type HomeContent,
   type Order,
   type OrderOrigin,
   type OrderStatus,
@@ -384,6 +385,47 @@ export async function savePromos(promos: PromoDef[]) {
     }
     return {};
   }, SUPER);
+}
+
+/** Muestra u oculta todo el Sector 2x1 en la tienda (dueño y superadmin). */
+export async function setPromosEnabled(on: boolean) {
+  return run(async (sb) => {
+    must(await sb.rpc('admin_set_promos_enabled', { p_on: !!on }));
+    return {};
+  });
+}
+
+// ── destacados de la home ───────────────────────────────────
+
+export type HighlightsInput = {
+  videoDrop: boolean;
+  videoDropId: string;
+  featuredSet: boolean;
+  featuredSetId: string;
+  content: HomeContent;
+};
+
+/** Drop en video + conjunto de la semana: qué producto, textos y foto (dueño y superadmin). */
+export async function saveHighlights(input: HighlightsInput) {
+  return run(async (sb) => {
+    const d = input.content?.drop ?? {};
+    const s = input.content?.set ?? {};
+    const image = str(s.image, 500);
+    if (image && !isMediaUrl(image)) throw new Error('La foto del conjunto no es válida: subila desde acá');
+    must(
+      await sb.rpc('admin_save_home_highlights', {
+        p: {
+          videoDrop: !!input.videoDrop,
+          videoDropId: str(input.videoDropId, 40) || null,
+          featuredSet: !!input.featuredSet,
+          featuredSetId: str(input.featuredSetId, 40) || null,
+          drop: { kicker: str(d.kicker, 60), eyebrow: str(d.eyebrow, 60), title: str(d.title, 60), description: str(d.description, 600) },
+          set: { kicker: str(s.kicker, 60), title: str(s.title, 60), description: str(s.description, 600), image, cta: str(s.cta, 40) },
+        },
+      }),
+    );
+    return {};
+  });
 }
 
 // ── configuración ───────────────────────────────────────────

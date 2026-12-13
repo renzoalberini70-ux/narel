@@ -345,14 +345,14 @@ isOneToOne: false
                   ]
                 },"store_settings": {
                   Row: {
-                    "announcements": (string)[],"featured_set_id": string | null,"free_shipping_from": number,"home_sections": NonNullable<Json>,"id": boolean,"instagram_handle": string,"instagram_url": string,"low_stock_threshold": number,"max_installments": number,"new_days": number,"owner_name": string,"shipping_methods": NonNullable<Json>,"transfer_discount": number,"transfer_info": string,"updated_at": string,"video_drop_id": string | null,"whatsapp_display": string,"whatsapp_number": string
+                    "announcements": (string)[],"featured_set_id": string | null,"free_shipping_from": number,"home_content": NonNullable<Json>,"home_sections": NonNullable<Json>,"id": boolean,"instagram_handle": string,"instagram_url": string,"low_stock_threshold": number,"max_installments": number,"new_days": number,"owner_name": string,"shipping_methods": NonNullable<Json>,"transfer_discount": number,"transfer_info": string,"updated_at": string,"video_drop_id": string | null,"whatsapp_display": string,"whatsapp_number": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "announcements"?: (string)[],"featured_set_id"?: string | null,"free_shipping_from"?: number,"home_sections"?: NonNullable<Json>,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"low_stock_threshold"?: number,"max_installments"?: number,"new_days"?: number,"owner_name"?: string,"shipping_methods"?: NonNullable<Json>,"transfer_discount"?: number,"transfer_info"?: string,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
+                    "announcements"?: (string)[],"featured_set_id"?: string | null,"free_shipping_from"?: number,"home_content"?: NonNullable<Json>,"home_sections"?: NonNullable<Json>,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"low_stock_threshold"?: number,"max_installments"?: number,"new_days"?: number,"owner_name"?: string,"shipping_methods"?: NonNullable<Json>,"transfer_discount"?: number,"transfer_info"?: string,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
                   }
                   Update: {
-                    "announcements"?: (string)[],"featured_set_id"?: string | null,"free_shipping_from"?: number,"home_sections"?: NonNullable<Json>,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"low_stock_threshold"?: number,"max_installments"?: number,"new_days"?: number,"owner_name"?: string,"shipping_methods"?: NonNullable<Json>,"transfer_discount"?: number,"transfer_info"?: string,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
+                    "announcements"?: (string)[],"featured_set_id"?: string | null,"free_shipping_from"?: number,"home_content"?: NonNullable<Json>,"home_sections"?: NonNullable<Json>,"id"?: boolean,"instagram_handle"?: string,"instagram_url"?: string,"low_stock_threshold"?: number,"max_installments"?: number,"new_days"?: number,"owner_name"?: string,"shipping_methods"?: NonNullable<Json>,"transfer_discount"?: number,"transfer_info"?: string,"updated_at"?: string,"video_drop_id"?: string | null,"whatsapp_display"?: string,"whatsapp_number"?: string
                   }
                   Relationships: [
                     {
@@ -395,6 +395,9 @@ isOneToOne: false
 "admin_move_category":
 { Args: { "p_dir": number,"p_slug": string }; Returns: undefined
                            },
+"admin_save_home_highlights":
+{ Args: { "p": Json }; Returns: undefined
+                           },
 "admin_save_order":
 { Args: { "p": Json,"p_id": string }; Returns: Json
                            },
@@ -413,6 +416,9 @@ isOneToOne: false
 "admin_set_product_images":
 { Args: { "p_mode": string,"p_product_id": string,"p_urls": (string)[] }; Returns: undefined
                            },
+"admin_set_promos_enabled":
+{ Args: { "p_on": boolean }; Returns: undefined
+                           },
 "admin_set_return_status":
 { Args: { "p_id": string,"p_status": Database["public"]['Enums']["return_status"] }; Returns: undefined
                            },
@@ -424,6 +430,9 @@ isOneToOne: false
                            },
 "attach_transfer_receipt":
 { Args: { "p_code": string,"p_path": string }; Returns: undefined
+                           },
+"clean_text":
+{ Args: { "p": string,"p_max": number }; Returns: string
                            },
 "create_return":
 { Args: { "p": Json }; Returns: string
