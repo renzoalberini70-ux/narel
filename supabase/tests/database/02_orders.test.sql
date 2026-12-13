@@ -4,6 +4,8 @@ select plan(34);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000a1';
+-- método de prueba que solo llega a la zona 1 (para probar el rechazo por zona)
+update public.store_settings set shipping_methods = shipping_methods || '[{"id": "solo-z1", "label": "Envío local de prueba", "price": 3500, "zones": [3500, null, null, null, null]}]'::jsonb where id;
 
 create temp table ids on commit drop as
 select
@@ -53,7 +55,7 @@ select is((select (v ->> 'shippingCost')::numeric from result where k = 'sf'), 5
 select throws_ok($$ select public.create_web_order('WEBZON23', jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 1)),
                      jsonb_set((select c from cust), '{shipping,zip}', '"12"')) $$, 'P0001', 'Revisá el código postal: no lo reconocemos', 'checkout: exige un código postal válido');
 select throws_ok($$ select public.create_web_order('WEBZON24', jsonb_build_array(jsonb_build_object('productId', (select campera from ids), 'size', 'S', 'qty', 1)),
-                     jsonb_set((select c from cust), '{shipping,methodId}', '"moto"')) $$, 'P0001', 'Moto (Santa Fe capital y alrededores) no llega a tu código postal: elegí otra forma de envío', 'checkout: un método que no llega a la zona se rechaza');
+                     jsonb_set((select c from cust), '{shipping,methodId}', '"solo-z1"')) $$, 'P0001', 'Envío local de prueba no llega a tu código postal: elegí otra forma de envío', 'checkout: un método que no llega a la zona se rechaza');
 select ok((select bool_and(z1 <= z2) from (
   select (public.shipping_quote(a) -> 'methods' -> 0 ->> 'price')::numeric z1, (public.shipping_quote(b) -> 'methods' -> 0 ->> 'price')::numeric z2
     from (values ('2000', '1425'), ('1425', '5500'), ('5500', '8300'), ('3100', '4400')) v(a, b)) t), 'envío: más lejos nunca sale más barato');
