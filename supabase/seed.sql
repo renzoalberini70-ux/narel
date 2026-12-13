@@ -132,7 +132,6 @@ set featured_set_id  = (select id from public.products where slug = 'conjunto-cr
     -- precio por zona de código postal (z1 Santa Fe capital … z5 Patagonia; null = no llega). Ver migración shipping_zones.
     shipping_methods = '[
       {"id": "correo",   "label": "Correo Argentino",                      "price": 9500,  "zones": [5000, 7500, 9500, 12000, 15000]},
-      {"id": "andreani", "label": "Andreani",                              "price": 10500, "zones": [5500, 8000, 10500, 13000, 16500]},
       {"id": "viacargo", "label": "Vía Cargo",                             "price": 10000, "zones": [5500, 7500, 10000, 12500, 16000]},
       {"id": "retiro",   "label": "Retiro en local",                       "price": 0,     "pickup": true}
     ]', -- TODO: confirmar precios con el local
