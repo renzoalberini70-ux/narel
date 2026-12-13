@@ -13,6 +13,10 @@ import {
   TATTOO_WHATSAPP_DISPLAY,
 } from './catalog';
 
+/** Precio del piercing (lo confirmó el local, dic 2026). */
+export const PIERCING_PRICE = 'Piercing: $25.000 la perforación + aro';
+export const PIERCING_PRICE_NOTE = 'Incluye solo la colocación y la joyería. El líquido de cuidado se cobra aparte.';
+
 export type StudioSection = 'estudio' | 'barberia';
 export const STUDIO_SECTIONS: StudioSection[] = ['estudio', 'barberia'];
 export const isStudioSection = (v: unknown): v is StudioSection => v === 'estudio' || v === 'barberia';
@@ -33,6 +37,8 @@ export type StudioInfo = {
   wa: string;
   waDisplay: string;
   waText: string;
+  /** Precio destacado debajo del texto (opcional). */
+  price?: { label: string; note: string };
 };
 
 export const STUDIO_INFO: Record<StudioSection, StudioInfo> = {
@@ -47,6 +53,7 @@ export const STUDIO_INFO: Record<StudioSection, StudioInfo> = {
     wa: TATTOO_WHATSAPP,
     waDisplay: TATTOO_WHATSAPP_DISPLAY,
     waText: '¡Hola! Quiero pedir un turno en el estudio (tatuaje / piercing).',
+    price: { label: PIERCING_PRICE, note: PIERCING_PRICE_NOTE },
   },
   barberia: {
     href: '/barberia',

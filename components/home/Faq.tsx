@@ -12,6 +12,7 @@ import {
   formatARS,
 } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
+import { PIERCING_PRICE, PIERCING_PRICE_NOTE } from '@/lib/studio';
 import { lockScroll } from '@/lib/scroll';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppFloat';
@@ -23,11 +24,12 @@ type FaqSettings = { freeShippingFrom: number; maxInstallments: number; transfer
 // Política de cambios confirmada por el local (nov 2026). Envío gratis, cuotas y descuento salen del panel → Ajustes.
 export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount }: FaqSettings): QA[] => [
   { group: 'Estudio', q: '¿Cómo pido turno para un piercing?', a: `Escribinos por WhatsApp al ${TATTOO_WHATSAPP_DISPLAY} o por Instagram a ${TATTOO_INSTAGRAM_HANDLE}. Coordinamos día y horario y te contamos qué joyas tenemos disponibles.` },
+  { group: 'Estudio', q: '¿Cuánto sale un piercing?', a: `${PIERCING_PRICE}. ${PIERCING_PRICE_NOTE}` },
   { group: 'Estudio', q: '¿Cómo pido turno para tatuarme?', a: `Mandanos por WhatsApp (${TATTOO_WHATSAPP_DISPLAY}) o Instagram (${TATTOO_INSTAGRAM_HANDLE}) tu idea o referencia, la zona del cuerpo y el tamaño aproximado. Con eso te pasamos presupuesto y armamos la fecha.` },
   { group: 'Estudio', q: '¿Los menores se pueden hacer un piercing o tatuaje?', a: 'Sólo con la autorización y presencia de madre, padre o tutor, con DNI de ambos.' },
   { group: 'Estudio', q: '¿Cómo cuido mi piercing nuevo?', a: 'Limpiá la zona con solución fisiológica dos veces por día, no lo toques con las manos sucias, no lo gires y evitá piletas y mar las primeras semanas. Ante cualquier duda, escribinos.' },
   { group: 'Estudio', q: '¿La barbería atiende con turno?', a: `Sí. Pedí tu turno por WhatsApp al ${BARBER_WHATSAPP_DISPLAY} o por Instagram a ${BARBER_INSTAGRAM_HANDLE}. Estamos en el mismo local.` },
-  { group: 'Envíos', q: '¿Cómo hacen los envíos?', a: `Enviamos a todo el país por Correo Argentino (a domicilio o a sucursal). En Santa Fe capital y alrededores hacemos envíos en moto. Podés calcular el costo con tu código postal en cada producto o en el carrito. Envío gratis desde ${formatARS(freeShippingFrom)}.` },
+  { group: 'Envíos', q: '¿Cómo hacen los envíos?', a: `Enviamos a todo el país por Correo Argentino (a domicilio o a sucursal). Podés calcular el costo con tu código postal en cada producto o en el carrito. Envío gratis desde ${formatARS(freeShippingFrom)}.` },
   { group: 'Envíos', q: '¿Cuánto tarda en llegar?', a: 'En Santa Fe capital, de 24 a 48 hs. En el resto del país, entre 2 y 9 días hábiles según la zona. Al despachar te pasamos el código de seguimiento.' },
   { group: 'Envíos', q: '¿Puedo retirar en el local?', a: `Sí, sin costo. Estamos en ${STORE_ADDRESS}, Santa Fe de la Vera Cruz. Elegí "Retiro en local" al comprar y te avisamos cuándo está listo.` },
   { group: 'Tienda', q: '¿Qué medios de pago aceptan?', a: `Pagás directo en la web: transferencia y efectivo en Pago Fácil o Rapipago con ${Math.round(transferDiscount * 100)}% OFF, Mercado Pago y todas las tarjetas de crédito (hasta ${maxInstallments} cuotas) y débito.` },

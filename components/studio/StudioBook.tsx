@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from '@/components/ui/SmartImage';
-import { Actions } from '@/components/home/Studio';
+import { Actions, PriceNote } from '@/components/home/Studio';
 import { STUDIO_INFO, type StudioPhoto, type StudioSection } from '@/lib/studio';
 import { EASE_SILK } from '@/lib/motion';
 import { lockScroll } from '@/lib/scroll';
@@ -56,6 +56,7 @@ export function StudioBook({ section, photos }: { section: StudioSection; photos
           <p className="font-sync text-[clamp(1rem,2vw,1.5rem)] font-bold uppercase leading-tight text-silver-300">{info.kicker} · Book</p>
           <h1 className="text-chrome mt-3 font-brand text-giant uppercase">{info.title}</h1>
           <p className="mt-5 max-w-xl font-grotesk text-sm leading-relaxed text-silver-300">{info.text}</p>
+          <PriceNote section={section} />
         </div>
         <Actions section={section} showBook={false} />
       </div>

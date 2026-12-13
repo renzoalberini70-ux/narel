@@ -22,6 +22,7 @@ export function Studio({ photos }: { photos: StudioPhotos }) {
           <div>
             <Heading section="estudio" />
             <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{STUDIO_INFO.estudio.text}</p>
+            <PriceNote section="estudio" />
             <Actions section="estudio" count={photos.estudio.length} />
           </div>
           <Preview section="estudio" photos={photos.estudio} />
@@ -76,6 +77,18 @@ function Heading({ section }: { section: StudioSection }) {
         </MaskText>
       </h2>
     </>
+  );
+}
+
+/** Precio destacado de la sección (si tiene). */
+export function PriceNote({ section }: { section: StudioSection }) {
+  const price = STUDIO_INFO[section].price;
+  if (!price) return null;
+  return (
+    <div className="mt-5 max-w-md rounded-media border border-silver-700 bg-carbon/60 px-4 py-3 font-grotesk">
+      <p className="text-sm font-bold text-bone">{price.label}</p>
+      <p className="mt-1 text-xs leading-relaxed text-silver-400">{price.note}</p>
+    </div>
   );
 }
 
