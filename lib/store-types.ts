@@ -47,9 +47,13 @@ export type HomeConfig = {
 };
 
 export type HomeContent = {
-  drop: { kicker?: string; eyebrow?: string; title?: string; description?: string };
+  /** media: fotos / videos propios del drop (máx. 2, el primero es el principal). Vacío = los videos del producto. */
+  drop: { kicker?: string; eyebrow?: string; title?: string; description?: string; media?: HomeMedia[] };
   set: { kicker?: string; title?: string; description?: string; image?: string; cta?: string };
 };
+
+export type HomeMedia = { type: 'image' | 'video'; url: string };
+export const HOME_MEDIA_MAX = 2;
 
 /** Textos de fábrica de los destacados (si el panel los deja vacíos). */
 export const HOME_DEFAULTS = {

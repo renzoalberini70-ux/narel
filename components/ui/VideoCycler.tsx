@@ -7,9 +7,14 @@ import { useEffect, useRef, useState } from 'react';
  * con fundido. Barras de progreso estilo historias de Instagram (clickeables).
  * Se pausa sola cuando sale de pantalla para no gastar batería/datos.
  * Puede ser controlado (index + onIndexChange) para sincronizar con miniaturas.
+ * Con `kinds` también acepta fotos: una foto se muestra unos segundos y pasa a la siguiente.
  */
+/** Cuánto se queda una foto antes de pasar a la siguiente. */
+const PHOTO_MS = 5000;
+
 export function VideoCycler({
   sources,
+  kinds,
   posters = [],
   index: controlled,
   onIndexChange,
@@ -19,6 +24,8 @@ export function VideoCycler({
   label,
 }: {
   sources: string[];
+  /** Tipo de cada fuente (por defecto, todas video). */
+  kinds?: ('video' | 'image')[];
   posters?: string[];
   index?: number;
   onIndexChange?: (i: number) => void;
@@ -74,6 +81,22 @@ export function VideoCycler({
   }, [index, visible]);
 
   const next = () => setIndex((index + 1) % sources.length);
+  const isImage = (i: number) => kinds?.[i] === 'image';
+
+  // foto actual: barra de progreso por tiempo y después pasa a la siguiente (si hay más de una)
+  useEffect(() => {
+    if (!isImage(index) || !visible || sources.length < 2) return;
+    const start = Date.now();
+    const t = setInterval(() => {
+      const p = (Date.now() - start) / PHOTO_MS;
+      if (p >= 1) {
+        clearInterval(t);
+        setIndex((index + 1) % sources.length);
+      } else setProgress(p);
+    }, 100);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, visible, sources.length, kinds]);
 
   return (
     <div ref={wrap} className={`absolute inset-0 ${className}`} aria-label={label}>
@@ -82,7 +105,20 @@ export function VideoCycler({
         // eslint-disable-next-line @next/next/no-img-element
         <img src={posters[index]} alt="" className="absolute inset-0 h-full w-full object-cover" />
       )}
-      {sources.map((src, i) => (
+      {sources.map((src, i) =>
+        isImage(i) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={src}
+            ref={() => {
+              vids.current[i] = null;
+            }}
+            src={src}
+            alt=""
+            loading={i === 0 ? 'eager' : 'lazy'}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-silk ${i === index ? 'opacity-100' : 'opacity-0'}`}
+          />
+        ) : (
         <video
           key={src}
           ref={(el) => {
@@ -116,7 +152,8 @@ export function VideoCycler({
             i === index ? 'opacity-100' : 'opacity-0'
           }`}
         />
-      ))}
+        ),
+      )}
 
       {blocked && (
         <button

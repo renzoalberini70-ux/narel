@@ -28,7 +28,12 @@ export function VideoDrop() {
   // pero arranca recortado (clip-path / overflow) y el navegador nunca lo daba por visible: quedaba en negro.
   const sectionRef = useRef<HTMLElement>(null);
   const shown = useInView(sectionRef, { amount: 0.15 });
-  if (!p || !p.videos?.length) return null;
+  // fotos / videos propios del drop (panel → Destacados); si no hay, los videos del producto
+  const custom = home.content.drop.media ?? [];
+  if (!p || (!custom.length && !p.videos?.length)) return null;
+  const media = custom.length
+    ? { sources: custom.map((m) => m.url), kinds: custom.map((m) => m.type), posters: [] as string[] }
+    : { sources: p.videos ?? [], kinds: undefined, posters: p.images };
 
   const chosen = sizeLabel(p.sizeGroups, sizes);
   const per = installmentValue(p);
@@ -126,7 +131,7 @@ export function VideoDrop() {
           className="order-1 md:order-2"
         >
           <div className="chrome-border relative mx-auto aspect-[3/4] w-full max-w-[560px] overflow-hidden rounded-media bg-graphite shadow-chrome-glow">
-            <VideoCycler sources={p.videos} posters={p.images} interactiveBars label={`${p.name} — video`} />
+            <VideoCycler sources={media.sources} kinds={media.kinds} posters={media.posters} interactiveBars label={`${p.name} — video`} />
             <div className="scanlines pointer-events-none absolute inset-0" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-void/60 to-transparent" />
             {/* esquinas técnicas */}

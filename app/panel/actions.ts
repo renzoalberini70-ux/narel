@@ -12,6 +12,7 @@ import { planImport, type ImportLine, type ImportOptions } from '@/lib/admin/imp
 import {
   ORDER_STATUS_LABEL,
   RETURN_STATUS_LABEL,
+  HOME_MEDIA_MAX,
   slugify,
   stockKey,
   type DbProduct,
@@ -412,6 +413,8 @@ export async function saveHighlights(input: HighlightsInput) {
     const s = input.content?.set ?? {};
     const image = str(s.image, 500);
     if (image && !isMediaUrl(image)) throw new Error('La foto del conjunto no es válida: subila desde acá');
+    const media = (d.media ?? []).filter((m) => (m.type === 'image' || m.type === 'video') && isMediaUrl(m.url)).map((m) => ({ type: m.type, url: m.url }));
+    if (media.length > HOME_MEDIA_MAX) throw new Error(`El drop lleva como máximo ${HOME_MEDIA_MAX} fotos o videos`);
     must(
       await sb.rpc('admin_save_home_highlights', {
         p: {
@@ -419,7 +422,7 @@ export async function saveHighlights(input: HighlightsInput) {
           videoDropId: str(input.videoDropId, 40) || null,
           featuredSet: !!input.featuredSet,
           featuredSetId: str(input.featuredSetId, 40) || null,
-          drop: { kicker: str(d.kicker, 60), eyebrow: str(d.eyebrow, 60), title: str(d.title, 60), description: str(d.description, 600) },
+          drop: { kicker: str(d.kicker, 60), eyebrow: str(d.eyebrow, 60), title: str(d.title, 60), description: str(d.description, 600), media },
           set: { kicker: str(s.kicker, 60), title: str(s.title, 60), description: str(s.description, 600), image, cta: str(s.cta, 40) },
         },
       }),
