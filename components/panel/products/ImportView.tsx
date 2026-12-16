@@ -1,7 +1,8 @@
 'use client';
 
+/* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { parseTable, planImport, readLines, stockToCsv, suggestCategory, unknownCategories, type ImportOptions } from '@/lib/admin/importer';
 import { normName, type CategoryDef, type DbProduct } from '@/lib/store-types';
 import { applyImport } from '@/app/panel/actions';
@@ -9,7 +10,9 @@ import { useAction } from '../client';
 import { Field, Pill, SectionTitle, btn, cls, inputCls } from '../ui';
 import { money } from '../format';
 import { downloadText } from './ExportStockButton';
-import { xlsxToTsv } from '@/lib/admin/xlsx';
+import { readXlsx, type XlsxImage } from '@/lib/admin/xlsx';
+import { uploadImages } from '@/lib/admin/upload-client';
+import { setProductImages } from '@/app/panel/actions';
 
 type P = Pick<DbProduct, 'id' | 'name' | 'variant' | 'category' | 'price' | 'sizeGroups' | 'stock'>;
 
@@ -26,6 +29,17 @@ export function ImportView({ products, categories }: { products: P[]; categories
   const [opts, setOpts] = useState<ImportOptions>({ mode: 'set', create: true, defaultCategory: '' });
   const [done, setDone] = useState('');
   const [pendingItems, setPendingItems] = useState<{ id: string; label: string }[]>([]);
+  // fotos que venían dentro del Excel, por fila de la planilla
+  const [images, setImages] = useState<Map<number, XlsxImage[]>>(new Map());
+  const [photoStatus, setPhotoStatus] = useState('');
+  const thumbs = useMemo(() => {
+    const m = new Map<File, string>();
+    for (const list of Array.from(images.values())) for (const im of list) m.set(im.file, URL.createObjectURL(im.file));
+    return m;
+  }, [images]);
+  useEffect(() => () => Array.from(thumbs.values()).forEach((u) => URL.revokeObjectURL(u)), [thumbs]);
+  const photosOf = (line: { row: number; rows?: number[] }) => (line.rows ?? [line.row]).flatMap((r) => images.get(r) ?? []);
+  const totalPhotos = Array.from(images.values()).reduce((n, l) => n + l.length, 0);
 
   const parsed = useMemo(() => {
     if (!text.trim()) return null;
@@ -48,6 +62,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
         create: parsed.plan.filter((p) => p.status === 'create').length,
         error: parsed.plan.filter((p) => p.status === 'error').length,
         same: parsed.plan.filter((p) => p.status === 'same').length,
+        photosOnly: parsed.plan.filter((p) => p.status === 'same' && photosOf(p.line).length > 0).length,
       }
     : null;
 
@@ -61,14 +76,18 @@ export function ImportView({ products, categories }: { products: P[]; categories
     const buf = await file.arrayBuffer();
     if (/\.xlsx$/i.test(file.name)) {
       try {
-        setText(await xlsxToTsv(buf));
+        const x = await readXlsx(buf);
+        setImages(x.images);
+        setText(x.text);
         setDone('');
       } catch (e) {
         setText('');
+        setImages(new Map());
         alert(`${(e as Error).message}. Probá copiando las celdas y pegándolas en el cuadro.`);
       }
       return;
     }
+    setImages(new Map());
     // Excel en Windows guarda los CSV en Latin-1: si UTF-8 da caracteres rotos, reintentamos
     let t = new TextDecoder('utf-8').decode(buf);
     if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);
@@ -80,6 +99,29 @@ export function ImportView({ products, categories }: { products: P[]; categories
     if (!parsed) return;
     const r = await exec(() => applyImport(parsed.lines, opts));
     if (r?.ok && 'updated' in r) {
+      // fotos del Excel → a cada prenda (se agregan a las que ya tenga; la primera queda como principal si no tenía)
+      const jobs = parsed.plan
+        .filter((p) => p.status !== 'error' && r.ids[p.line.row] && photosOf(p.line).length)
+        .map((p) => ({ id: r.ids[p.line.row], label: p.label, files: photosOf(p.line).map((im) => im.file) }));
+      const failed: string[] = [];
+      let up = 0;
+      for (const [k, j] of jobs.entries()) {
+        setPhotoStatus(`Subiendo fotos: ${k + 1} de ${jobs.length} prendas…`);
+        try {
+          const urls = await uploadImages(j.files, j.label);
+          const res = await setProductImages(j.id, urls, 'append');
+          if (!res.ok) throw new Error(res.error);
+          up += urls.length;
+        } catch {
+          failed.push(j.label);
+        }
+      }
+      setPhotoStatus(
+        jobs.length
+          ? `Fotos: se subieron ${up}.${failed.length ? ` No se pudieron subir las de: ${failed.join(', ')} (cargalas desde la ficha).` : ''}`
+          : '',
+      );
+      setImages(new Map());
       setPendingItems('pending' in r ? r.pending : []);
       setDone(`Listo: ${r.updated} producto${r.updated === 1 ? '' : 's'} actualizado${r.updated === 1 ? '' : 's'} y ${r.created} nuevo${r.created === 1 ? '' : 's'}.`);
       setText('');
@@ -93,7 +135,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
         <div>
           <textarea
             value={text}
-            onChange={(e) => { setText(e.target.value); setDone(''); }}
+            onChange={(e) => { setText(e.target.value); setDone(''); setImages(new Map()); }}
             rows={10}
             placeholder={'Pegá acá las celdas copiadas de Excel, por ejemplo:\n\nProducto\tColor\tCategoría\tPrecio\tS\tM\tL\nBuzo Frizado GU\tNegro\tBuzos\t38000\t2\t4\t4'}
             className={`${inputCls} font-mono text-[13px]`}
@@ -141,10 +183,12 @@ export function ImportView({ products, categories }: { products: P[]; categories
           <p>También sirve el formato “largo”: una fila por talle con columnas <strong className="text-fg">Producto · Color · Talle · Stock</strong>.</p>
           <p>Los productos se reconocen por <strong className="text-fg">Producto + Color</strong> (sin importar mayúsculas ni tildes), igual que las carpetas de Fotos masivas. Las celdas vacías no cambian nada.</p>
           <p>Para conjuntos usá encabezados como “Campera M” o “Baggy 42”.</p>
+          <p>Si la <strong className="text-fg">Categoría</strong> no existe, se crea sola. Los talles nuevos (por ejemplo 34 o 36) se suman solos al producto y a la lista de talles de su categoría.</p>
         </div>
       </details>
 
       {done && <p className="mt-6 bg-emerald-400/15 px-5 py-4 font-grotesk text-[15px] text-emerald-300">{done}</p>}
+      {photoStatus && <p className="mt-3 bg-raised px-5 py-3 font-grotesk text-[14px]">{photoStatus}</p>}
       {done && pendingItems.length > 0 && (
         <div className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-5 py-4">
           <p className="font-grotesk text-[14px] font-semibold text-amber-200">Prendas para completar ({pendingItems.length})</p>
@@ -176,6 +220,12 @@ export function ImportView({ products, categories }: { products: P[]; categories
             Vista previa
           </SectionTitle>
 
+          {totalPhotos > 0 && (
+            <p className="mb-4 bg-raised px-5 py-3 font-grotesk text-[14px]">
+              El Excel trae <strong>{totalPhotos} foto{totalPhotos === 1 ? '' : 's'}</strong>: cada una se sube a la prenda de su fila (las ves en la vista previa). Si la prenda ya tenía fotos, se agregan al final.
+            </p>
+          )}
+
           {noPrice > 0 && (
             <div className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-5 py-4">
               <div className="min-w-0 flex-1">
@@ -198,8 +248,8 @@ export function ImportView({ products, categories }: { products: P[]; categories
 
           {unknown.length > 0 && (
             <div className="mb-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-5 py-4">
-              <p className="font-grotesk text-[14px] font-semibold text-amber-200">Categorías que no reconocemos</p>
-              <p className="mt-1 font-grotesk text-[13px] text-dim">Elegí a qué categoría de la tienda corresponde cada una (solo para esta importación; la planilla no se toca).</p>
+              <p className="font-grotesk text-[14px] font-semibold text-amber-200">Categorías nuevas</p>
+              <p className="mt-1 font-grotesk text-[13px] text-dim">Estas no existen en la tienda: se crean solas al aplicar, con los talles de la planilla. Si alguna en realidad es una que ya tenés, elegila acá.</p>
               <ul className="mt-3 space-y-2">
                 {unknown.map((u) => {
                   const key = normName(u);
@@ -212,7 +262,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
                         onChange={(e) => setOpts({ ...opts, categoryMap: { ...opts.categoryMap, [key]: e.target.value } })}
                         className={`${inputCls} max-w-xs`}
                       >
-                        <option value="">Elegí la categoría…</option>
+                        <option value="">Crear categoría nueva “{u}”</option>
                         {sug && <option value={sug.id}>{sug.label} (la más parecida)</option>}
                         {categories.filter((c) => c.id !== sug?.id).map((c) => (
                           <option key={c.id} value={c.id}>{c.label}</option>
@@ -265,6 +315,9 @@ export function ImportView({ products, categories }: { products: P[]; categories
                         <div className="flex flex-wrap gap-1.5">
                           {p.price && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">precio {money(p.price.before)} → {money(p.price.after)}</span>}
                           {p.status === 'create' && p.line.price && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">{money(p.line.price)}</span>}
+                          {photosOf(p.line).map((im) => (
+                            <img key={im.name} src={thumbs.get(im.file)} alt="" className="h-12 w-10 rounded object-cover" />
+                          ))}
                           {p.changes.map((c) => (
                             <span key={c.key} className={cls('px-2 py-0.5 font-mono text-[11px]', c.added ? 'bg-amber-400/15' : 'bg-raised')}>
                               {c.size}: {p.status === 'create' ? c.after : `${c.before} → ${c.after}`}
@@ -281,8 +334,8 @@ export function ImportView({ products, categories }: { products: P[]; categories
           )}
 
           <div className="mt-6 flex items-center gap-4">
-            <button onClick={apply} disabled={pending || !counts || counts.update + counts.create === 0} className={btn.primary}>
-              {pending ? 'Guardando…' : `Aplicar ${counts ? counts.update + counts.create : 0} cambios`}
+            <button onClick={apply} disabled={pending || !!photoStatus.startsWith('Subiendo') || !counts || counts.update + counts.create + counts.photosOnly === 0} className={btn.primary}>
+              {pending ? 'Guardando…' : photoStatus.startsWith('Subiendo') ? photoStatus : `Aplicar ${counts ? counts.update + counts.create + counts.photosOnly : 0} cambios`}
             </button>
             {counts && counts.error > 0 && <span className="font-grotesk text-[13px] text-dim">Las filas con error se saltean.</span>}
           </div>

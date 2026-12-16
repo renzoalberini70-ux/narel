@@ -8,11 +8,12 @@ import { createClient } from '@/lib/supabase/server';
 import { SUPABASE_URL } from '@/lib/supabase/env';
 import { rateLimit } from '@/lib/rate-limit';
 import type { ItemInput } from '@/lib/admin/orders';
-import { planImport, type ImportLine, type ImportOptions } from '@/lib/admin/importer';
+import { isRealSize, planImport, sortSizes, type ImportLine, type ImportOptions } from '@/lib/admin/importer';
 import {
   ORDER_STATUS_LABEL,
   RETURN_STATUS_LABEL,
   HOME_MEDIA_MAX,
+  normName,
   slugify,
   stockKey,
   type DbProduct,
@@ -133,7 +134,8 @@ function cleanGroups(groups: SizeGroupDef[], isSet: boolean): SizeGroupDef[] {
 function productPayload(input: ProductInput) {
   const name = str(input.name, 120);
   if (!name) throw new Error('Falta el nombre');
-  if (!money(input.price)) throw new Error('Falta el precio');
+  // una prenda OCULTA puede quedar sin precio (la importación las crea así para completarlas después)
+  if (!money(input.price) && input.visible) throw new Error('Falta el precio');
   const isSet = (input.includes ?? []).length > 0;
   const variant = str(input.variant, 120);
   return {
@@ -264,6 +266,44 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
     let created = 0;
     const toComplete: string[] = [];
 
+    // talles que aparecen en la planilla, por categoría (para que la categoría los tenga en su lista)
+    const sizesByCat = new Map<string, string[]>();
+    const noteSizes = (catId: string, sizes: string[]) => {
+      const cur = sizesByCat.get(catId) ?? [];
+      for (const s of sizes.map((x) => x.toUpperCase())) if (isRealSize(s) && !cur.includes(s)) cur.push(s);
+      sizesByCat.set(catId, cur);
+    };
+    for (const item of plan) {
+      if (item.status === 'create' && item.categoryId) noteSizes(item.categoryId, item.changes.map((c) => c.size));
+      if (item.status === 'update' && item.productId) {
+        const src = db.products.find((p) => p.id === item.productId);
+        if (src) noteSizes(src.category, item.changes.filter((c) => c.added).map((c) => c.key.split('|')[1]));
+      }
+    }
+
+    // 1) categorías nuevas: se crean antes que los productos que las usan
+    const newCats = new Map<string, string>();
+    for (const item of plan) if (item.status === 'create' && item.newCategory && item.categoryId) newCats.set(item.categoryId, item.newCategory);
+    if (newCats.size) {
+      const { data: last } = await sb.from('categories').select('position').order('position', { ascending: false }).limit(1).maybeSingle();
+      let position = last?.position ?? 0;
+      for (const [slug, name] of Array.from(newCats.entries())) {
+        position++;
+        const { error } = await sb
+          .from('categories')
+          .insert({ slug, name: str(name, 40), default_sizes: sortSizes(sizesByCat.get(slug) ?? []), position });
+        // si justo existe (23505) se usa la que ya está
+        if (error && error.code !== '23505') throw new Error(`No se pudo crear la categoría "${name}": ${error.message}`);
+      }
+    }
+
+    // 2) categorías que ya existían: se les suman los talles nuevos que trae la planilla
+    for (const cat of db.categories) {
+      const extra = (sizesByCat.get(cat.id) ?? []).filter((s) => !cat.sizes.map((x) => x.toUpperCase()).includes(s));
+      if (!extra.length) continue;
+      must(await sb.from('categories').update({ default_sizes: sortSizes([...cat.sizes, ...extra]) }).eq('slug', cat.id).select('id'));
+    }
+
     for (const item of plan) {
       if (item.status === 'update' && item.productId) {
         const src = db.products.find((p) => p.id === item.productId);
@@ -285,7 +325,7 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
         updated++;
       }
       if (item.status === 'create' && item.categoryId) {
-        const cat = db.categories.find((c) => c.id === item.categoryId)!;
+        const cat = db.categories.find((c) => c.id === item.categoryId) ?? { id: item.categoryId, label: item.newCategory ?? item.categoryId, visible: true, sizes: [] as string[] };
         const lineSizes = item.changes.map((c) => c.size.toUpperCase());
         const sizes = [
           ...cat.sizes.filter((s) => lineSizes.includes(s.toUpperCase()) || lineSizes.length === 0),
@@ -324,13 +364,26 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
     // ids de las prendas nuevas sin precio, para que el panel lleve directo a completarlas
     let pending: { id: string; label: string }[] = [];
     if (toComplete.length) {
-      const fresh = await readDb();
-      pending = fresh.products
+      const after = await readDb();
+      pending = after.products
         .filter((p) => !p.visible && p.price <= 0)
         .map((p) => ({ id: p.id, label: p.variant ? `${p.name} - ${p.variant}` : p.name }))
         .filter((p) => toComplete.includes(p.label));
     }
-    return { updated, created, pending };
+    // prenda de cada fila (para subirle las fotos que venían en el Excel)
+    const ids: Record<number, string> = {};
+    const fresh = created ? await readDb() : db;
+    for (const item of plan) {
+      if (item.productId) ids[item.line.row] = item.productId;
+      else if (item.status === 'create') {
+        const key = normName(`${item.line.name} ${item.line.variant}`);
+        const match = fresh.products
+          .filter((p) => normName(`${p.name} ${p.variant}`) === key)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        if (match) ids[item.line.row] = match.id;
+      }
+    }
+    return { updated, created, pending, ids };
   });
 }
 

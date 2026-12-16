@@ -1,6 +1,6 @@
 // Importación de stock desde Excel / CSV. Lógica pura: la usa la vista previa (navegador)
 // y el servidor al aplicar, así lo que ves es exactamente lo que se guarda.
-import { fullName, normName, stockKey, type CategoryDef, type DbProduct } from '@/lib/store-types';
+import { fullName, normName, slugify, stockKey, type CategoryDef, type DbProduct } from '@/lib/store-types';
 
 export type Sheet = { headers: string[]; rows: string[][] };
 
@@ -43,7 +43,7 @@ const ALIASES: Record<string, string[]> = {
   sku: ['sku', 'codigo', 'cod'],
   size: ['talle', 'talla', 'size'],
   qty: ['stock', 'cantidad', 'unidades', 'cant'],
-  ignore: ['total', 'total unidades', 'observaciones', 'notas'],
+  ignore: ['total', 'total unidades', 'observaciones', 'notas', 'foto', 'fotos', 'imagen', 'imagenes', 'foto principal', 'link foto'],
 };
 
 function columnRole(h: string) {
@@ -63,6 +63,7 @@ export function parseMoney(v: string): number | undefined {
 function parseQty(v: string): number | undefined {
   const s = v.trim();
   if (s === '' || s === '-') return undefined;
+  if (/^(sin stock|agotado|no hay)$/i.test(s)) return 0;
   const n = Number(s.replace(',', '.'));
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : NaN;
 }
@@ -78,11 +79,18 @@ export type ImportLine = {
   sku?: string;
   /** talle → cantidad (en el orden de las columnas) */
   sizes: [string, number][];
+  /** Todas las filas de la planilla que son de esta prenda (formato largo: una por talle). */
+  rows?: number[];
 };
 
 /** Convierte la planilla en renglones por producto. Acepta formato ancho (una columna por talle) o largo (columna Talle + Stock). */
-export function readLines(sheet: Sheet): { lines: ImportLine[]; errors: string[] } {
+export function readLines(input: Sheet): { lines: ImportLine[]; errors: string[] } {
   const errors: string[] = [];
+  // los títulos pueden no estar en la primera fila (ej: un título arriba): se buscan en las primeras 10
+  const all = [input.headers, ...input.rows];
+  const h = all.slice(0, 10).findIndex((r) => r.some((c) => ALIASES.name.includes(normName(c))));
+  const skip = Math.max(0, h);
+  const sheet = { headers: all[skip], rows: all.slice(skip + 1) };
   const roles = sheet.headers.map(columnRole);
   const idx = (role: string) => roles.indexOf(role);
   const iName = idx('name');
@@ -92,10 +100,15 @@ export function readLines(sheet: Sheet): { lines: ImportLine[]; errors: string[]
 
   const byKey = new Map<string, ImportLine>();
   const lines: ImportLine[] = [];
+  let lastName = '';
   sheet.rows.forEach((r, i) => {
-    const rowNum = i + 2;
-    const name = (r[iName] ?? '').trim();
+    const rowNum = i + 2 + skip;
+    // "el nombre va solo en la primera fila; las de abajo son de la misma prenda"
+    const own = (r[iName] ?? '').trim();
+    const hasData = r.some((c, k) => k !== iName && c.trim() !== '');
+    const name = own || (hasData ? lastName : '');
     if (!name) return;
+    lastName = name;
     const get = (role: string) => {
       const k = idx(role);
       return k >= 0 ? (r[k] ?? '').trim() : '';
@@ -104,10 +117,11 @@ export function readLines(sheet: Sheet): { lines: ImportLine[]; errors: string[]
     const key = normName(`${name} ${variant}`);
     let line = byKey.get(key);
     if (!line) {
-      line = { row: rowNum, name, variant, sizes: [] };
+      line = { row: rowNum, name, variant, sizes: [], rows: [] };
       byKey.set(key, line);
       lines.push(line);
     }
+    line.rows!.push(rowNum);
     if (get('category')) line.category = get('category');
     const price = parseMoney(get('price'));
     if (price != null) line.price = price;
@@ -146,7 +160,24 @@ export type ImportOptions = {
   categoryMap?: Record<string, string>;
   /** Crear igual las prendas nuevas sin precio: quedan ocultas hasta que se les cargue el precio. */
   allowNoPrice?: boolean;
+  /** Las categorías de la planilla que no existen se crean solas (salvo que se elija una existente). Por defecto: sí. */
+  createCategories?: boolean;
 };
+
+/** Talle "de verdad" para sumar a la lista de talles de una categoría (S, XL, 42, ÚNICO…). Deja afuera textos como "A definir". */
+export const isRealSize = (s: string) => /^[\p{L}\d]{1,5}$/u.test(s.trim());
+
+const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+/** Ordena talles: números de menor a mayor, letras S-M-L-XL, el resto al final. */
+export function sortSizes(sizes: string[]) {
+  const rank = (s: string) => {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n;
+    const i = SIZE_ORDER.indexOf(s.toUpperCase());
+    return i >= 0 ? 1000 + i : 2000;
+  };
+  return [...sizes].sort((a, b) => rank(a) - rank(b));
+}
 
 export type PlanChange = { key: string; size: string; before: number; after: number; added?: boolean };
 
@@ -158,6 +189,8 @@ export type PlanItem = {
   noPrice?: boolean;
   productId?: string;
   categoryId?: string;
+  /** Nombre de la categoría que se crea con esta importación (no existía). */
+  newCategory?: string;
   message?: string;
   changes: PlanChange[];
   price?: { before: number; after: number };
@@ -204,6 +237,31 @@ export function findCategory(categories: CategoryDef[], v?: string, map?: Record
     categories.find((c) => normName(c.id) === n || normName(c.label) === n) ??
     categories.find((c) => sameWord(c.id, v) || sameWord(c.label, v))
   );
+}
+
+/** Palabras que no son el nombre de la categoría pero dicen cuál es ("Short" → Bermudas). */
+const CATEGORY_HINTS: Record<string, string[]> = {
+  bermuda: ['short', 'shorts'],
+  accesorio: ['gorra', 'gorro', 'billetera', 'cinto', 'cinturon', 'rinonera', 'bolso', 'mochila', 'media', 'medias', 'lentes', 'collar', 'pulsera'],
+  pantalon: ['jogger', 'joggers', 'jean', 'jeans', 'cargo', 'babucha'],
+  remera: ['musculosa', 'remeron', 'tshirt'],
+  campera: ['rompeviento', 'puffer', 'parka'],
+  buzo: ['hoodie', 'canguro'],
+};
+
+/** Si la planilla no trae categoría, se adivina por las palabras del nombre ("Chomba Lacoste" → Chombas). */
+export function guessCategory(categories: CategoryDef[], name: string): CategoryDef | undefined {
+  const words = normName(name).split(' ').filter((w) => w.length > 2);
+  for (const w of words) {
+    const direct = categories.find((c) => sameWord(c.label, w) || sameWord(c.id, w));
+    if (direct) return direct;
+    for (const [cat, hints] of Object.entries(CATEGORY_HINTS)) {
+      if (!hints.includes(w)) continue;
+      const c = categories.find((x) => sameWord(x.label, cat) || sameWord(x.id, cat));
+      if (c) return c;
+    }
+  }
+  return undefined;
 }
 
 /** Distancia de edición (para sugerir la categoría más parecida). */
@@ -280,19 +338,30 @@ export function planImport(lines: ImportLine[], products: ProductLite[], categor
 
     if (!found) {
       if (!opts.create) return { ...base, status: 'error', message: 'No existe en la tienda (activá "crear productos nuevos")' };
-      const cat = findCategory(categories, line.category, opts.categoryMap) ?? categories.find((c) => c.id === opts.defaultCategory);
+      // 1) la de la planilla · 2) sin categoría: se adivina por el nombre · 3) la categoría por defecto · 4) se crea nueva
+      const guessed = !line.category ? guessCategory(categories, line.name) : undefined;
+      let cat = findCategory(categories, line.category, opts.categoryMap) ?? guessed ?? categories.find((c) => c.id === opts.defaultCategory);
+      let newCategory: string | undefined;
+      // categoría que no existe: se crea sola con la importación
+      if (!cat && line.category && opts.createCategories !== false && slugify(line.category)) {
+        newCategory = line.category.trim();
+        cat = { id: slugify(newCategory), label: newCategory, visible: true, sizes: [] };
+      }
       if (!cat)
         return {
           ...base,
           status: 'error',
-          message: line.category ? `Categoría desconocida: "${line.category}" (elegí cuál es arriba, en "Categorías que no reconocemos")` : 'Para crear un producto nuevo hace falta la categoría (columna Categoría)',
+          message: line.category
+            ? `Categoría desconocida: "${line.category}" (elegí cuál es arriba, en "Categorías nuevas")`
+            : 'No pudimos adivinar la categoría por el nombre: completá la columna Categoría o elegí una categoría por defecto',
         };
+      const catNote = newCategory ? ` · crea la categoría "${newCategory}"` : guessed && cat === guessed ? ` · categoría ${guessed.label} (por el nombre)` : '';
       const changes = line.sizes.map(([size, q]) => ({ key: stockKey('Talle', size), size, before: 0, after: q }));
       if (!line.price) {
         if (!opts.allowNoPrice) return { ...base, status: 'error', noPrice: true, message: 'Falta el precio' };
-        return { ...base, status: 'create', noPrice: true, categoryId: cat.id, changes, message: 'Se crea OCULTA y sin precio: después entrá a la prenda y cargale el precio' };
+        return { ...base, status: 'create', noPrice: true, categoryId: cat.id, newCategory, changes, message: `Se crea OCULTA y sin precio: después entrá a la prenda y cargale el precio${catNote}` };
       }
-      return { ...base, status: 'create', categoryId: cat.id, changes, message: 'Se crea oculto hasta que le cargues fotos' };
+      return { ...base, status: 'create', categoryId: cat.id, newCategory, changes, message: `Se crea oculto hasta que le cargues fotos${catNote}` };
     }
 
     const changes: PlanChange[] = [];
