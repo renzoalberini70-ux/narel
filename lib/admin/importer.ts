@@ -138,7 +138,13 @@ export function readLines(sheet: Sheet): { lines: ImportLine[]; errors: string[]
   return { lines, errors };
 }
 
-export type ImportOptions = { mode: 'set' | 'add'; create: boolean; defaultCategory: string };
+export type ImportOptions = {
+  mode: 'set' | 'add';
+  create: boolean;
+  defaultCategory: string;
+  /** Categorías de la planilla que no se reconocen → categoría elegida en el panel (clave: normName del texto). */
+  categoryMap?: Record<string, string>;
+};
 
 export type PlanChange = { key: string; size: string; before: number; after: number; added?: boolean };
 
@@ -169,10 +175,75 @@ export function findProduct(products: ProductLite[], name: string, variant: stri
   return null;
 }
 
-export function findCategory(categories: CategoryDef[], v?: string) {
+/** Formas singulares posibles de un nombre: "baggies" → baggie / baggy, "pantalones" → pantalon, "boxys" → boxy. */
+function stems(s: string): Set<string> {
+  const n = normName(s).replace(/\s+/g, '');
+  const out = new Set([n]);
+  if (n.endsWith('ies')) out.add(n.slice(0, -3) + 'y');
+  if (n.endsWith('es')) out.add(n.slice(0, -2));
+  if (n.endsWith('s')) out.add(n.slice(0, -1));
+  for (const x of Array.from(out)) if (x.endsWith('ie')) out.add(x.slice(0, -2) + 'y');
+  return out;
+}
+const sameWord = (a: string, b: string) => {
+  const sa = stems(a);
+  return Array.from(stems(b)).some((x) => sa.has(x));
+};
+
+/** Categoría por id o nombre, sin importar mayúsculas, tildes ni singular / plural ("Baggy" = "Baggies"). */
+export function findCategory(categories: CategoryDef[], v?: string, map?: Record<string, string>) {
   if (!v) return undefined;
+  const mapped = map?.[normName(v)];
+  if (mapped) return categories.find((c) => c.id === mapped);
   const n = normName(v);
-  return categories.find((c) => normName(c.id) === n || normName(c.label) === n);
+  return (
+    categories.find((c) => normName(c.id) === n || normName(c.label) === n) ??
+    categories.find((c) => sameWord(c.id, v) || sameWord(c.label, v))
+  );
+}
+
+/** Distancia de edición (para sugerir la categoría más parecida). */
+function distance(a: string, b: string) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return d[b.length];
+}
+
+const prefix = (a: string, b: string) => {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return i;
+};
+
+/** La categoría con el nombre más parecido, si se parece bastante (para "¿quisiste decir…?"). */
+export function suggestCategory(categories: CategoryDef[], v: string): CategoryDef | undefined {
+  const n = normName(v);
+  let best: { c: CategoryDef; d: number; score: number } | undefined;
+  for (const c of categories) {
+    // se comparan también las formas en singular ("bagys" ~ "baggies" vía "bagy" / "baggy")
+    const mine = Array.from(stems(v));
+    const theirs = [...Array.from(stems(c.label)), ...Array.from(stems(c.id))];
+    const d = Math.min(...mine.flatMap((x) => theirs.map((y) => distance(x, y))));
+    // empate: gana la que empieza igual ("bagys" → Baggies, no Boxys)
+    const score = d - prefix(n, normName(c.label)) / 100;
+    if (!best || score < best.score) best = { c, d, score };
+  }
+  return best && best.d <= Math.max(2, Math.floor(n.length / 3)) ? best.c : undefined;
+}
+
+/** Textos de la columna Categoría que no coinciden con ninguna categoría (sin repetir). */
+export function unknownCategories(lines: ImportLine[], categories: CategoryDef[]): string[] {
+  const seen = new Map<string, string>();
+  for (const l of lines) if (l.category && !findCategory(categories, l.category) && !seen.has(normName(l.category))) seen.set(normName(l.category), l.category);
+  return Array.from(seen.values());
 }
 
 /** Resuelve un talle de la planilla a una clave de stock del producto ("M" → "Talle|M", "Campera L" → "Campera|L"). */
@@ -205,12 +276,12 @@ export function planImport(lines: ImportLine[], products: ProductLite[], categor
 
     if (!found) {
       if (!opts.create) return { ...base, status: 'error', message: 'No existe en la tienda (activá "crear productos nuevos")' };
-      const cat = findCategory(categories, line.category) ?? categories.find((c) => c.id === opts.defaultCategory);
+      const cat = findCategory(categories, line.category, opts.categoryMap) ?? categories.find((c) => c.id === opts.defaultCategory);
       if (!cat)
         return {
           ...base,
           status: 'error',
-          message: line.category ? `Categoría desconocida: "${line.category}"` : 'Para crear un producto nuevo hace falta la categoría (columna Categoría)',
+          message: line.category ? `Categoría desconocida: "${line.category}" (elegí cuál es arriba, en "Categorías que no reconocemos")` : 'Para crear un producto nuevo hace falta la categoría (columna Categoría)',
         };
       if (!line.price) return { ...base, status: 'error', message: 'Para crear un producto nuevo hace falta el precio' };
       const changes = line.sizes.map(([size, q]) => ({ key: stockKey('Talle', size), size, before: 0, after: q }));

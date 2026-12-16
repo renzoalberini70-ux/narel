@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { parseTable, planImport, readLines, stockToCsv, type ImportOptions } from '@/lib/admin/importer';
-import type { CategoryDef, DbProduct } from '@/lib/store-types';
+import { parseTable, planImport, readLines, stockToCsv, suggestCategory, unknownCategories, type ImportOptions } from '@/lib/admin/importer';
+import { normName, type CategoryDef, type DbProduct } from '@/lib/store-types';
 import { applyImport } from '@/app/panel/actions';
 import { useAction } from '../client';
 import { Field, Pill, SectionTitle, btn, cls, inputCls } from '../ui';
@@ -31,6 +31,12 @@ export function ImportView({ products, categories }: { products: P[]; categories
     const { lines, errors } = readLines(sheet);
     return { sheet, lines, errors, plan: planImport(lines, products, categories, opts) };
   }, [text, products, categories, opts]);
+
+  // solo importan las categorías de las filas que crean productos nuevos
+  const unknown = useMemo(
+    () => (parsed && opts.create ? unknownCategories(parsed.plan.filter((p) => !p.productId).map((p) => p.line), categories) : []),
+    [parsed, opts.create, categories],
+  );
 
   const counts = parsed
     ? {
@@ -151,6 +157,40 @@ export function ImportView({ products, categories }: { products: P[]; categories
           >
             Vista previa
           </SectionTitle>
+
+          {unknown.length > 0 && (
+            <div className="mb-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-5 py-4">
+              <p className="font-grotesk text-[14px] font-semibold text-amber-200">Categorías que no reconocemos</p>
+              <p className="mt-1 font-grotesk text-[13px] text-dim">Elegí a qué categoría de la tienda corresponde cada una (solo para esta importación; la planilla no se toca).</p>
+              <ul className="mt-3 space-y-2">
+                {unknown.map((u) => {
+                  const key = normName(u);
+                  const sug = suggestCategory(categories, u);
+                  return (
+                    <li key={key} className="flex flex-wrap items-center gap-3 font-grotesk text-[14px]">
+                      <span className="min-w-32">“{u}” →</span>
+                      <select
+                        value={opts.categoryMap?.[key] ?? ''}
+                        onChange={(e) => setOpts({ ...opts, categoryMap: { ...opts.categoryMap, [key]: e.target.value } })}
+                        className={`${inputCls} max-w-xs`}
+                      >
+                        <option value="">Elegí la categoría…</option>
+                        {sug && <option value={sug.id}>{sug.label} (la más parecida)</option>}
+                        {categories.filter((c) => c.id !== sug?.id).map((c) => (
+                          <option key={c.id} value={c.id}>{c.label}</option>
+                        ))}
+                      </select>
+                      {sug && !opts.categoryMap?.[key] && (
+                        <button onClick={() => setOpts({ ...opts, categoryMap: { ...opts.categoryMap, [key]: sug.id } })} className={btn.small}>
+                          ¿Es {sug.label}? Usar
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {parsed.errors.length > 0 && (
             <ul className="mb-4 space-y-1 bg-red-500/10 px-5 py-3 font-grotesk text-[13px] text-red-400">
