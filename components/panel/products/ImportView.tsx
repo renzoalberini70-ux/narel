@@ -8,6 +8,7 @@ import { useAction } from '../client';
 import { Field, Pill, SectionTitle, btn, cls, inputCls } from '../ui';
 import { money } from '../format';
 import { downloadText } from './ExportStockButton';
+import { xlsxToTsv } from '@/lib/admin/xlsx';
 
 type P = Pick<DbProduct, 'id' | 'name' | 'variant' | 'category' | 'price' | 'sizeGroups' | 'stock'>;
 
@@ -42,12 +43,22 @@ export function ImportView({ products, categories }: { products: P[]; categories
 
   const onFile = async (file: File) => {
     setFileName(file.name);
-    if (/\.xlsx?$/i.test(file.name)) {
+    if (/\.xls$/i.test(file.name)) {
       setText('');
-      alert('Ese archivo es un Excel (.xlsx). Abrilo en Excel y hacé "Guardar como → CSV", o copiá las celdas y pegalas en el cuadro.');
+      alert('Ese archivo es un Excel viejo (.xls). Abrilo en Excel y guardalo como "Libro de Excel (.xlsx)" o como CSV, o copiá las celdas y pegalas en el cuadro.');
       return;
     }
     const buf = await file.arrayBuffer();
+    if (/\.xlsx$/i.test(file.name)) {
+      try {
+        setText(await xlsxToTsv(buf));
+        setDone('');
+      } catch (e) {
+        setText('');
+        alert(`${(e as Error).message}. Probá copiando las celdas y pegándolas en el cuadro.`);
+      }
+      return;
+    }
     // Excel en Windows guarda los CSV en Latin-1: si UTF-8 da caracteres rotos, reintentamos
     let t = new TextDecoder('utf-8').decode(buf);
     if (t.includes('�')) t = new TextDecoder('windows-1252').decode(buf);
@@ -78,7 +89,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
           />
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label className={`${btn.outline} cursor-pointer`}>
-              Subir archivo CSV
+              Subir Excel o CSV
               <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
             </label>
             {fileName && <span className="font-mono text-[12px] text-dim">{fileName}</span>}
