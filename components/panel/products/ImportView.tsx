@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { parseTable, planImport, readLines, stockToCsv, suggestCategory, unknownCategories, type ImportOptions } from '@/lib/admin/importer';
 import { normName, type CategoryDef, type DbProduct } from '@/lib/store-types';
@@ -24,6 +25,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
   const [fileName, setFileName] = useState('');
   const [opts, setOpts] = useState<ImportOptions>({ mode: 'set', create: true, defaultCategory: '' });
   const [done, setDone] = useState('');
+  const [pendingItems, setPendingItems] = useState<{ id: string; label: string }[]>([]);
 
   const parsed = useMemo(() => {
     if (!text.trim()) return null;
@@ -37,6 +39,8 @@ export function ImportView({ products, categories }: { products: P[]; categories
     () => (parsed && opts.create ? unknownCategories(parsed.plan.filter((p) => !p.productId).map((p) => p.line), categories) : []),
     [parsed, opts.create, categories],
   );
+
+  const noPrice = parsed ? parsed.plan.filter((p) => p.noPrice).length : 0;
 
   const counts = parsed
     ? {
@@ -76,6 +80,7 @@ export function ImportView({ products, categories }: { products: P[]; categories
     if (!parsed) return;
     const r = await exec(() => applyImport(parsed.lines, opts));
     if (r?.ok && 'updated' in r) {
+      setPendingItems('pending' in r ? r.pending : []);
       setDone(`Listo: ${r.updated} producto${r.updated === 1 ? '' : 's'} actualizado${r.updated === 1 ? '' : 's'} y ${r.created} nuevo${r.created === 1 ? '' : 's'}.`);
       setText('');
       setFileName('');
@@ -140,6 +145,19 @@ export function ImportView({ products, categories }: { products: P[]; categories
       </details>
 
       {done && <p className="mt-6 bg-emerald-400/15 px-5 py-4 font-grotesk text-[15px] text-emerald-300">{done}</p>}
+      {done && pendingItems.length > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-5 py-4">
+          <p className="font-grotesk text-[14px] font-semibold text-amber-200">Prendas para completar ({pendingItems.length})</p>
+          <p className="mt-1 font-grotesk text-[13px] text-dim">Se crearon ocultas y sin precio. Entrá a cada una, cargale el precio (y las fotos) y prendela para que se vea en la tienda.</p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {pendingItems.map((p) => (
+              <li key={p.id}>
+                <Link href={`/panel/productos/${p.id}`} className={btn.small}>{p.label} →</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {parsed && (
         <>
@@ -157,6 +175,26 @@ export function ImportView({ products, categories }: { products: P[]; categories
           >
             Vista previa
           </SectionTitle>
+
+          {noPrice > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="font-grotesk text-[14px] font-semibold text-amber-200">
+                  {noPrice} prenda{noPrice === 1 ? '' : 's'} nueva{noPrice === 1 ? '' : 's'} sin precio
+                </p>
+                <p className="mt-1 font-grotesk text-[13px] text-dim">
+                  {opts.allowNoPrice
+                    ? 'Se van a crear OCULTAS y sin precio. Después entrás a cada una, le cargás el precio y la prendés.'
+                    : '¿Querés crearlas igual, ocultas, y completarles el precio después? Si no, se saltean.'}
+                </p>
+              </div>
+              {opts.allowNoPrice ? (
+                <button onClick={() => setOpts({ ...opts, allowNoPrice: false })} className={btn.link}>No, saltearlas</button>
+              ) : (
+                <button onClick={() => setOpts({ ...opts, allowNoPrice: true })} className={btn.small}>Sí, crearlas ocultas</button>
+              )}
+            </div>
+          )}
 
           {unknown.length > 0 && (
             <div className="mb-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-5 py-4">

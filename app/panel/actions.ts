@@ -237,6 +237,10 @@ export async function updateStock(id: string, stock: StockMap) {
 
 export async function setProductVisible(id: string, visible: boolean) {
   return run(async (sb) => {
+    if (visible) {
+      const { data } = await sb.from('products').select('price').eq('id', id).single();
+      if (data && Number(data.price) <= 0) throw new Error('Esta prenda no tiene precio: cargáselo antes de mostrarla');
+    }
     must(await sb.from('products').update({ active: visible }).eq('id', id));
     return {};
   });
@@ -258,6 +262,7 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
     const list: ReturnType<typeof productPayload>[] = [];
     let updated = 0;
     let created = 0;
+    const toComplete: string[] = [];
 
     for (const item of plan) {
       if (item.status === 'update' && item.productId) {
@@ -301,7 +306,8 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
             cost: item.line.cost ?? null,
             installments: db.settings.maxInstallments > 1 ? db.settings.maxInstallments : null,
             sku: item.line.sku ?? '',
-            visible: true,
+            // sin precio: oculta hasta que se le cargue (la base no deja mostrar una prenda a $0)
+            visible: !item.noPrice,
             images: [],
             videos: [],
             sizeGroups: [{ label: 'Talle', sizes }],
@@ -310,11 +316,21 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
           }),
         );
         created++;
+        if (item.noPrice) toComplete.push(item.label);
       }
     }
     // todo junto: si un producto falla, no se guarda ninguno
     if (list.length) must(await sb.rpc('admin_save_products', { p_list: list }));
-    return { updated, created };
+    // ids de las prendas nuevas sin precio, para que el panel lleve directo a completarlas
+    let pending: { id: string; label: string }[] = [];
+    if (toComplete.length) {
+      const fresh = await readDb();
+      pending = fresh.products
+        .filter((p) => !p.visible && p.price <= 0)
+        .map((p) => ({ id: p.id, label: p.variant ? `${p.name} - ${p.variant}` : p.name }))
+        .filter((p) => toComplete.includes(p.label));
+    }
+    return { updated, created, pending };
   });
 }
 

@@ -144,6 +144,8 @@ export type ImportOptions = {
   defaultCategory: string;
   /** Categorías de la planilla que no se reconocen → categoría elegida en el panel (clave: normName del texto). */
   categoryMap?: Record<string, string>;
+  /** Crear igual las prendas nuevas sin precio: quedan ocultas hasta que se les cargue el precio. */
+  allowNoPrice?: boolean;
 };
 
 export type PlanChange = { key: string; size: string; before: number; after: number; added?: boolean };
@@ -152,6 +154,8 @@ export type PlanItem = {
   row: number;
   label: string;
   status: 'update' | 'create' | 'error' | 'same';
+  /** Prenda nueva sin precio (se crea oculta). */
+  noPrice?: boolean;
   productId?: string;
   categoryId?: string;
   message?: string;
@@ -283,8 +287,11 @@ export function planImport(lines: ImportLine[], products: ProductLite[], categor
           status: 'error',
           message: line.category ? `Categoría desconocida: "${line.category}" (elegí cuál es arriba, en "Categorías que no reconocemos")` : 'Para crear un producto nuevo hace falta la categoría (columna Categoría)',
         };
-      if (!line.price) return { ...base, status: 'error', message: 'Para crear un producto nuevo hace falta el precio' };
       const changes = line.sizes.map(([size, q]) => ({ key: stockKey('Talle', size), size, before: 0, after: q }));
+      if (!line.price) {
+        if (!opts.allowNoPrice) return { ...base, status: 'error', noPrice: true, message: 'Falta el precio' };
+        return { ...base, status: 'create', noPrice: true, categoryId: cat.id, changes, message: 'Se crea OCULTA y sin precio: después entrá a la prenda y cargale el precio' };
+      }
       return { ...base, status: 'create', categoryId: cat.id, changes, message: 'Se crea oculto hasta que le cargues fotos' };
     }
 
