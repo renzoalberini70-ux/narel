@@ -80,8 +80,9 @@ begin
            order by pr.id, e.ord) x;
 
   if v_old.id is null then
-    insert into public.products (slug, name, category_id, price)
-    values (v_slug, v_name, v_cat, v_price) returning id into v_id;
+    -- entra oculta: el update de abajo le pone la visibilidad real (así una prenda sin precio no choca con la regla)
+    insert into public.products (slug, name, category_id, price, active)
+    values (v_slug, v_name, v_cat, v_price, false) returning id into v_id;
   else
     v_id := v_old.id;
   end if;
