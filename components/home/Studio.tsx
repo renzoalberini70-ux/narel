@@ -129,7 +129,6 @@ export function Actions({ section, count, showBook = true }: { section: StudioSe
           {info.igHandle}
         </a>
       </div>
-      <span className="font-grotesk text-xs text-silver-500">Turnos: WhatsApp {info.waDisplay}</span>
     </div>
   );
 }
