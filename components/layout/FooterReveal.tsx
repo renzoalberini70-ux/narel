@@ -37,16 +37,17 @@ export function FooterReveal({ className = '', children }: { className?: string;
 
     // se fija cuando su borde de abajo llega al de la pantalla (así se ve su parte final antes de quedar quieta).
     // Si es más baja que la pantalla, se fija arriba de todo.
-    // Con 100svh (alto con las barras del navegador visibles) y no window.innerHeight: en el iPhone el alto
-    // de la ventana cambia cada vez que aparece o desaparece la barra de Safari, y eso hacía saltar la sección.
+    // Con --screen-h (alto de pantalla medido una sola vez al cargar, ver app/layout.tsx) y no 100svh ni
+    // window.innerHeight: en Chrome de iPhone 100svh cambia cada vez que aparece o desaparece su barra, y como
+    // el sticky va en el <main> entero, cada cambio movía toda la página en pleno scroll (saltos hacia el hero).
     // Solo se recalcula si cambia el alto de la sección misma.
     const place = () => {
       const h = prev.offsetHeight;
       prev.style.position = 'sticky';
-      prev.style.top = `min(0px, calc(100svh - ${h}px))`;
+      prev.style.top = `min(0px, calc(var(--screen-h, 100svh) - ${h}px))`;
       // se achica hacia el centro de lo que se ve en pantalla, no hacia el centro de toda la sección
       const hf = fx.offsetHeight;
-      fx.style.transformOrigin = `50% max(${hf / 2}px, calc(${hf}px - 50svh))`;
+      fx.style.transformOrigin = `50% max(${hf / 2}px, calc(${hf}px - var(--screen-h, 100svh) / 2))`;
     };
     place();
     const ro = new ResizeObserver(place);

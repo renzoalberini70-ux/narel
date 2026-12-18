@@ -60,10 +60,10 @@ export function Banner2x1() {
         whileHover="hover"
         animate="rest"
         aria-label="Ver los combos del Sector 2x1 — abonando en efectivo o transferencia"
-        className="group relative block min-h-[calc(100svh-var(--nav-h)-33px)] cursor-pointer focus-visible:outline-offset-[-4px]"
+        className="group relative block min-h-[calc(var(--screen-h,100svh)-var(--nav-h)-33px)] cursor-pointer focus-visible:outline-offset-[-4px]"
       >
         {/* ── fondo ambiental: la misma foto, desenfocada ── */}
-        <motion.div style={{ y: imgY }} className="absolute inset-0 -z-20">
+        <motion.div data-touch-static style={{ y: imgY }} className="absolute inset-0 -z-20">
           {/* imagen chiquita ya desenfocada (1 KB): mismo look, cero costo de GPU */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/images/promo-2x1-blur.jpg" alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40" />
@@ -81,6 +81,7 @@ export function Banner2x1() {
         <div className="mx-auto grid min-h-[inherit] max-w-[1400px] items-center gap-8 px-4 py-8 md:grid-cols-[minmax(0,auto)_1fr] md:gap-14 md:px-8 md:py-10">
           {/* ── la pieza 2x1 ── */}
           <motion.div
+            data-touch-static
             style={{ y: imgY }}
             initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
             animate={{ clipPath: 'inset(0% 0% 0% 0%)' }}
@@ -130,7 +131,7 @@ export function Banner2x1() {
           </motion.div>
 
           {/* ── copy ── */}
-          <motion.div style={{ y: copyY, opacity: fade }} className="relative pb-6 md:pb-0">
+          <motion.div data-touch-static style={{ y: copyY, opacity: fade }} className="relative pb-6 md:pb-0">
             <Line delay={0.7}>
               <p className="font-grotesk text-micro uppercase text-silver-300">
                 Sector 2x1 — solo efectivo / transferencia

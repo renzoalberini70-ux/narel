@@ -44,10 +44,11 @@
 
 @layer components {
   /* Hero del inicio: exactamente una pantalla debajo de la barra de anuncios.
-     100svh = alto visible en el celular con las barras del navegador; 100vh queda de respaldo. */
+     --screen-h = alto de pantalla medido UNA vez al cargar (script en app/layout.tsx), no cambia al scrollear.
+     Sin JS: 100svh (alto con las barras del navegador), y 100vh de respaldo. */
   .hero-screen {
     height: calc(100vh - var(--ann-h));
-    height: calc(100svh - var(--ann-h));
+    height: calc(var(--screen-h, 100svh) - var(--ann-h));
     min-height: 640px;
   }
 
