@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { HOME_DEFAULTS, HOME_MEDIA_MAX, type DbProduct, type HomeConfig, type HomeContent, type HomeMedia } from '@/lib/store-types';
+import { HOME_DEFAULTS, HOME_MEDIA_MAX, dropKicker, type DbProduct, type HomeConfig, type HomeContent, type HomeMedia } from '@/lib/store-types';
 import { saveHighlights } from '@/app/panel/actions';
 import { isImageFile, uploadImages } from '@/lib/admin/upload-client';
 import { createClient } from '@/lib/supabase/client';
@@ -199,7 +199,7 @@ export function HighlightsView({ home, products }: Props) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Etiqueta chica"><input value={d.content.drop.kicker ?? ''} onChange={(e) => updDrop({ kicker: e.target.value })} placeholder={HOME_DEFAULTS.drop.kicker} className={inputCls} /></Field>
+          <Field label="Etiqueta chica"><input value={d.content.drop.kicker ?? ''} onChange={(e) => updDrop({ kicker: e.target.value })} placeholder={dropKicker(media.length ? media.map((m) => m.type) : (drop?.videos ?? []).map(() => 'video' as const))} className={inputCls} /></Field>
           <Field label="Frase arriba del nombre"><input value={d.content.drop.eyebrow ?? ''} onChange={(e) => updDrop({ eyebrow: e.target.value })} placeholder={HOME_DEFAULTS.drop.eyebrow} className={inputCls} /></Field>
         </div>
         <Field label="Nombre grande" hint="Vacío = el nombre de la prenda.">

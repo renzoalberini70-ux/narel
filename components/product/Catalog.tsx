@@ -51,8 +51,7 @@ export function Catalog() {
       <div className="mx-auto max-w-[1400px] px-4 md:px-8">
         <Reveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="font-grotesk text-micro uppercase text-silver-500">Drop actual — {PRODUCTS.length} piezas</p>
-            <h2 id="catalogo-title" className="text-chrome mt-2 font-brand uppercase text-giant">
+            <h2 id="catalogo-title" className="text-chrome font-brand uppercase text-giant">
               Catálogo
             </h2>
           </div>

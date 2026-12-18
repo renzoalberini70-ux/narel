@@ -17,6 +17,9 @@ import {
 export const PIERCING_PRICE = 'Piercing: $25.000 la perforación + aro';
 export const PIERCING_PRICE_NOTE = 'Incluye solo la colocación y la joyería. El líquido de cuidado se cobra aparte.';
 
+/** Precio del corte de pelo (lo confirmó el local, dic 2026). */
+export const BARBER_PRICE = 'Corte de pelo: $15.000';
+
 export type StudioSection = 'estudio' | 'barberia';
 export const STUDIO_SECTIONS: StudioSection[] = ['estudio', 'barberia'];
 export const isStudioSection = (v: unknown): v is StudioSection => v === 'estudio' || v === 'barberia';
@@ -38,7 +41,7 @@ export type StudioInfo = {
   waDisplay: string;
   waText: string;
   /** Precio destacado debajo del texto (opcional). */
-  price?: { label: string; note: string };
+  price?: { label: string; note?: string };
 };
 
 export const STUDIO_INFO: Record<StudioSection, StudioInfo> = {
@@ -66,6 +69,7 @@ export const STUDIO_INFO: Record<StudioSection, StudioInfo> = {
     wa: BARBER_WHATSAPP,
     waDisplay: BARBER_WHATSAPP_DISPLAY,
     waText: '¡Hola! Quiero pedir un turno en la barbería.',
+    price: { label: BARBER_PRICE },
   },
 };
 

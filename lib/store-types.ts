@@ -55,6 +55,13 @@ export type HomeContent = {
 export type HomeMedia = { type: 'image' | 'video'; url: string };
 export const HOME_MEDIA_MAX = 2;
 
+/** Etiqueta de fábrica del drop según lo que muestra: "en video", "en foto" o "en foto y video". */
+export function dropKicker(kinds: ('image' | 'video')[]) {
+  const img = kinds.includes('image');
+  const vid = kinds.includes('video') || kinds.length === 0;
+  return `Drop destacado · ${img && vid ? 'en foto y video' : img ? 'en foto' : 'en video'}`;
+}
+
 /** Textos de fábrica de los destacados (si el panel los deja vacíos). */
 export const HOME_DEFAULTS = {
   drop: { kicker: 'Drop destacado · en video', eyebrow: 'Narel si garpa' },

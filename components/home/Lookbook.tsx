@@ -39,7 +39,7 @@ function LookbookMobile() {
           <li key={s.src} className="relative aspect-[3/4] w-[72vw] shrink-0 snap-center overflow-hidden rounded-media chrome-border">
             <Image src={s.src} alt={s.label} fill sizes="72vw" className="object-cover" />
             <span className="absolute bottom-3 left-3 rounded-pill bg-void/80 px-3 py-1 font-grotesk text-micro uppercase">
-              {String(i + 1).padStart(2, '0')} — {s.label}
+              {s.label}
             </span>
           </li>
         ))}
@@ -71,7 +71,7 @@ function LookbookDesktop() {
                 className="object-cover transition-transform duration-700 ease-silk group-hover:scale-105"
               />
               <span className="absolute bottom-3 left-3 rounded-pill bg-void/80 px-3 py-1 font-grotesk text-micro uppercase">
-                {String(i + 1).padStart(2, '0')} — {s.label}
+                {s.label}
               </span>
             </li>
           ))}

@@ -55,11 +55,12 @@ export function Studio({ photos }: { photos: StudioPhotos }) {
               </a>
               .
             </p>
+            <PriceNote section="barberia" />
             <Actions section="barberia" count={photos.barberia.length} />
           </div>
         </div>
         <div className="mx-auto mt-12 max-w-[1400px] px-4 md:px-8">
-          <Preview section="barberia" photos={photos.barberia} aspect="aspect-[4/5]" />
+          <Preview section="barberia" photos={photos.barberia} aspect="aspect-[4/5]" swipeHint />
         </div>
       </section>
     </div>
@@ -87,7 +88,7 @@ export function PriceNote({ section }: { section: StudioSection }) {
   return (
     <div className="mt-5 max-w-md rounded-media border border-silver-700 bg-carbon/60 px-4 py-3 font-grotesk">
       <p className="text-sm font-bold text-bone">{price.label}</p>
-      <p className="mt-1 text-xs leading-relaxed text-silver-400">{price.note}</p>
+      {price.note && <p className="mt-1 text-xs leading-relaxed text-silver-400">{price.note}</p>}
     </div>
   );
 }
@@ -134,11 +135,14 @@ export function Actions({ section, count, showBook = true }: { section: StudioSe
 }
 
 /** Primeras fotos del book: grilla en desktop, carrusel deslizable en celular. Cada una lleva al book. */
-function Preview({ section, photos, aspect = 'aspect-[3/4]' }: { section: StudioSection; photos: StudioPhoto[]; aspect?: string }) {
+function Preview({ section, photos, aspect = 'aspect-[3/4]', swipeHint }: { section: StudioSection; photos: StudioPhoto[]; aspect?: string; swipeHint?: boolean }) {
   const shown = photos.slice(0, PREVIEW);
   if (shown.length === 0) return null;
   const cols = shown.length >= 4 ? 'md:grid-cols-4' : shown.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2';
   return (
+    <>
+    {/* en el celular las fotos son un carrusel: aviso para deslizar, como en el lookbook */}
+    {swipeHint && shown.length > 1 && <p className="mb-3 text-right font-grotesk text-micro uppercase text-silver-500 md:hidden">Deslizá →</p>}
     <ul className={`flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] md:grid md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden ${cols}`}>
       {shown.map((s, i) => (
         <motion.li
@@ -159,6 +163,7 @@ function Preview({ section, photos, aspect = 'aspect-[3/4]' }: { section: Studio
         </motion.li>
       ))}
     </ul>
+    </>
   );
 }
 

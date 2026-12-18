@@ -9,7 +9,7 @@ import { useCart } from '@/lib/cart';
 import { EASE_BRUTAL } from '@/lib/motion';
 import { VideoCycler } from '@/components/ui/VideoCycler';
 import { Badges } from '@/components/product/Badges';
-import { HOME_DEFAULTS } from '@/lib/store-types';
+import { HOME_DEFAULTS, dropKicker } from '@/lib/store-types';
 import { SizePicker, sizeLabel } from '@/components/product/SizePicker';
 
 /**
@@ -56,7 +56,7 @@ export function VideoDrop() {
         <div className="order-2 md:order-1">
           <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="flex items-center gap-3 font-grotesk text-micro uppercase text-silver-400">
             <span className="h-1.5 w-1.5 animate-flicker rounded-full bg-bone" />
-            {c.kicker || HOME_DEFAULTS.drop.kicker}
+            {c.kicker || dropKicker(media.kinds ?? media.sources.map(() => 'video' as const))}
           </motion.p>
 
           <h2 id="drop-title" className="mt-3">
