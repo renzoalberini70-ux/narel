@@ -100,7 +100,9 @@ export function ProductDetail({ product }: { product: Product }) {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
         {/* ── galería ── */}
-        <div className="flex flex-col-reverse gap-3 md:flex-row">
+        {/* self-start + items-start: si la columna de compra es más alta (descripción larga),
+            la fila del grid se estira y la foto perdía el 4/5 al estirarse a esa altura */}
+        <div className="flex flex-col-reverse gap-3 md:flex-row md:items-start lg:self-start">
           <ul className="flex gap-2 md:flex-col">
             {product.images.map((src, i) => (
               <li key={src}>
