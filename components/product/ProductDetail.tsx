@@ -21,6 +21,7 @@ import { Badges } from './Badges';
 import { PaymentMethods, ShippingInfo } from './PaymentMethods';
 import { ShippingCalculator } from './ShippingCalculator';
 import { SizePicker, sizeLabel } from './SizePicker';
+import { parseMeasures, SizeGuide } from './SizeGuide';
 import { TrustBadges } from './TrustBadges';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppFloat';
 import { VideoCycler } from '@/components/ui/VideoCycler';
@@ -39,6 +40,8 @@ export function ProductDetail({ product }: { product: Product }) {
   const final = transferPrice(product.price, discount);
   const perInstallment = installmentValue(product);
   const chosen = sizeLabel(product.sizeGroups, sizes);
+  // las medidas por talle van en un panel aparte; en la ficha queda solo el resto de los detalles
+  const { measures, rest: details } = parseMeasures(product.details);
   const parts = product.includes?.map((id) => getById(id)).filter(Boolean) as Product[] | undefined;
 
   // unidades que todavía se pueden sumar en el talle elegido (stock menos lo que ya está en el carrito)
@@ -216,9 +219,9 @@ export function ProductDetail({ product }: { product: Product }) {
           </div>
 
           <p className="mt-6 font-grotesk text-sm leading-relaxed text-silver-300">{product.description}</p>
-          {product.details && product.details.length > 0 && (
+          {details.length > 0 && (
             <ul className="mt-4 space-y-1.5">
-              {product.details.map((d) => (
+              {details.map((d) => (
                 <li key={d} className="flex gap-2 font-grotesk text-sm text-silver-300">
                   <span className="text-silver-600">—</span>
                   {d}
@@ -226,6 +229,7 @@ export function ProductDetail({ product }: { product: Product }) {
               ))}
             </ul>
           )}
+          {measures.length > 0 && <SizeGuide name={product.name} measures={measures} initial={Object.values(sizes)[0]} />}
 
           {parts && parts.length > 0 && (
             <div className="mt-5 border-y border-silver-800 py-4">
