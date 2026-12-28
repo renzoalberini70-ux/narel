@@ -11,6 +11,7 @@ import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { useStore } from '@/lib/store-context';
 import { InstagramIcon } from '@/components/ui/InstagramIcon';
 import { FaqPanel } from '@/components/home/Faq';
+import { HowToBuy } from './HowToBuy';
 
 const LINKS = [
   { label: 'Sector 2x1', target: 'sector-2x1' },
@@ -198,7 +199,8 @@ export function Navbar() {
             exit={{ clipPath: 'inset(0% 0% 100% 0%)' }}
             transition={{ duration: 0.6, ease: EASE_BRUTAL }}
           >
-            <nav aria-label="Secciones" className="flex-1">
+            {/* scrollea si no entra (celulares chicos): secciones + guía de compra */}
+            <nav aria-label="Secciones" data-lenis-prevent className="-mx-6 flex-1 overflow-y-auto px-6 pb-6">
               <ul className="space-y-1">
                 {links.map((l, i) => (
                   <li key={l.target} className="overflow-hidden">
@@ -216,6 +218,9 @@ export function Navbar() {
                   </li>
                 ))}
               </ul>
+              <div className="mt-8">
+                <HowToBuy delay={0.12 + links.length * 0.06} />
+              </div>
             </nav>
             <motion.div
               initial={{ opacity: 0, y: 12 }}
