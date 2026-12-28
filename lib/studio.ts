@@ -24,8 +24,12 @@ export type StudioSection = 'estudio' | 'barberia';
 export const STUDIO_SECTIONS: StudioSection[] = ['estudio', 'barberia'];
 export const isStudioSection = (v: unknown): v is StudioSection => v === 'estudio' || v === 'barberia';
 
+/** Secciones de la tabla de fotos: los books del local + el lookbook de la home. */
+export type PhotoSection = StudioSection | 'lookbook';
+export const isPhotoSection = (v: unknown): v is PhotoSection => isStudioSection(v) || v === 'lookbook';
+
 export type StudioPhoto = { id: string; url: string; alt: string };
-export type StudioPhotos = Record<StudioSection, StudioPhoto[]>;
+export type StudioPhotos = Record<PhotoSection, StudioPhoto[]>;
 
 export type StudioInfo = {
   /** Ruta de la página del book. */
@@ -89,5 +93,13 @@ export const STUDIO_FALLBACK: StudioPhotos = {
     { id: 'b2', url: '/studio/barber-corte-2.jpg', alt: 'Corte con textura de rulos arriba y degradé' },
     { id: 'b3', url: '/studio/barber-corte-3.jpg', alt: 'Corte mod con nuca marcada' },
     { id: 'b4', url: '/studio/barber-corte-4.jpg', alt: 'Corte con degradé y raya diseñada' },
+  ],
+  lookbook: [
+    { id: 'l1', url: '/images/lookbook-thorn-duo.jpg', alt: 'Thorn set' },
+    { id: 'l2', url: '/images/zip-plk-cross-3.jpg', alt: 'Zip Cross' },
+    { id: 'l3', url: '/images/baggy-jaque-mate-duo.jpg', alt: 'Jaque Mate' },
+    { id: 'l4', url: '/images/hoodie-thorn-blanco-2.jpg', alt: 'Thorn blanco' },
+    { id: 'l5', url: '/images/zip-sx-crew.jpg', alt: 'SX crew' },
+    { id: 'l6', url: '/images/baggy-savaige-back.jpg', alt: 'Savaige' },
   ],
 };

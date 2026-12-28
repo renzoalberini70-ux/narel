@@ -28,7 +28,7 @@ import {
   type SizeGroupDef,
   type StockMap,
 } from '@/lib/store-types';
-import { isStudioSection, type StudioSection } from '@/lib/studio';
+import { isPhotoSection, type PhotoSection } from '@/lib/studio';
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -465,6 +465,14 @@ export async function setPromosEnabled(on: boolean) {
   });
 }
 
+/** Muestra u oculta el lookbook de la home (solo superadmin). */
+export async function setLookbookEnabled(on: boolean) {
+  return run(async (sb) => {
+    must(await sb.rpc('admin_set_lookbook_enabled', { p_on: !!on }));
+    return {};
+  }, SUPER);
+}
+
 // ── destacados de la home ───────────────────────────────────
 
 export type HighlightsInput = {
@@ -626,9 +634,9 @@ export async function saveReturnNote(id: string, note: string) {
 // ── book del estudio y la barbería ──────────────────────────
 
 /** Agrega fotos (ya subidas al bucket) al final del book de esa sección. */
-export async function addStudioPhotos(section: StudioSection, urls: string[]) {
+export async function addStudioPhotos(section: PhotoSection, urls: string[]) {
   return run(async (sb) => {
-    if (!isStudioSection(section)) throw new Error('Sección inválida');
+    if (!isPhotoSection(section)) throw new Error('Sección inválida');
     const valid = urls.filter(isMediaUrl).slice(0, 200);
     if (valid.length === 0) throw new Error('No llegaron fotos');
     const { data: last } = await sb.from('studio_photos').select('position').eq('section', section).order('position', { ascending: false }).limit(1).maybeSingle();
@@ -651,9 +659,9 @@ export async function deleteStudioPhoto(id: string) {
 }
 
 /** Guarda el orden de las fotos de una sección (lista de ids, la primera es la que se ve primero). */
-export async function reorderStudioPhotos(section: StudioSection, ids: string[]) {
+export async function reorderStudioPhotos(section: PhotoSection, ids: string[]) {
   return run(async (sb) => {
-    if (!isStudioSection(section)) throw new Error('Sección inválida');
+    if (!isPhotoSection(section)) throw new Error('Sección inválida');
     for (let i = 0; i < ids.length; i++) must(await sb.from('studio_photos').update({ position: i }).eq('id', ids[i]).eq('section', section));
     return {};
   }, SUPER);

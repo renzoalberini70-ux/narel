@@ -26,8 +26,8 @@ export default async function Home() {
       {home.featuredSet && <FeaturedSet />}
       {/* 5. Catálogo con doble precio, badges y carrito */}
       {home.catalog && <Catalog />}
-      {/* 6. Lookbook horizontal */}
-      {home.lookbook && <Lookbook />}
+      {/* 6. Lookbook horizontal (fotos y on/off desde el panel → Lookbook) */}
+      {home.lookbook && studio.lookbook.length > 0 && <Lookbook photos={studio.lookbook} />}
       {/* 6b. Ubicación del local (datos en lib/location.ts) */}
       <Location />
       {/* 7. Instagram */}

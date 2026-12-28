@@ -26,7 +26,7 @@ import {
   type Settings,
   type Storefront,
 } from './store-types';
-import { STUDIO_FALLBACK, isStudioSection, type StudioPhotos } from './studio';
+import { STUDIO_FALLBACK, isPhotoSection, type StudioPhotos } from './studio';
 
 type Client = SupabaseClient<Database>;
 
@@ -388,8 +388,8 @@ async function loadStudioPhotos(sb: Client): Promise<StudioPhotos> {
     console.error(`No se pudieron leer las fotos del estudio: ${res.error.message}`);
     return STUDIO_FALLBACK;
   }
-  const out: StudioPhotos = { estudio: [], barberia: [] };
-  for (const r of res.data ?? []) if (isStudioSection(r.section)) out[r.section].push({ id: r.id, url: r.url, alt: r.alt });
+  const out: StudioPhotos = { estudio: [], barberia: [], lookbook: [] };
+  for (const r of res.data ?? []) if (isPhotoSection(r.section)) out[r.section].push({ id: r.id, url: r.url, alt: r.alt });
   return out;
 }
 

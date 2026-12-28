@@ -416,6 +416,9 @@ isOneToOne: false
 "admin_set_product_images":
 { Args: { "p_mode": string,"p_product_id": string,"p_urls": (string)[] }; Returns: undefined
                            },
+"admin_set_lookbook_enabled":
+{ Args: { "p_on": boolean }; Returns: undefined
+                           },
 "admin_set_promos_enabled":
 { Args: { "p_on": boolean }; Returns: undefined
                            },
