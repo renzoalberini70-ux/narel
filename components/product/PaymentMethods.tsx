@@ -57,7 +57,7 @@ export function ShippingInfo() {
   );
 }
 
-/** Medios de envío: logo (Correo Argentino, Vía Cargo) o el nombre si no tiene logo (ej. Retiro en local). */
+/** Medios de envío: logo (Correo Argentino, Retiro en local) o el nombre si no tiene logo (ej. Retiro en local). */
 export function ShippingLogos({ labels, className = '' }: { labels: string[]; className?: string }) {
   return (
     <ul className={`flex flex-wrap items-center gap-2 ${className}`} aria-label="Medios de envío">

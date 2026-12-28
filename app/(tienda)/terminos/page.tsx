@@ -45,7 +45,7 @@ export default async function TerminosPage() {
 
       <LegalSection title="Envíos y retiro">
         <p>
-          Enviamos a todo el país por Correo Argentino y Vía Cargo. El costo del envío se muestra antes de confirmar el pedido. El envío es gratis en compras
+          Enviamos a todo el país por Correo Argentino. El costo del envío se muestra antes de confirmar el pedido. El envío es gratis en compras
           desde {formatARS(settings.freeShippingFrom)}, con el descuento ya aplicado. También podés retirar sin costo en el local, en San Martín 2029, Santa Fe.
         </p>
         <p>Los plazos de entrega dependen del correo y de la zona. Al despachar te enviamos el código de seguimiento.</p>

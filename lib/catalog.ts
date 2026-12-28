@@ -340,7 +340,7 @@ export const PAYMENT_METHODS = paymentMethods();
 /** Logos que se muestran en todas las tarjetas y fichas. */
 export const PAYMENT_LOGOS = PAYMENT_METHODS.filter((m) => m.logo) as (PaymentMethod & { logo: string })[];
 
-export const SHIPPING_METHODS = ['Correo Argentino', 'Vía Cargo', 'Retiro en local'];
+export const SHIPPING_METHODS = ['Correo Argentino', 'Retiro en local'];
 
 /** Logo de un medio de envío según su nombre (los de Configuración del panel). Null = se muestra el texto. */
 export function shippingLogo(label: string): { src: string; bg: string } | null {
@@ -350,7 +350,6 @@ export function shippingLogo(label: string): { src: string; bg: string } | null 
     .toLowerCase()
     .replace(/\s+/g, '');
   if (n.includes('correo')) return { src: '/envios/correo-argentino.png', bg: '#FFCE00' };
-  if (n.includes('viacargo')) return { src: '/envios/via-cargo.png', bg: '#FFFFFF' };
   if (n.includes('retiro')) return { src: '/envios/retiro-local.png', bg: '#E63A08' };
   return null;
 }
