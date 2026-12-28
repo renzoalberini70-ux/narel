@@ -34,7 +34,9 @@ export function parseTable(text: string): Sheet {
 }
 
 const ALIASES: Record<string, string[]> = {
-  name: ['producto', 'nombre', 'prenda', 'articulo', 'modelo', 'descripcion'],
+  name: ['producto', 'nombre', 'prenda', 'articulo', 'modelo'],
+  description: ['descripcion', 'descripcion del producto', 'texto'],
+  details: ['medidas', 'detalles', 'guia de talles', 'tabla de talles', 'tabla de medidas'],
   variant: ['color', 'variante', 'colores'],
   category: ['categoria', 'seccion', 'rubro', 'tipo'],
   price: ['precio', 'precio lista', 'precio de lista', 'precio venta', 'pvp'],
@@ -77,6 +79,10 @@ export type ImportLine = {
   compareAt?: number;
   cost?: number;
   sku?: string;
+  /** Texto de la ficha (vacío en la planilla = no se toca). */
+  description?: string;
+  /** Medidas / detalles: un renglón por línea de la celda (Alt+Enter en Excel). */
+  details?: string[];
   /** talle → cantidad (en el orden de las columnas) */
   sizes: [string, number][];
   /** Todas las filas de la planilla que son de esta prenda (formato largo: una por talle). */
@@ -101,8 +107,10 @@ export function readLines(input: Sheet): { lines: ImportLine[]; errors: string[]
   const byKey = new Map<string, ImportLine>();
   const lines: ImportLine[] = [];
   let lastName = '';
-  sheet.rows.forEach((r, i) => {
+  sheet.rows.forEach((row, i) => {
     const rowNum = i + 2 + skip;
+    // los renglones dentro de una celda solo valen en Descripción y Medidas; en el resto se juntan
+    const r = row.map((c, k) => (roles[k] === 'details' || roles[k] === 'description' ? c : c.replace(/\s*\n\s*/g, ' ')));
     // "el nombre va solo en la primera fila; las de abajo son de la misma prenda"
     const own = (r[iName] ?? '').trim();
     const hasData = r.some((c, k) => k !== iName && c.trim() !== '');
@@ -130,6 +138,10 @@ export function readLines(input: Sheet): { lines: ImportLine[]; errors: string[]
     const cost = parseMoney(get('cost'));
     if (cost != null) line.cost = cost;
     if (get('sku')) line.sku = get('sku');
+    if (get('description')) line.description = get('description');
+    const details = get('details').split('\n').map((d) => d.trim()).filter(Boolean);
+    // formato largo (una fila por talle): vale la primera celda con medidas, por si las repiten en cada fila
+    if (details.length && !line.details) line.details = details;
 
     if (long) {
       const size = (r[iSize] ?? '').trim();
@@ -194,10 +206,12 @@ export type PlanItem = {
   message?: string;
   changes: PlanChange[];
   price?: { before: number; after: number };
+  /** Cambia la descripción y / o las medidas de la ficha. */
+  text?: { description: boolean; details: boolean };
   line: ImportLine;
 };
 
-type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'sizeGroups' | 'stock' | 'price'>;
+type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'sizeGroups' | 'stock' | 'price'> & Partial<Pick<DbProduct, 'description' | 'details'>>;
 
 export function findProduct(products: ProductLite[], name: string, variant: string): ProductLite | 'ambiguous' | null {
   const target = normName(variant ? `${name} ${variant}` : name);
@@ -374,9 +388,12 @@ export function planImport(lines: ImportLine[], products: ProductLite[], categor
       if (after !== before || r.added) changes.push({ key: r.key, size: r.size, before, after, added: r.added });
     }
     const price = line.price != null && line.price !== found.price ? { before: found.price, after: line.price } : undefined;
+    const description = line.description != null && line.description !== (found.description ?? '');
+    const details = line.details != null && line.details.join('\n') !== (found.details ?? []).join('\n');
+    const text = description || details ? { description, details } : undefined;
     const message = bad.length ? `Talles que no existen en el producto: ${bad.join(', ')}` : undefined;
-    if (changes.length === 0 && !price) return { ...base, status: bad.length ? 'error' : 'same', productId: found.id, message: message ?? 'Sin cambios' };
-    return { ...base, status: 'update', productId: found.id, changes, price, message };
+    if (changes.length === 0 && !price && !text) return { ...base, status: bad.length ? 'error' : 'same', productId: found.id, message: message ?? 'Sin cambios' };
+    return { ...base, status: 'update', productId: found.id, changes, price, text, message };
   });
 }
 

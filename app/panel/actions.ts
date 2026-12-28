@@ -321,6 +321,8 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
         if (item.line.compareAt) p.compareAt = item.line.compareAt;
         if (item.line.cost) p.cost = item.line.cost;
         if (item.line.sku) p.sku = item.line.sku;
+        if (item.line.description) p.description = item.line.description;
+        if (item.line.details) p.details = item.line.details;
         list.push(productPayload(p));
         updated++;
       }
@@ -339,8 +341,8 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
             variant: item.line.variant,
             category: cat.id,
             addedAt: '',
-            description: '',
-            details: [],
+            description: item.line.description ?? '',
+            details: item.line.details ?? [],
             price: item.line.price ?? 0,
             compareAt: item.line.compareAt ?? null,
             cost: item.line.cost ?? null,

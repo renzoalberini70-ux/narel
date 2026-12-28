@@ -14,12 +14,12 @@ import { readXlsx, type XlsxImage } from '@/lib/admin/xlsx';
 import { uploadImages } from '@/lib/admin/upload-client';
 import { setProductImages } from '@/app/panel/actions';
 
-type P = Pick<DbProduct, 'id' | 'name' | 'variant' | 'category' | 'price' | 'sizeGroups' | 'stock'>;
+type P = Pick<DbProduct, 'id' | 'name' | 'variant' | 'category' | 'price' | 'sizeGroups' | 'stock' | 'description' | 'details'>;
 
 const TEMPLATE = [
-  'Producto;Color;Categoría;Precio;S;M;L;XL;XXL',
-  'Buzo Frizado GU;Negro;Buzos;38000;2;4;4;2;1',
-  'Buzo Frizado GU;Gris;Buzos;38000;1;3;3;1;0',
+  'Producto;Color;Categoría;Precio;Descripción;Medidas;S;M;L;XL;XXL',
+  'Buzo Frizado GU;Negro;Buzos;38000;Buzo de frizado con capucha y bolsillo canguro.;"TALLE S\nLargo: 68 cm\nAncho: 56 cm\nTALLE M\nLargo: 70 cm\nAncho: 58 cm";2;4;4;2;1',
+  'Buzo Frizado GU;Gris;Buzos;38000;Buzo de frizado con capucha y bolsillo canguro.;;1;3;3;1;0',
 ].join('\r\n');
 
 export function ImportView({ products, categories }: { products: P[]; categories: CategoryDef[] }) {
@@ -179,7 +179,9 @@ export function ImportView({ products, categories }: { products: P[]; categories
       <details className="mt-6 rounded-lg border border-edge bg-surface px-5 py-4">
         <summary className="cursor-pointer font-grotesk text-micro uppercase">Cómo armar la planilla</summary>
         <div className="mt-3 space-y-2 font-grotesk text-[14px] leading-relaxed text-dim">
-          <p><strong className="text-fg">Columnas que entiende:</strong> Producto (obligatoria), Color, Categoría, Precio, Precio anterior, Costo, SKU, y una columna por talle (S, M, L, 40, 42…).</p>
+          <p><strong className="text-fg">Columnas que entiende:</strong> Producto (obligatoria), Color, Categoría, Precio, Precio anterior, Costo, SKU, Descripción, Medidas y una columna por talle (S, M, L, 40, 42…).</p>
+          <p><strong className="text-fg">Medidas:</strong> todo en una celda, un renglón por línea (Alt+Enter): “TALLE S”, abajo “Largo: 68 cm”, “Ancho: 56 cm”… y después “TALLE M”. En la tienda salen en el botón “Ver medidas”.</p>
+          <p><strong className="text-fg">Fotos:</strong> pegalas dentro del Excel, en la fila de la prenda (flotando o “colocadas en la celda”). La primera queda como principal.</p>
           <p>También sirve el formato “largo”: una fila por talle con columnas <strong className="text-fg">Producto · Color · Talle · Stock</strong>.</p>
           <p>Los productos se reconocen por <strong className="text-fg">Producto + Color</strong> (sin importar mayúsculas ni tildes), igual que las carpetas de Fotos masivas. Las celdas vacías no cambian nada.</p>
           <p>Para conjuntos usá encabezados como “Campera M” o “Baggy 42”.</p>
@@ -315,6 +317,8 @@ export function ImportView({ products, categories }: { products: P[]; categories
                         <div className="flex flex-wrap gap-1.5">
                           {p.price && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">precio {money(p.price.before)} → {money(p.price.after)}</span>}
                           {p.status === 'create' && p.line.price && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">{money(p.line.price)}</span>}
+                          {(p.status === 'create' ? !!p.line.description : p.text?.description) && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">descripción</span>}
+                          {(p.status === 'create' ? !!p.line.details : p.text?.details) && <span className="bg-raised px-2 py-0.5 font-mono text-[11px]">medidas</span>}
                           {photosOf(p.line).map((im) => (
                             <img key={im.name} src={thumbs.get(im.file)} alt="" className="h-12 w-10 rounded object-cover" />
                           ))}

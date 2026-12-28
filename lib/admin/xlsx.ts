@@ -161,7 +161,8 @@ export async function readXlsx(buf: ArrayBuffer): Promise<XlsxResult> {
       else if (t === 'b') val = raw === '1' ? 'VERDADERO' : 'FALSO';
       else if (t === 'str' || t === 'e') val = raw;
       else val = raw ? cleanNumber(raw) : '';
-      cells[i] = val.replace(/[\t\r\n]+/g, ' ').trim();
+      // los renglones dentro de una celda (Alt+Enter) se conservan: las medidas van uno por renglón
+      cells[i] = val.replace(/\r\n?/g, '\n').replace(/\t+/g, ' ').replace(/\n{2,}/g, '\n').trim();
     }
     rows.push({ r, cells: Array.from(cells, (x) => x ?? '') });
   }
@@ -207,7 +208,8 @@ export async function readXlsx(buf: ArrayBuffer): Promise<XlsxResult> {
     .map(({ cells }) => {
       const out = [...cells];
       while (out.length && !out[out.length - 1]) out.pop();
-      return out.join('\t');
+      // entre comillas si tiene renglones o comillas (así lo lee parseTable, igual que lo que se pega desde Excel)
+      return out.map((c) => (/[\n"]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join('\t');
     })
     .join('\n');
   return { text, images };
