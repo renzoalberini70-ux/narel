@@ -101,9 +101,21 @@ export function HeroDuo() {
           </motion.span>
         </h1>
 
+        <Rise delay={0.35}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/narel-lema-tilde.svg"
+            alt="Acá no vestimos tibios"
+            width={2630}
+            height={384}
+            draggable={false}
+            className="-mt-2 mx-auto block h-auto w-[min(100%,480px)] lg:-mt-3 select-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] lg:w-[min(38vw,700px)]"
+          />
+        </Rise>
+
         <Rise delay={0.45}>
-          <p className="mx-auto max-w-[340px] font-grotesk text-[15px] leading-relaxed text-silver-100 lg:max-w-[min(460px,32vw)] lg:text-[17px] lg:leading-[1.5]">
-            Baggies, hoodies y camperas con bordado y estampa propia. Desde Santa Fe a todo el país.
+          <p className="mx-auto max-w-[360px] text-pretty font-grotesk text-[14px] leading-relaxed text-silver-100 sm:max-w-[520px] sm:text-[15px] lg:max-w-[min(620px,44vw)] lg:text-[17px] lg:leading-[1.5]">
+            De Santa Fe Capital al mundo. Menos humo y más calidad: te ofrecemos los mejores precios en todo lo que buscás. Pilcha, tattoos, piercings y barbería. No existe otro lugar igual.
           </p>
         </Rise>
 

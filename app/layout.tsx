@@ -11,7 +11,8 @@ export const metadata: Metadata = {
   // dominio público (en Cloudflare sale de .env.cloudflare): base de los links absolutos de las vistas previas
   ...(process.env.NEXT_PUBLIC_SITE_URL ? { metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL) } : {}),
   title: 'Narel — Urban Clothing',
-  description: 'Baggies, hoodies y camperas. Sector 2x1 abonando en efectivo o transferencia.',
+  description:
+    'De Santa Fe Capital al mundo. Menos humo y más calidad: te ofrecemos los mejores precios en todo lo que buscás. Pilcha, tattoos, piercings y barbería. No existe otro lugar igual.',
   icons: { icon: '/brand/narel-mark.png' },
 };
 
