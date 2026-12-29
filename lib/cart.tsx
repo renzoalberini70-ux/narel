@@ -1,7 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { maxQty, transferPrice, type Product } from './catalog';
+import { maxQty, type Product } from './catalog';
+import { findCombos, priceProducts, type Combos } from './combos';
 import { useStore } from './store-context';
 
 export type CartLine = {
@@ -16,7 +17,9 @@ type CartCtx = {
   lines: (CartLine & { product: Product; max: number })[];
   count: number;
   subtotal: number; // lista / tarjeta
-  subtotalTransfer: number; // abonando por transferencia
+  subtotalTransfer: number; // abonando por transferencia (con los combos 2x1 a precio promocional)
+  /** Combos del Sector 2x1 que se arman con lo que hay en el carrito. */
+  combos: Combos;
   open: boolean;
   setOpen: (v: boolean) => void;
   add: (p: Product, size: string, qty?: number) => void;
@@ -38,7 +41,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState('');
-  const { getById, settings } = useStore();
+  const { getById, settings, promos } = useStore();
 
   // hidratar desde localStorage (solo cliente)
   useEffect(() => {
@@ -131,11 +134,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return { ...l, product, max: product ? maxQty(product, l.size) : 0 };
       })
       .filter((l) => !!l.product);
+    const subtotal = lines.reduce((a, l) => a + l.product.price * l.qty, 0);
+    const combos = findCombos(lines, promos);
     return {
       lines,
       count: lines.reduce((a, l) => a + l.qty, 0),
-      subtotal: lines.reduce((a, l) => a + l.product.price * l.qty, 0),
-      subtotalTransfer: lines.reduce((a, l) => a + transferPrice(l.product.price, settings.transferDiscount) * l.qty, 0),
+      subtotal,
+      subtotalTransfer: priceProducts(subtotal, combos, 'transferencia', settings.transferDiscount).products,
+      combos,
       open,
       setOpen,
       add,
@@ -145,7 +151,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       notice,
       clearNotice,
     };
-  }, [raw, open, add, setQty, remove, clear, notice, clearNotice, getById, settings.transferDiscount]);
+  }, [raw, open, add, setQty, remove, clear, notice, clearNotice, getById, promos, settings.transferDiscount]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

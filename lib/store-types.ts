@@ -32,6 +32,8 @@ export type CategoryDef = {
 };
 
 export type PromoDef = Promo & { visible: boolean };
+/** Fotos por combo, contando la portada (mismo tope que admin_save_promo_photos). */
+export const PROMO_PHOTOS_MAX = 6;
 
 export type HomeConfig = {
   banner: boolean;
@@ -114,7 +116,7 @@ export type Settings = {
 // ── pedidos ─────────────────────────────────────────────────
 
 export type OrderStatus = 'esperando_pago' | 'pagado' | 'despachado' | 'entregado' | 'cancelado';
-export type PaymentMethodId = 'a_definir' | 'transferencia' | 'efectivo' | 'mercadopago' | 'tarjeta';
+export type PaymentMethodId = 'a_definir' | 'transferencia' | 'efectivo' | 'mercadopago' | 'tarjeta' | 'debito';
 export type OrderOrigin = 'web' | 'whatsapp' | 'instagram' | 'local';
 
 export type OrderItem = {
@@ -155,7 +157,14 @@ export type Order = {
   items: OrderItem[];
   /** % aplicado por transferencia / efectivo (0.2 = 20%). */
   discountPct: number;
-  /** Descuento manual en pesos (combos 2x1, arreglos, etc.). */
+  /** Combos 2x1 armados por la base: lista de esas prendas, y cuánto se les descuenta con este medio de pago. */
+  comboList: number;
+  comboTotal: number;
+  comboDiscount: number;
+  /** Lo que no lleva el % OFF por transferencia: dentro de los combos y fuera de ellos. */
+  comboFixed: number;
+  restFixed: number;
+  /** Descuento manual en pesos (arreglos, redondeos, etc.). */
   extraDiscount: number;
   subtotal: number;
   total: number;
@@ -266,6 +275,7 @@ export const PAYMENT_LABEL: Record<PaymentMethodId, string> = {
   efectivo: 'Efectivo',
   mercadopago: 'Mercado Pago',
   tarjeta: 'Tarjeta',
+  debito: 'Tarjeta de débito',
 };
 
 export const ORIGIN_LABEL: Record<OrderOrigin, string> = {
@@ -322,11 +332,14 @@ export function stockKeysFor(groups: SizeGroupDef[], sizeText: string): string[]
   return keys;
 }
 
-export function orderTotals(o: Pick<Order, 'items' | 'discountPct' | 'extraDiscount'> & { shippingCost: number }) {
+/** `combo`: lista de las prendas en combo y lo que se cobra por ellas (ver lib/combos.ts). */
+export function orderTotals(o: Pick<Order, 'items' | 'discountPct' | 'extraDiscount'> & { shippingCost: number; combo?: { list: number; price: number }; restFixed?: number }) {
   const subtotal = o.items.reduce((a, i) => a + i.unitPrice * i.qty, 0);
-  const discount = Math.round((subtotal * o.discountPct) / 100) * 100;
-  const total = Math.max(0, subtotal - discount - Math.max(0, o.extraDiscount) + Math.max(0, o.shippingCost));
-  return { subtotal, discount, total };
+  const list = o.combo?.list ?? 0;
+  const discount = Math.round(((subtotal - list - (o.restFixed ?? 0)) * o.discountPct) / 100) * 100;
+  const comboDiscount = list - (o.combo?.price ?? 0);
+  const total = Math.max(0, subtotal - discount - comboDiscount - Math.max(0, o.extraDiscount) + Math.max(0, o.shippingCost));
+  return { subtotal, discount, comboDiscount, total };
 }
 
 export const slugify = (s: string) =>

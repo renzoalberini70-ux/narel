@@ -5,7 +5,7 @@ import { OrderForm, type ProductLite } from '@/components/panel/orders/OrderForm
 export default async function NuevoPedidoPage() {
   const db = await readDb();
   const products: ProductLite[] = db.products.map((p) => ({
-    id: p.id, name: p.name, variant: p.variant, price: p.price, sizeGroups: p.sizeGroups, stock: p.stock, category: p.category, image: p.images[0],
+    id: p.id, name: p.name, variant: p.variant, price: p.price, sizeGroups: p.sizeGroups, stock: p.stock, category: p.category, noTransferDiscount: p.noTransferDiscount, image: p.images[0],
   }));
   return (
     <>

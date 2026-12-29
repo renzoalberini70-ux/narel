@@ -15,7 +15,7 @@ import { createPreference, getPayment, mpConfigured, searchPayments, type MpPaym
 const KEY = process.env.PAYMENTS_KEY ?? '';
 
 /** Medios que se cobran con Mercado Pago. */
-export const GATEWAY_METHODS = ['tarjeta', 'mercadopago', 'efectivo'] as const satisfies readonly PaymentMethodId[];
+export const GATEWAY_METHODS = ['tarjeta', 'debito', 'mercadopago', 'efectivo'] as const satisfies readonly PaymentMethodId[];
 export type GatewayMethod = (typeof GATEWAY_METHODS)[number];
 export const isGatewayMethod = (m: string): m is GatewayMethod => (GATEWAY_METHODS as readonly string[]).includes(m);
 
@@ -34,6 +34,7 @@ type GatewayOrder = {
   status: string;
   paymentMethod: PaymentMethodId;
   total: number;
+  combo?: boolean;
   name: string;
   email: string;
   phone: string;
@@ -60,6 +61,7 @@ export async function createPaymentLink(code: string, req?: Request) {
     title,
     total: Number(o.total),
     mode: o.paymentMethod,
+    combo: !!o.combo,
     maxInstallments: settings.maxInstallments,
     payer: { name: o.name, email: o.email, phone: o.phone, dni: o.dni },
     siteUrl: siteUrl(req),

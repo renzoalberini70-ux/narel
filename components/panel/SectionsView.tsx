@@ -4,19 +4,22 @@ import { useState } from 'react';
 import type { CategoryDef, PromoDef } from '@/lib/store-types';
 import { deleteCategory, moveCategory, saveCategory, savePromos, setCategoryVisible, setPromosEnabled } from '@/app/panel/actions';
 import { Toggle, useAction } from './client';
+import { PromoPhotos } from './PromoPhotos';
 import { Field, SectionTitle, btn, cls, inputCls } from './ui';
 import { money } from './format';
 
 type Props = {
   categories: CategoryDef[];
   counts: Record<string, number>;
-  /** Null para el dueño: los combos solo los edita un superadmin. */
+  /** Todos los combos, para cambiarles las fotos (dueño y superadmin). */
+  promoPhotos: PromoDef[];
+  /** Null para el dueño: precio y textos de los combos solo los edita un superadmin. */
   promos: PromoDef[] | null;
   /** Interruptor general del Sector 2x1 (lo ven el dueño y el superadmin). */
   promosOn: boolean;
 };
 
-export function SectionsView({ categories, counts, promos, promosOn }: Props) {
+export function SectionsView({ categories, counts, promoPhotos, promos, promosOn }: Props) {
   const { pending, exec } = useAction();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState({ label: '', sizes: '' });
@@ -59,6 +62,16 @@ export function SectionsView({ categories, counts, promos, promosOn }: Props) {
         </div>
         <Toggle checked={promosOn} disabled={pending} label="Mostrar el Sector 2x1" onChange={(v) => exec(() => setPromosEnabled(v), v ? 'Sector 2x1 visible' : 'Sector 2x1 oculto')} />
       </div>
+
+      {promoPhotos.length > 0 && (
+        <>
+          <SectionTitle>Fotos de los combos</SectionTitle>
+          <p className="mb-4 font-grotesk text-[14px] text-dim">La primera foto es la portada. Si cargás más de una, en la tienda van pasando solas.</p>
+          <div className="mb-2 space-y-3">
+            {promoPhotos.map((p) => <PromoPhotos key={p.id} promo={p} />)}
+          </div>
+        </>
+      )}
 
       <SectionTitle aside={!adding && <button onClick={() => startEdit()} className={btn.small}>+ Nueva categoría</button>}>Categorías del catálogo</SectionTitle>
       <p className="mb-4 font-grotesk text-[14px] text-dim">Si apagás una categoría, sus productos dejan de verse en la tienda (no se borran). En el catálogo solo aparecen las que tienen productos.</p>
@@ -111,6 +124,10 @@ export function SectionsView({ categories, counts, promos, promosOn }: Props) {
                   <Field label="Prendas"><input type="number" min={1} value={p.qty} onChange={(e) => upd({ qty: Number(e.target.value) || 1 })} className={inputCls} /></Field>
                   <Field label="Precio combo"><input type="number" min={0} step={500} value={p.total} onChange={(e) => upd({ total: Number(e.target.value) || 0 })} className={inputCls} /></Field>
                 </div>
+                <label className="mt-4 flex items-center gap-3 font-grotesk text-[14px] text-dim">
+                  <Toggle checked={!!p.noTransferDiscount} onChange={(v) => upd({ noTransferDiscount: v || undefined })} label={`Sin descuento por transferencia en ${p.title}`} />
+                  Estas prendas no llevan descuento por transferencia, tampoco sueltas
+                </label>
               </div>
             );
           })}

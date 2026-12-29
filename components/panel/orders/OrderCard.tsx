@@ -31,7 +31,7 @@ export function OrderCard({ order: o, settings }: Props) {
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(SITE_URL || window.location.origin), []);
   const missingData = !o.customer.name || !o.customer.phone;
-  const discount = o.subtotal - o.total - o.extraDiscount + o.shipping.cost;
+  const discount = o.subtotal - o.total - o.comboDiscount - o.extraDiscount + o.shipping.cost;
   // "¡Hola Renzo!" con el nombre del cliente, o "¡Hola!" si no hay nombre
   const hola = `¡Hola${firstNameOf(o.customer.name) ? ` ${firstNameOf(o.customer.name)}` : ''}!`;
   const compra = itemsSummary(o.items) || 'tu pedido';
@@ -139,6 +139,7 @@ export function OrderCard({ order: o, settings }: Props) {
           <dl className="mt-3 space-y-1 border-t border-edge pt-3 font-grotesk text-[13px]">
             <Row label="Subtotal" value={money(o.subtotal)} />
             {discount > 0 && <Row label={`Descuento ${Math.round(o.discountPct * 100)}% (${PAYMENT_LABEL[o.paymentMethod].toLowerCase()})`} value={`− ${money(discount)}`} />}
+            {o.comboDiscount > 0 && <Row label={`Combo 2x1 (${money(o.comboList - o.comboDiscount)})`} value={`− ${money(o.comboDiscount)}`} />}
             {o.extraDiscount > 0 && <Row label="Descuento manual" value={`− ${money(o.extraDiscount)}`} />}
             {!o.shipping.pickup && o.shipping.methodLabel && <Row label="Envío" value={o.shipping.cost ? money(o.shipping.cost) : 'Gratis'} />}
             <Row label="Total" value={money(o.total)} strong />
@@ -158,7 +159,7 @@ export function OrderCard({ order: o, settings }: Props) {
                 className="border border-fg/25 bg-surface px-3 py-3 font-grotesk text-micro uppercase"
               >
                 <option value="">¿Cómo paga?</option>
-                {(['transferencia', 'efectivo', 'mercadopago', 'tarjeta'] as PaymentMethodId[]).map((p) => (
+                {(['transferencia', 'efectivo', 'mercadopago', 'tarjeta', 'debito'] as PaymentMethodId[]).map((p) => (
                   <option key={p} value={p}>{PAYMENT_LABEL[p]}</option>
                 ))}
               </select>

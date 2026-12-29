@@ -7,41 +7,32 @@ import { scrollToSection } from '@/lib/scroll';
 import { STORE_LOCATION } from '@/lib/location';
 
 /**
- * HERO DE ENTRADA: una foto de campaña panorámica a todo el ancho,
- * con NAREL, el texto y los botones centrados abajo (sobre el hueco entre los dos grupos de la foto).
+ * HERO DE ENTRADA: NAREL cromado con alas, sobre el grupo encapuchado entre humo, y adornos de metal en las esquinas.
  *
- * - La foto arranca debajo del menú: los textos que trae arriba (STREETWEAR CULTURE…) no quedan tapados por la barra.
- * - Compu / tablet: la panorámica (campana-*), entra casi entera (es 16:9).
- * - Celular (< 640 px): otra foto, vertical (movil-*), a pantalla completa; el navegador baja solo esa.
- *   Prioridad: que se vean las personas → NAREL más chico y sin el renglón de datos, para tapar lo menos posible.
- * (Antes: dos fotos lado a lado, duo-izq / duo-der en public/images/hero.)
+ * Está armado por piezas (no es una sola imagen) para verse completo en cualquier pantalla:
+ * - los adornos van anclados a cada esquina y se achican en el celular: nunca se cortan
+ * - NAREL y las alas son vectores (narel-hero.svg): nítidos a cualquier tamaño
+ * - el fondo (humo-*) se recorta sin que importe, porque no lleva nada pegado
+ * Las medidas van en cqw / cqh: % del ancho y del alto del propio hero.
+ * (Antes: foto de campaña a todo el ancho; las fotos siguen en public/images/hero: campana-*, movil-*.)
  */
 
-const srcset = (name: string, widths: number[], ext: 'avif' | 'webp') => widths.map((w) => `/images/hero/${name}-${w}.${ext} ${w}w`).join(', ');
-const MOVIL = { name: 'movil', widths: [480, 720, 941], media: '(max-width: 639px)', sizes: '100vw' };
-// horizontal: todo el ancho; tablet vertical: se ajusta por el alto (16:9 → ~178% del alto)
-const PC = { name: 'campana', widths: [640, 960, 1280, 1672], sizes: '(min-aspect-ratio: 1/1) 100vw, 178vh' };
+const HERO = '/images/hero';
 
-function Foto({ alt, className }: { alt: string; className: string }) {
+/** Pieza cromada decorativa. */
+function Cromo({ name, w, h, className, style }: { name: string; w: number; h: number; className: string; style?: React.CSSProperties }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`${HERO}/cromo-${name}.webp`} alt="" width={w} height={h} draggable={false} decoding="async" className={`absolute h-auto max-w-none select-none ${className}`} style={style} />;
+}
+const Estrella = ({ left, top, width }: { left: string; top: string; width: string }) => <Cromo name="estrella" w={250} h={275} className="" style={{ left, top, width }} />;
+
+/** Una esquina: el mismo adorno espejado, con sus estrellas en la posición del diseño. */
+function Esquina({ at, flip, children }: { at: string; flip: string; children: React.ReactNode }) {
   return (
-    <picture className="absolute inset-0">
-      <source media={MOVIL.media} type="image/avif" srcSet={srcset(MOVIL.name, MOVIL.widths, 'avif')} sizes={MOVIL.sizes} />
-      <source media={MOVIL.media} type="image/webp" srcSet={srcset(MOVIL.name, MOVIL.widths, 'webp')} sizes={MOVIL.sizes} />
-      <source type="image/avif" srcSet={srcset(PC.name, PC.widths, 'avif')} sizes={PC.sizes} />
-      <source type="image/webp" srcSet={srcset(PC.name, PC.widths, 'webp')} sizes={PC.sizes} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/images/hero/${PC.name}-1280.webp`}
-        alt={alt}
-        width={1672}
-        height={941}
-        fetchPriority="high"
-        loading="eager"
-        decoding="async"
-        draggable={false}
-        className={`absolute inset-0 h-full w-full select-none object-cover ${className}`}
-      />
-    </picture>
+    <div className={`absolute aspect-[282/238] w-[min(36cqw,38cqh)] ${at}`}>
+      <Cromo name="punta" w={705} h={595} className={`inset-0 w-full ${flip}`} />
+      {children}
+    </div>
   );
 }
 
@@ -49,11 +40,9 @@ export function HeroDuo() {
   const reduce = useReducedMotion();
   const { settings, promos } = useStore();
   const hasPromos = promos.some((p) => p.visible);
-  const pct = Math.round(settings.transferDiscount * 100);
-
   const facts = [
     'Urban clothing',
-    `${pct}% OFF por transferencia`,
+    `${Math.round(settings.transferDiscount * 100)}% OFF por transferencia`,
     'Envíos a todo el país',
     `${STORE_LOCATION.street} · ${STORE_LOCATION.city}`,
   ];
@@ -64,94 +53,108 @@ export function HeroDuo() {
       aria-label="Narel — urban clothing"
       className="hero-screen relative isolate -mt-[var(--nav-h)] overflow-hidden bg-void"
     >
-      {/* ── la foto, desde abajo del menú hasta el final del hero (vertical en el celular, panorámica en la compu) ── */}
-      <div className="absolute inset-x-0 bottom-0 top-[var(--nav-h)] -z-20 overflow-hidden">
-        <Foto
-          alt="Grupo con buzos negros con capucha y baggies negros bordados, y una pareja con baggies de jean gastado, en la calle un día de lluvia"
-          // celular: anclada abajo, así en pantallas petisas (barra de Safari) se recorta el cielo y no las caras del grupo
-          className="object-[50%_100%] sm:object-[30%_50%] lg:object-center"
-        />
-      </div>
+      {/* todo el diseño va desde abajo del menú hasta el final del hero */}
+      <div className="absolute inset-x-0 bottom-0 top-[var(--nav-h)] overflow-hidden [container-type:size]">
+        <picture>
+          <source type="image/avif" srcSet={`${HERO}/humo-960.avif 960w, ${HERO}/humo-1920.avif 1920w`} sizes="(max-aspect-ratio: 1/1) 150vh, 100vw" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`${HERO}/humo-1920.webp`}
+            srcSet={`${HERO}/humo-960.webp 960w, ${HERO}/humo-1920.webp 1920w`}
+            sizes="(max-aspect-ratio: 1/1) 150vh, 100vw"
+            alt=""
+            width={1920}
+            height={1280}
+            fetchPriority="high"
+            decoding="async"
+            draggable={false}
+            className="absolute inset-0 h-full w-full select-none object-cover object-[50%_25%]"
+          />
+        </picture>
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-void" />
 
-      {/* oscurecido: parejo sobre las dos fotos, más fuerte donde van los textos y fundido a negro abajo */}
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(0,0,0,0.5)_0px,rgba(0,0,0,0)_150px),radial-gradient(ellipse_70%_55%_at_50%_78%,rgba(0,0,0,0.55),rgba(0,0,0,0)_70%),linear-gradient(180deg,rgba(0,0,0,0.25),rgba(0,0,0,0.25)),linear-gradient(180deg,rgba(0,0,0,0)_calc(100%-160px),#000_100%)]"
-      />
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          initial={reduce ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1.2, ease: EASE_SILK, delay: 0.25 }}
+        >
+          <Esquina at="left-[2cqw] top-[3.5cqh]" flip="">
+            <Cromo name="sol" w={245} h={245} className="left-[62%] top-[29%] w-[35%]" />
+          </Esquina>
+          <Esquina at="right-[2cqw] top-[3.5cqh]" flip="-scale-x-100">
+            <Estrella left="-27%" top="2%" width="34%" />
+            <Estrella left="12%" top="40%" width="16%" />
+          </Esquina>
+          <Esquina at="bottom-[3.5cqh] left-[2cqw]" flip="-scale-y-100">
+            <Estrella left="70%" top="44%" width="15%" />
+            <Estrella left="93%" top="54%" width="32%" />
+          </Esquina>
+          <Esquina at="bottom-[3.5cqh] right-[2cqw]" flip="-scale-100">
+            <Estrella left="13%" top="44%" width="15%" />
+          </Esquina>
+          <Cromo name="estrella" w={250} h={275} className="left-[8.5cqw] top-[43cqh] hidden w-[min(6.5cqw,9cqh)] sm:block" />
+          <Cromo name="cometa" w={470} h={200} className="right-[4cqw] top-[43cqh] hidden w-[min(13cqw,23cqh)] sm:block" />
+        </motion.div>
 
-      {/* ── textos centrados sobre la unión de las fotos ── */}
-      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-4 px-4 pb-6 text-center md:gap-5 lg:pb-[7vh]">
-        <h1 className="w-[66%] max-w-[420px] overflow-hidden sm:w-[86%] lg:w-[min(30vw,560px)] lg:max-w-none">
-          <motion.span
-            className="block"
-            initial={reduce ? false : { y: '105%' }}
-            animate={{ y: '0%' }}
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-4 sm:gap-[clamp(14px,3.2cqh,32px)]">
+          <motion.h1
+            className="w-[min(74cqw,70cqh)] sm:w-[min(50cqw,70cqh)]"
+            initial={reduce ? false : { opacity: 0, y: 28, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 1.1, ease: EASE_BRUTAL, delay: 0.15 }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/narel-hero.svg" alt="Narel" width={1600} height={721} fetchPriority="high" draggable={false} className="block h-auto w-full select-none" />
+          </motion.h1>
+
+          <Rise delay={0.35}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/brand/narel-wordmark.svg"
-              alt="Narel"
-              width={1908}
-              height={391}
-              fetchPriority="high"
+              src="/brand/narel-lema-tilde.svg"
+              alt="Acá no vestimos tibios"
+              width={2630}
+              height={384}
               draggable={false}
-              className="block h-auto w-full select-none"
+              className="mx-auto block h-auto w-[min(86cqw,480px)] select-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] sm:w-[min(62cqw,68cqh,760px)]"
             />
-          </motion.span>
-        </h1>
+          </Rise>
 
-        <Rise delay={0.35}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/narel-lema-tilde.svg"
-            alt="Acá no vestimos tibios"
-            width={2630}
-            height={384}
-            draggable={false}
-            className="-mt-2 mx-auto block h-auto w-[min(100%,480px)] lg:-mt-3 select-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] lg:w-[min(38vw,700px)]"
-          />
-        </Rise>
+          <Rise delay={0.5}>
+            <ul className="mx-auto hidden max-w-[56cqw] flex-wrap justify-center gap-x-4 gap-y-1 font-grotesk text-[11px] uppercase tracking-[0.08em] text-silver-200 sm:flex xl:max-w-none xl:gap-x-2 xl:text-[12px] xl:tracking-[0.16em]">
+              {facts.map((t, i) => (
+                <li key={t} className="whitespace-nowrap">
+                  {/* separador solo en la compu (más angosto, el renglón se corta y quedaría un punto suelto) */}
+                  {i > 0 && <span aria-hidden className="mr-2 hidden text-silver-500 xl:inline">·</span>}
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </Rise>
 
-        <Rise delay={0.45}>
-          <p className="mx-auto max-w-[360px] text-pretty font-grotesk text-[14px] leading-relaxed text-silver-100 sm:max-w-[520px] sm:text-[15px] lg:max-w-[min(620px,44vw)] lg:text-[17px] lg:leading-[1.5]">
-            De Santa Fe Capital al mundo. Menos humo y más calidad: te ofrecemos los mejores precios en todo lo que buscás. Pilcha, tattoos, piercings y barbería. No existe otro lugar igual.
-          </p>
-        </Rise>
-
-        <Rise delay={0.55}>
-          <ul className="hidden flex-wrap sm:flex justify-center gap-x-4 gap-y-1 font-grotesk lg:gap-x-2 text-[11px] uppercase tracking-[0.08em] text-silver-200 lg:text-[12px] lg:tracking-[0.16em]">
-            {facts.map((f, i) => (
-              <li key={f} className="whitespace-nowrap">
-                {/* separador solo en la compu (en el celular el renglón se corta y quedaría un punto suelto) */}
-                {i > 0 && <span aria-hidden className="mr-2 hidden text-silver-500 lg:inline">·</span>}
-                {f}
-              </li>
-            ))}
-          </ul>
-        </Rise>
-
-        <Rise delay={0.7}>
-          <div className="flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => scrollToSection('catalogo')}
-              className="flex items-center gap-2.5 whitespace-nowrap rounded-pill bg-bone px-6 py-4 font-grotesk text-[12px] font-bold uppercase tracking-[0.12em] text-void transition-transform duration-300 hover:-translate-y-0.5 lg:px-8 lg:text-[14px] lg:tracking-[0.14em]"
-            >
-              <CartIcon />
-              Ver catálogo
-            </button>
-            {hasPromos && (
+          <Rise delay={0.6}>
+            <div className="flex items-center justify-center gap-2 min-[360px]:gap-3">
               <button
                 type="button"
-                onClick={() => scrollToSection('sector-2x1')}
-                className="whitespace-nowrap rounded-pill border border-bone px-6 py-4 font-grotesk text-[12px] font-bold uppercase tracking-[0.12em] text-bone transition-colors duration-300 hover:bg-bone hover:text-void lg:px-8 lg:text-[14px] lg:tracking-[0.14em]"
+                onClick={() => scrollToSection('catalogo')}
+                className="flex items-center gap-2.5 whitespace-nowrap rounded-pill bg-bone px-5 py-4 min-[360px]:px-6 font-grotesk text-[12px] font-bold uppercase tracking-[0.12em] text-void transition-transform duration-300 hover:-translate-y-0.5 lg:px-8 lg:text-[14px] lg:tracking-[0.14em]"
               >
-                Sector 2x1
+                <CartIcon />
+                Ver catálogo
               </button>
-            )}
-          </div>
-        </Rise>
+              {hasPromos && (
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('sector-2x1')}
+                  className="whitespace-nowrap rounded-pill border border-bone bg-void/40 px-5 py-4 min-[360px]:px-6 font-grotesk text-[12px] font-bold uppercase tracking-[0.12em] text-bone transition-colors duration-300 hover:bg-bone hover:text-void lg:px-8 lg:text-[14px] lg:tracking-[0.14em]"
+                >
+                  Sector 2x1
+                </button>
+              )}
+            </div>
+          </Rise>
+        </div>
       </div>
     </section>
   );

@@ -1,8 +1,8 @@
 'use client';
 
 import Image from '@/components/ui/SmartImage';
-import { motion, useAnimationControls } from 'framer-motion';
-import { useEffect, useRef } from 'react';
+import { motion, useAnimationControls, useInView, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import { formatARS, type Promo } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
@@ -34,7 +34,7 @@ export function PromoSector() {
   if (!main) return null;
 
   return (
-    <section id="sector-2x1" ref={ref} aria-labelledby="sector-2x1-title" className="relative overflow-hidden bg-void pb-20 pt-10 md:pb-28 md:pt-14">
+    <section id="sector-2x1" ref={ref} aria-labelledby="sector-2x1-title" className="relative overflow-hidden bg-void pb-10 pt-10 md:pb-14 md:pt-14">
       {/* línea de llegada */}
       <motion.span
         aria-hidden
@@ -51,7 +51,8 @@ export function PromoSector() {
         <PaymentRibbon />
 
         {/* grilla de promos */}
-        <div className="mt-10 grid gap-4 md:grid-cols-2 md:grid-rows-2 md:gap-5">
+        {/* la segunda fila solo existe con 3 combos o más: con 2 quedaba reservada y vacía */}
+        <div className={`mt-10 grid gap-4 md:gap-5 ${rest.length > 0 ? 'md:grid-cols-2' : ''} ${rest.length > 1 ? 'md:grid-rows-2' : ''}`}>
           <PromoCard promo={main} index={0} total={PROMOS.length} featured className={rest.length > 1 ? 'md:row-span-2' : ''} />
           {rest.map((p, i) => (
             <PromoCard key={p.id} promo={p} index={i + 1} total={PROMOS.length} />
@@ -82,6 +83,47 @@ function PaymentRibbon() {
           </ul>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Portada del combo. Con más fotos cargadas, van pasando con un fundido mientras la tarjeta está en pantalla. */
+function PromoPhotos({ promo, delay }: { promo: Promo; delay: number }) {
+  const photos = [promo.image, ...(promo.gallery ?? [])];
+  const n = photos.length;
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
+  const reduce = useReducedMotion();
+  const [at, setAt] = useState(0);
+  const [seen, setSeen] = useState(false); // las demás fotos recién se descargan cuando la tarjeta se ve
+
+  useEffect(() => {
+    if (!inView || reduce || n < 2) return;
+    setSeen(true);
+    let every: ReturnType<typeof setInterval>;
+    // cada tarjeta arranca un poco después que la anterior, así no cambian todas juntas
+    const first = setTimeout(() => {
+      every = setInterval(() => setAt((i) => (i + 1) % n), 4500);
+    }, delay);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+    };
+  }, [inView, reduce, n, delay]);
+
+  return (
+    <div ref={ref} className="absolute inset-0 opacity-55 grayscale-[30%] transition-[transform,opacity] duration-[1.2s] ease-silk group-hover:scale-110 group-hover:opacity-75">
+      {(seen ? photos : photos.slice(0, 1)).map((src, i) => (
+        <Image
+          key={src}
+          src={src}
+          alt=""
+          fill
+          sizes="(min-width: 768px) 50vw, 100vw"
+          style={{ objectPosition: i === 0 ? promo.imagePosition : undefined }}
+          className={`object-cover transition-opacity duration-1000 ${i === at % n ? 'opacity-100' : 'opacity-0'}`}
+        />
+      ))}
     </div>
   );
 }
@@ -123,14 +165,7 @@ function PromoCard({
           }`}
         >
           {/* foto */}
-          <Image
-            src={promo.image}
-            alt=""
-            fill
-            sizes="(min-width: 768px) 50vw, 100vw"
-            style={{ objectPosition: promo.imagePosition }}
-            className="object-cover opacity-55 grayscale-[30%] transition-[transform,opacity] duration-[1.2s] ease-silk group-hover:scale-110 group-hover:opacity-75"
-          />
+          <PromoPhotos promo={promo} delay={index * 900} />
           <div className="absolute inset-0 bg-gradient-to-t from-void via-void/60 to-void/10" />
           <div className="scanlines absolute inset-0" />
 

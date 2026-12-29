@@ -52,7 +52,9 @@ export type PreferenceInput = {
   title: string;
   total: number;
   /** Qué medios se ofrecen en el checkout de Mercado Pago. */
-  mode: 'tarjeta' | 'mercadopago' | 'efectivo';
+  mode: 'tarjeta' | 'debito' | 'mercadopago' | 'efectivo';
+  /** Pedido con combo 2x1: crédito y débito tienen distinto precio, no se pueden cruzar. */
+  combo: boolean;
   maxInstallments: number;
   payer: { name: string; email: string; phone: string; dni: string };
   siteUrl: string;
@@ -70,7 +72,9 @@ export async function createPreference(p: PreferenceInput) {
 
   const exclude =
     p.mode === 'tarjeta'
-      ? ['ticket', 'atm', 'bank_transfer']
+      ? ['ticket', 'atm', 'bank_transfer', ...(p.combo ? ['debit_card', 'prepaid_card'] : [])]
+      : p.mode === 'debito'
+        ? ['credit_card', 'ticket', 'atm', 'bank_transfer']
       : p.mode === 'efectivo'
         ? ['credit_card', 'debit_card', 'prepaid_card', 'atm', 'bank_transfer']
         : [];
@@ -92,7 +96,7 @@ export async function createPreference(p: PreferenceInput) {
     ...(https ? { auto_return: 'approved', notification_url: `${p.siteUrl}/api/pagos/mercadopago/webhook?source_news=webhooks` } : {}),
     payment_methods: {
       excluded_payment_types: exclude.map((id) => ({ id })),
-      installments: p.mode === 'efectivo' ? 1 : Math.max(1, p.maxInstallments),
+      installments: p.mode === 'efectivo' || p.mode === 'debito' ? 1 : Math.max(1, p.maxInstallments),
     },
     // el cupón de Pago Fácil / Rapipago vence a los 3 días
     ...(p.mode === 'efectivo' ? { date_of_expiration: new Date(Date.now() + 3 * 864e5).toISOString() } : {}),

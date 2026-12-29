@@ -11,10 +11,10 @@ export default async function SeccionesPage() {
     <>
       <PageHeader
         title="Secciones"
-        subtitle={isSuper ? 'Qué se ve en la tienda: el Sector 2x1, las categorías del catálogo y los combos.' : 'Qué se ve en la tienda: el Sector 2x1 y las categorías del catálogo.'}
+        subtitle={isSuper ? 'Qué se ve en la tienda: el Sector 2x1, las categorías del catálogo y los combos.' : 'Qué se ve en la tienda: el Sector 2x1 con sus fotos y las categorías del catálogo.'}
       />
-      {/* los combos (Sector 2x1) solo los ve y edita un superadmin */}
-      <SectionsView categories={db.categories} counts={counts} promos={isSuper ? db.promos : null} promosOn={db.home.promos} />
+      {/* las fotos de los combos las editan todos; precio y textos, solo un superadmin */}
+      <SectionsView categories={db.categories} counts={counts} promoPhotos={db.promos} promos={isSuper ? db.promos : null} promosOn={db.home.promos} />
     </>
   );
 }

@@ -21,8 +21,9 @@ export default async function TerminosPage() {
 
       <LegalSection title="Precios">
         <p>
-          Todos los precios están en pesos argentinos y son precios finales. Abonando por transferencia o en efectivo tenés un {pct}% de descuento. Los combos
-          del Sector 2x1 aplican sólo con esos medios de pago.
+          Todos los precios están en pesos argentinos y son precios finales. Abonando por transferencia o en efectivo tenés un {pct}% de descuento, salvo en las prendas de precio único (como las boxys), que valen lo mismo con cualquiera de esos medios. El precio
+          promocional de los combos del Sector 2x1 aplica sólo con esos medios de pago: con tarjeta o Mercado Pago rige el precio de lista del combo, que se
+          muestra antes de confirmar el pedido.
         </p>
         <p>Los precios y promociones pueden cambiar sin aviso, pero respetamos el precio que figuraba al momento de hacer tu pedido.</p>
       </LegalSection>

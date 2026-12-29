@@ -452,12 +452,25 @@ export async function savePromos(promos: PromoDef[]) {
             qty: Math.max(2, Math.floor(Number(input.qty)) || 2),
             total: money(input.total) || Number(p.total),
             active: !!input.visible,
+            no_transfer_discount: !!input.noTransferDiscount,
           })
           .eq('slug', input.id),
       );
     }
     return {};
   }, SUPER);
+}
+
+/** Portada y fotos de un combo (dueño y superadmin). La primera es la portada. */
+export async function savePromoPhotos(id: string, photos: string[], position: string) {
+  return run(async (sb) => {
+    const urls = (photos ?? []).filter((u) => isMediaUrl(u) && u.length <= 500);
+    if (!urls.length) throw new Error('El combo necesita al menos una foto');
+    const res = await sb.rpc('admin_save_promo_photos', { p_slug: str(id, 80), p_photos: urls, p_position: str(position, 20) });
+    if (res.error?.code === 'PGRST202') throw new Error('Falta actualizar la base de datos para poder guardar las fotos');
+    must(res);
+    return {};
+  });
 }
 
 /** Muestra u oculta todo el Sector 2x1 en la tienda (dueño y superadmin). */

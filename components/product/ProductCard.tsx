@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { discountLabel, formatARS, installmentValue, transferPrice, type Product } from '@/lib/catalog';
+import { discountLabel, formatARS, installmentValue, productDiscount, transferPrice, type Product } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { useCart } from '@/lib/cart';
 import { EASE_SILK } from '@/lib/motion';
@@ -20,7 +20,7 @@ import { SizePicker, sizeLabel } from './SizePicker';
  */
 export function ProductCard({ product, index = 0, discount: discountProp }: { product: Product; index?: number; discount?: number }) {
   const { settings } = useStore();
-  const discount = discountProp ?? settings.transferDiscount;
+  const discount = productDiscount(product, discountProp ?? settings.transferDiscount);
   const [hovered, setHovered] = useState(false);
   const [sizes, setSizes] = useState<Record<string, string>>({});
   const { add } = useCart();
@@ -116,13 +116,13 @@ export function ProductCard({ product, index = 0, discount: discountProp }: { pr
           {!product.soldOut && <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-[120%] bg-sheen opacity-50 group-hover:animate-sweep" />}
           <div className="relative flex items-center justify-between gap-1.5 md:gap-2">
             <span className="flex flex-col gap-0.5 md:gap-1">
-              <span className="w-fit rounded-pill bg-void px-1.5 py-px font-sync text-[8px] font-bold uppercase text-bone md:px-2 md:py-0.5 md:text-[10px]">{discountLabel(discount)}</span>
+              <span className="w-fit rounded-pill bg-void px-1.5 py-px font-sync text-[8px] font-bold uppercase text-bone md:px-2 md:py-0.5 md:text-[10px]">{discount > 0 ? discountLabel(discount) : 'Efectivo'}</span>
               <span className="font-grotesk text-[8px] font-bold uppercase tracking-[0.14em] md:text-[10px] md:tracking-[0.18em]">Transf.</span>
             </span>
             <span className="font-sync text-[13px] font-bold leading-none tabular-nums sm:text-base md:text-2xl">{formatARS(final)}</span>
           </div>
           <p className="relative mt-2 hidden border-t border-void/20 pt-1.5 font-grotesk text-[10px] font-bold uppercase tracking-[0.14em] md:block">
-            Ahorrás {formatARS(savings + (product.compareAt ? product.compareAt - product.price : 0))}
+            {savings > 0 || product.compareAt ? `Ahorrás ${formatARS(savings + (product.compareAt ? product.compareAt - product.price : 0))}` : 'Mismo precio en todos los medios'}
           </p>
         </div>
 

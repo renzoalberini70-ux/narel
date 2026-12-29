@@ -20,6 +20,9 @@ export type WebOrder = {
   firstName: string;
   subtotal: number;
   discount: number;
+  /** Combos 2x1: precio de lista de esas prendas y lo que se cobra por ellas. */
+  comboList?: number;
+  comboPrice?: number;
   shippingCost: number;
   shippingLabel: string;
   pickup: boolean;
@@ -36,6 +39,7 @@ const PAY_TITLE: Record<PaymentMethodId, string> = {
   transferencia: 'Transferencia bancaria',
   efectivo: 'Efectivo · Pago Fácil / Rapipago',
   tarjeta: 'Tarjeta de crédito o débito',
+  debito: 'Tarjeta de débito',
   mercadopago: 'Mercado Pago',
 };
 
@@ -49,6 +53,7 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
   const waiting = o.status === 'esperando_pago';
   const gateway = o.paymentMethod !== 'transferencia' && o.paymentMethod !== 'a_definir';
   const pay = o.payment;
+  const combo = (o.comboList ?? 0) > 0;
   const ticket = waiting && pay?.status === 'pending' && !!pay.ticketUrl;
   const reviewing = waiting && !!pay && REVIEW.includes(pay.status) && !ticket;
 
@@ -134,12 +139,14 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
                     {i.size} · {i.qty} {i.qty === 1 ? 'unidad' : 'unidades'}
                   </span>
                 </span>
-                <span className="font-grotesk text-sm tabular-nums text-silver-300">{formatARS(i.unitPrice * i.qty)}</span>
+                {/* con combo se cobra el conjunto, no prenda por prenda */}
+                {!combo && <span className="font-grotesk text-sm tabular-nums text-silver-300">{formatARS(i.unitPrice * i.qty)}</span>}
               </li>
             ))}
           </ul>
           <dl className="mt-3 space-y-1.5 border-t border-silver-900 pt-4 font-grotesk text-sm text-silver-400">
-            <Row label="Subtotal" value={formatARS(o.subtotal)} />
+            {combo && <Row label="Combo 2x1" value={formatARS(o.comboPrice ?? 0)} />}
+            {o.subtotal > (o.comboList ?? 0) && <Row label={combo ? 'Otras prendas' : 'Subtotal'} value={formatARS(o.subtotal - (o.comboList ?? 0))} />}
             {o.discount > 0 && <Row label="Descuento" value={`−${formatARS(o.discount)}`} />}
             <Row label={o.shippingLabel || 'Envío'} value={o.pickup ? 'Sin costo' : o.shippingCost ? formatARS(o.shippingCost) : 'Gratis'} />
             <div className="flex items-baseline justify-between pt-2">

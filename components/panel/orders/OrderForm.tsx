@@ -20,9 +20,10 @@ import {
 import { createOrder, updateOrder, type OrderInput } from '@/app/panel/actions';
 import { useAction, useUnsavedWarning } from '../client';
 import { Field, SectionTitle, btn, cls, inputCls } from '../ui';
+import { priceProducts } from '@/lib/combos';
 import { money } from '../format';
 
-export type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'price' | 'sizeGroups' | 'stock' | 'category'> & { image?: string };
+export type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'price' | 'sizeGroups' | 'stock' | 'category' | 'noTransferDiscount'> & { image?: string };
 
 type Line = { key: string; productId: string; sizes: Record<string, string>; qty: number; unitPrice: number };
 
@@ -94,9 +95,20 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
   const method = shippingMethods.find((m) => m.id === ship.methodId);
   const effectivePct = discountPct ?? (DISCOUNTED_PAYMENTS.includes(payment) ? transferDiscount : 0);
   const items = lines.map((l) => ({ unitPrice: l.unitPrice, qty: l.qty }));
-  const pre = orderTotals({ items: items as never, discountPct: effectivePct, extraDiscount, shippingCost: 0 });
+  // pedido de la web con combos: mientras no se toquen las prendas se puede mostrar el total exacto
+  const itemsKey = JSON.stringify(items);
+  const [savedItems] = useState(itemsKey);
+  const hadCombo = (order?.comboTotal ?? 0) > 0;
+  const comboChanged = hadCombo && itemsKey !== savedItems;
+  const combo =
+    order && hadCombo && !comboChanged
+      ? { list: order.comboList, price: priceProducts(order.comboList, { list: order.comboList, total: order.comboTotal, listFixed: order.comboFixed, restFixed: 0 }, payment, effectivePct).combo }
+      : undefined;
+  // prendas sin % OFF (Boxys): si no se tocó nada, lo que ya calculó la base
+  const restFixed = order && itemsKey === savedItems ? order.restFixed : lines.reduce((a, l) => a + (byId.get(l.productId)?.noTransferDiscount ? l.unitPrice * l.qty : 0), 0);
+  const pre = orderTotals({ combo, restFixed, items: items as never, discountPct: effectivePct, extraDiscount, shippingCost: 0 });
   const shippingCost = method?.pickup ? 0 : ship.cost;
-  const totals = orderTotals({ items: items as never, discountPct: effectivePct, extraDiscount, shippingCost });
+  const totals = orderTotals({ combo, restFixed, items: items as never, discountPct: effectivePct, extraDiscount, shippingCost });
 
   const results = useMemo(() => {
     const q = normName(search);
@@ -302,6 +314,8 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
           <dl className="mt-6 space-y-1.5 rounded-lg border border-edge bg-surface p-5 font-grotesk text-[14px]">
             <div className="flex justify-between text-dim"><dt>Subtotal</dt><dd className="tabular-nums">{money(totals.subtotal)}</dd></div>
             {totals.discount > 0 && <div className="flex justify-between text-dim"><dt>Descuento {Math.round(effectivePct * 100)}%</dt><dd className="tabular-nums">− {money(totals.discount)}</dd></div>}
+            {totals.comboDiscount > 0 && <div className="flex justify-between text-dim"><dt>Combo 2x1</dt><dd className="tabular-nums">− {money(totals.comboDiscount)}</dd></div>}
+            {comboChanged && <p className="text-[13px] text-dim">Este pedido tenía un combo 2x1: al guardar se vuelve a calcular con las prendas nuevas.</p>}
             {extraDiscount > 0 && <div className="flex justify-between text-dim"><dt>Descuento manual</dt><dd className="tabular-nums">− {money(extraDiscount)}</dd></div>}
             {method && !method.pickup && <div className="flex justify-between text-dim"><dt>Envío</dt><dd className="tabular-nums">{shippingCost ? money(shippingCost) : 'Gratis'}</dd></div>}
             <div className="flex justify-between border-t border-edge pt-2 text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(totals.total)}</dd></div>

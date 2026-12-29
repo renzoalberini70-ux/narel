@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import {
   discountLabel,
+  productDiscount,
   formatARS,
   installmentValue,
   MAX_QTY,
@@ -35,7 +36,7 @@ export function ProductDetail({ product }: { product: Product }) {
   const [tried, setTried] = useState(false);
   const { add, lines } = useCart();
   const { getById, settings, wa, categories } = useStore();
-  const discount = settings.transferDiscount;
+  const discount = productDiscount(product, settings.transferDiscount);
 
   const final = transferPrice(product.price, discount);
   const perInstallment = installmentValue(product);
@@ -201,13 +202,13 @@ export function ProductDetail({ product }: { product: Product }) {
             <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen opacity-50" />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel(discount)}</span>
-                <p className="mt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia o efectivo</p>
+                {discount > 0 && <span className="mb-2 inline-block rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel(discount)}</span>}
+                <p className="font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia o efectivo</p>
               </div>
               <span className="font-sync text-xl font-bold tabular-nums sm:text-2xl md:text-4xl">{formatARS(final)}</span>
             </div>
             <p className="relative mt-3 border-t border-void/20 pt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">
-              Ahorrás {formatARS(product.price - final)}
+              {discount > 0 ? `Ahorrás ${formatARS(product.price - final)}` : 'Mismo precio en todos los medios de pago'}
               {product.promoId && ' · También entra en el Sector 2x1'}
             </p>
           </div>
@@ -215,7 +216,7 @@ export function ProductDetail({ product }: { product: Product }) {
           {/* medios de pago */}
           <div className="mt-6">
             <p className="mb-3 font-grotesk text-micro uppercase text-silver-500">Medios de pago</p>
-            <PaymentMethods />
+            <PaymentMethods discount={discount} />
           </div>
 
           <p className="mt-6 font-grotesk text-sm leading-relaxed text-silver-300">{product.description}</p>

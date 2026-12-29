@@ -18,10 +18,21 @@ export function Location() {
     <section id="ubicacion" aria-label="Ubicación del local" className="border-t border-silver-900 bg-void px-4 py-16 md:px-8 md:py-24">
       <div className="mx-auto max-w-[1400px]">
         {/* flex-wrap: en celulares de 360 px el título y la bajada no entran en una línea (ensanchaban la página) */}
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 md:mb-12">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <h2 className="font-brand uppercase text-5xl text-silver-300 md:text-7xl">Ubicación</h2>
           <span className="pb-2 font-grotesk text-micro uppercase text-silver-500">Visitanos en el local</span>
         </div>
+
+        <motion.p
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.8, ease: EASE_SILK }}
+          className="mb-8 mt-4 max-w-3xl text-pretty font-grotesk text-base leading-relaxed text-silver-300 md:mb-12 md:mt-6 md:text-xl md:leading-relaxed"
+        >
+          <strong className="font-bold text-bone">De Santa Fe Capital al mundo.</strong> Menos humo y más calidad: te ofrecemos los mejores precios en todo lo que buscás. Pilcha, tattoos, piercings y
+          barbería. No existe otro lugar igual.
+        </motion.p>
 
         {/* ── foto + mapa (mismo alto en computadora) ── */}
         <div className="grid gap-6 md:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] md:gap-8">

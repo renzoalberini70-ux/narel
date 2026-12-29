@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/lib/cart';
-import { discountLabel, formatARS, MAX_QTY, transferPrice } from '@/lib/catalog';
+import { discountLabel, formatARS, MAX_QTY, productDiscount, transferPrice } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { lockScroll } from '@/lib/scroll';
@@ -17,11 +17,12 @@ import { Checkout, newOrderCode } from './Checkout';
  * cliente paga en la web (Mercado Pago o transferencia, ver Checkout). WhatsApp queda solo para consultas.
  */
 export function CartDrawer() {
-  const { lines, count, subtotal, subtotalTransfer, open, setOpen, setQty, remove, notice, clearNotice } = useCart();
+  const { lines, count, subtotal, subtotalTransfer, combos, open, setOpen, setQty, remove, notice, clearNotice } = useCart();
   const { settings } = useStore();
   const router = useRouter();
   const FREE_SHIPPING_FROM = settings.freeShippingFrom;
   const discount = settings.transferDiscount;
+  const hasCombo = combos.applied.length > 0;
   // código del pedido: se genera al abrir el carrito y queda registrado en el panel al finalizar
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
@@ -164,8 +165,18 @@ export function CartDrawer() {
                               </button>
                             </div>
                             <div className="text-right">
-                              <p className="font-grotesk text-xs tabular-nums text-silver-400">{formatARS(l.product.price * l.qty)}</p>
-                              <p className="text-chrome font-sync text-sm font-bold tabular-nums">{formatARS(transferPrice(l.product.price, discount) * l.qty)}</p>
+                              {(combos.units[l.key] ?? 0) > 0 && (
+                                <p className="font-grotesk text-[11px] font-bold uppercase tracking-[0.1em] text-bone">
+                                  {combos.units[l.key] < l.qty ? `${combos.units[l.key]} en combo` : 'En combo'}
+                                </p>
+                              )}
+                              {/* lo que quedó fuera del combo va a su precio de siempre */}
+                              {l.qty > (combos.units[l.key] ?? 0) && (
+                                <>
+                                  {!l.product.noTransferDiscount && <p className="font-grotesk text-xs tabular-nums text-silver-400">{formatARS(l.product.price * (l.qty - (combos.units[l.key] ?? 0)))}</p>}
+                                  <p className="text-chrome font-sync text-sm font-bold tabular-nums">{formatARS(transferPrice(l.product.price, productDiscount(l.product, discount)) * (l.qty - (combos.units[l.key] ?? 0)))}</p>
+                                </>
+                              )}
                             </div>
                           </div>
                           <button onClick={() => remove(l.key)} className="mt-1 self-start font-grotesk text-[10px] uppercase tracking-[0.16em] text-silver-600 hover:text-bone">
@@ -181,13 +192,25 @@ export function CartDrawer() {
 
             {lines.length > 0 && (
               <footer className="space-y-3 border-t border-silver-800 px-5 py-5">
-                <div className="flex justify-between font-grotesk text-sm text-silver-300">
-                  <span className="uppercase tracking-[0.1em]">Lista / tarjeta</span>
-                  <span className="tabular-nums">{formatARS(subtotal)}</span>
-                </div>
+                {/* con combo se muestra solo el precio promocional: el de tarjeta aparece al elegir cómo pagar */}
+                {hasCombo ? (
+                  combos.applied.map(({ promo, sets }) => (
+                    <div key={promo.id} className="flex justify-between font-grotesk text-sm text-silver-300">
+                      <span className="uppercase tracking-[0.1em]">
+                        {sets > 1 && `${sets} × `}Combo {promo.qty} {promo.title}
+                      </span>
+                      <span className="tabular-nums">{formatARS(promo.total * sets)}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex justify-between font-grotesk text-sm text-silver-300">
+                    <span className="uppercase tracking-[0.1em]">Lista / tarjeta</span>
+                    <span className="tabular-nums">{formatARS(subtotal)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2.5 text-void shadow-chrome-inset">
                   <span className="font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">
-                    Transferencia · {discountLabel(discount)}
+                    {hasCombo || combos.restFixed > 0 ? 'Efectivo / transferencia' : `Transferencia · ${discountLabel(discount)}`}
                   </span>
                   <span className="font-sync text-lg font-bold tabular-nums">{formatARS(subtotalTransfer)}</span>
                 </div>
@@ -204,7 +227,7 @@ export function CartDrawer() {
                   </p>
                 )}
                 <p className="text-center font-grotesk text-[10px] uppercase tracking-[0.14em] text-silver-600">
-                  Tarjetas · Mercado Pago · Transferencia · Pago Fácil / Rapipago
+                  {hasCombo ? 'Precio promocional en efectivo o transferencia' : 'Tarjetas · Mercado Pago · Transferencia · Pago Fácil / Rapipago'}
                 </p>
               </footer>
             )}

@@ -183,6 +183,11 @@ function toOrder(o: Row): Order {
       unitPrice: num(i.unit_price),
     })),
     discountPct: num(o.discount_pct),
+    comboList: num(o.combo_list),
+    comboTotal: num(o.combo_total),
+    comboFixed: num(o.combo_fixed),
+    restFixed: num(o.rest_fixed),
+    comboDiscount: num(o.combo_discount),
     extraDiscount: num(o.extra_discount),
     subtotal: num(o.subtotal),
     total: num(o.total),
@@ -235,7 +240,7 @@ async function loadCatalog(sb: Client, admin: boolean) {
   const [settings, categories, promos, products] = await Promise.all([
     sb.from('store_settings').select(admin ? '*' : PUBLIC_SETTINGS_COLS).single(),
     sb.from('categories').select('slug, name, active, default_sizes').order('position').order('created_at'),
-    sb.from('promos').select('slug, qty, title, kicker, total, image_url, image_position, active').order('position'),
+    sb.from('promos').select('*').order('position'),
     sb.from('products').select(productSelect(admin ? '*' : PUBLIC_PRODUCT_COLS)).order('added_at', { ascending: false }).limit(5000),
   ]);
   const s = must<Row>(settings as never, 'la configuración');
@@ -259,9 +264,13 @@ async function loadCatalog(sb: Client, admin: boolean) {
       total: num(p.total),
       image: p.image_url ?? '',
       ...(p.image_position ? { imagePosition: p.image_position } : {}),
+      ...(p.gallery?.length ? { gallery: p.gallery } : {}),
+      ...(p.no_transfer_discount ? { noTransferDiscount: true } : {}),
       visible: p.active,
     })),
-    products: must<Row[]>(products as never, 'los productos').map(toDbProduct),
+    products: must<Row[]>(products as never, 'los productos')
+      .map(toDbProduct)
+      .map((p) => ((promos.data as Row[]).some((x) => x.slug === p.promoId && x.no_transfer_discount) ? { ...p, noTransferDiscount: true } : p)),
   };
 }
 

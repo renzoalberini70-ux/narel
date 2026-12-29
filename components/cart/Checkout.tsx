@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCart } from '@/lib/cart';
 import { discountLabel, formatARS } from '@/lib/catalog';
+import { methodPct, priceProducts } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { fetchQuote, isValidCp, normalizeCp, savedCp } from '@/lib/shipping-quote';
 import { DISCOUNTED_PAYMENTS, type PaymentMethodId, type ShippingQuote } from '@/lib/store-types';
@@ -33,13 +34,16 @@ type Form = {
 const SAVED_KEY = 'narel-checkout-v1';
 const EMPTY: Form = { name: '', phone: '', email: '', dni: '', paymentMethod: '', methodId: '', address: '', city: '', province: '', zip: '', note: '' };
 const PAYS: PayId[] = ['transferencia', 'efectivo', 'tarjeta', 'mercadopago'];
+/** Con un combo 2x1, crédito y débito tienen distinto precio: van separados. */
+const PAYS_COMBO: PayId[] = ['transferencia', 'efectivo', 'debito', 'tarjeta', 'mercadopago'];
 /** Se cobran con Mercado Pago (necesitan el pago online configurado). */
-const ONLINE: PayId[] = ['efectivo', 'tarjeta', 'mercadopago'];
+const ONLINE: PayId[] = ['efectivo', 'tarjeta', 'debito', 'mercadopago'];
 
 const PAY_INFO: Record<PayId, { title: string; text: string }> = {
   transferencia: { title: 'Transferencia bancaria', text: 'Al confirmar te mostramos el alias / CBU' },
   efectivo: { title: 'Efectivo · Pago Fácil / Rapipago', text: 'Te damos un cupón para pagar en cualquier sucursal' },
   tarjeta: { title: 'Tarjeta de crédito o débito', text: 'Visa, Mastercard, Amex, Naranja, Cabal y todas las demás' },
+  debito: { title: 'Tarjeta de débito', text: 'Visa Débito, Maestro, Cabal Débito y todas las demás' },
   mercadopago: { title: 'Mercado Pago', text: 'Dinero en cuenta, tarjetas guardadas o Cuotas sin tarjeta' },
 };
 
@@ -50,7 +54,8 @@ export function newOrderCode() {
 }
 
 export function Checkout({ code, onBack, onDone }: { code: string; onBack: () => void; onDone: (next: string, external: boolean) => void }) {
-  const { lines, subtotal, clear } = useCart();
+  const { lines, subtotal, combos, clear } = useCart();
+  const hasCombo = combos.applied.length > 0;
   const { settings } = useStore();
   const [f, setF] = useState<Form>(EMPTY);
   const [error, setError] = useState('');
@@ -122,12 +127,17 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
 
   // mismo cálculo que la base (orderTotals / create_web_order): es solo la vista previa
   const preview = useMemo(() => {
-    const pct = f.paymentMethod && DISCOUNTED_PAYMENTS.includes(f.paymentMethod) ? settings.transferDiscount : 0;
-    const discount = Math.round((subtotal * pct) / 100) * 100;
-    const free = !!method && !method.pickup && subtotal - discount >= settings.freeShippingFrom;
+    // sin medio de pago elegido, el combo se muestra a su precio promocional
+    const { combo, rest, discount, products } = priceProducts(subtotal, combos, f.paymentMethod || 'a_definir', methodPct(f.paymentMethod, settings.transferDiscount));
+    const free = !!method && !method.pickup && products >= settings.freeShippingFrom;
     const shipping = !method || method.pickup || free ? 0 : method.price;
-    return { discount, shipping, free, total: Math.max(0, subtotal - discount + shipping) };
-  }, [f.paymentMethod, method, subtotal, settings.transferDiscount, settings.freeShippingFrom]);
+    return { combo, rest, discount, shipping, free, total: Math.max(0, products + shipping) };
+  }, [f.paymentMethod, method, subtotal, combos, settings.transferDiscount, settings.freeShippingFrom]);
+
+  // el carrito cambió y ya no hay combo: "débito" vuelve a ser la opción única de tarjeta
+  useEffect(() => {
+    if (!hasCombo && f.paymentMethod === 'debito') setF((x) => ({ ...x, paymentMethod: 'tarjeta' }));
+  }, [hasCombo, f.paymentMethod]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,19 +237,24 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
 
         <Group title="¿Cómo pagás?">
           <div className="grid gap-2">
-            {PAYS.map((p) => {
+            {(hasCombo ? PAYS_COMBO : PAYS).map((p) => {
               // todos los medios quedan disponibles: sin credenciales de Mercado Pago el pedido se registra igual
               // y el local coordina el pago (lo avisa la página del pedido)
               const off = false;
               return (
                 <Choice key={p} name="pago" checked={f.paymentMethod === p} disabled={off} onChange={() => set({ paymentMethod: p })}>
                   <span className="min-w-0">
-                    <span className="block">{PAY_INFO[p].title}</span>
+                    <span className="block">{hasCombo && p === 'tarjeta' ? 'Tarjeta de crédito' : PAY_INFO[p].title}</span>
                     <span className="mt-0.5 block normal-case tracking-normal text-silver-500">{off ? 'No disponible por el momento' : PAY_INFO[p].text}</span>
                   </span>
                   <span className={`shrink-0 text-right ${off ? 'text-silver-700' : DISCOUNTED_PAYMENTS.includes(p) ? 'font-bold text-bone' : 'text-silver-400'}`}>
-                    {DISCOUNTED_PAYMENTS.includes(p)
-                      ? discountLabel(settings.transferDiscount)
+                    {hasCombo ? (
+                      <>
+                        <span className="block tabular-nums">{formatARS(priceProducts(subtotal, combos, p, methodPct(p, settings.transferDiscount)).products)}</span>
+                        <span className="mt-0.5 block text-[10px] font-normal text-silver-500">{DISCOUNTED_PAYMENTS.includes(p) ? 'Promocional' : 'Precio de lista'}</span>
+                      </>
+                    ) : DISCOUNTED_PAYMENTS.includes(p)
+                      ? combos.restFixed >= subtotal ? 'Mismo precio' : discountLabel(settings.transferDiscount)
                       : settings.maxInstallments > 1
                         ? `Hasta ${settings.maxInstallments} cuotas`
                         : 'Precio de lista'}
@@ -248,6 +263,11 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
               );
             })}
           </div>
+          {hasCombo && (
+            <p className="font-grotesk text-[11px] leading-relaxed text-silver-500">
+              El precio promocional del combo es en efectivo o transferencia. Con los demás medios de pago se toma el precio de lista.
+            </p>
+          )}
         </Group>
 
         <Group title="Nota (opcional)">
@@ -262,7 +282,8 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
       </div>
 
       <footer className="space-y-2 border-t border-silver-800 px-5 py-5">
-        <Row label="Subtotal" value={formatARS(subtotal)} />
+        {hasCombo && <Row label={combos.applied.map(({ promo, sets }) => `${sets > 1 ? `${sets} × ` : ''}Combo ${promo.qty} ${promo.title}`).join(' + ')} value={formatARS(preview.combo)} />}
+        {(!hasCombo || preview.rest > 0) && <Row label={hasCombo ? 'Otras prendas' : 'Subtotal'} value={formatARS(preview.rest)} />}
         {preview.discount > 0 && <Row label={`Descuento ${discountLabel(settings.transferDiscount)}`} value={`−${formatARS(preview.discount)}`} />}
         {method && <Row label={method.label} value={method.pickup ? 'Sin costo' : preview.free ? 'Gratis' : preview.shipping ? formatARS(preview.shipping) : 'A cotizar'} />}
         <div className="flex items-baseline justify-between pt-1">
