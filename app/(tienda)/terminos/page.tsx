@@ -21,9 +21,9 @@ export default async function TerminosPage() {
 
       <LegalSection title="Precios">
         <p>
-          Todos los precios están en pesos argentinos y son precios finales. Abonando por transferencia o en efectivo tenés un {pct}% de descuento, salvo en las prendas de precio único (como las boxys), que valen lo mismo con cualquiera de esos medios. El precio
-          promocional de los combos del Sector 2x1 aplica sólo con esos medios de pago: con tarjeta o Mercado Pago rige el precio de lista del combo, que se
-          muestra antes de confirmar el pedido.
+          Todos los precios están en pesos argentinos y son precios finales. Abonando por transferencia o en efectivo tenés un {pct}% de descuento, salvo en las prendas en promo (como las boxys), que ya tienen su precio promocional y no
+          suman ese descuento. El precio promocional de esas prendas y de los combos del Sector 2x1 aplica sólo con esos medios de pago: con tarjeta o Mercado
+          Pago rige el precio de lista, que se muestra antes de confirmar el pedido.
         </p>
         <p>Los precios y promociones pueden cambiar sin aviso, pero respetamos el precio que figuraba al momento de hacer tu pedido.</p>
       </LegalSection>
@@ -39,7 +39,7 @@ export default async function TerminosPage() {
 
       <LegalSection title="Medios de pago">
         <p>
-          Tarjetas de crédito y débito (hasta {settings.maxInstallments} cuotas), Mercado Pago, efectivo en Pago Fácil o Rapipago y transferencia bancaria. Los
+          Tarjetas de crédito (hasta {settings.maxInstallments} cuotas) y de débito, Mercado Pago, efectivo en Pago Fácil o Rapipago y transferencia bancaria. Los
           pagos con tarjeta los procesa Mercado Pago: nosotros no vemos ni guardamos los datos de tu tarjeta. El cupón de Pago Fácil / Rapipago vence a los 3 días.
         </p>
       </LegalSection>

@@ -3,6 +3,8 @@
 // Reemplazar por la API / CMS cuando esté conectado.
 // ─────────────────────────────────────────────────────────────
 
+import type { CardPrices } from './combos';
+
 /** Descuento por pago en transferencia / efectivo (0.20 = 20% OFF). */
 export const TRANSFER_DISCOUNT = 0.2;
 
@@ -97,8 +99,10 @@ export type Product = {
   addedAt: string;
   soldOut?: boolean;
   promoId?: PromoId;
-  /** Mismo precio en efectivo, transferencia o tarjeta: no lleva el % OFF (sale de su combo, ver Promo). */
-  noTransferDiscount?: boolean;
+  /** Precio fijo: `price` ya es el promocional de efectivo / transferencia y no lleva el % OFF (sale de su combo, ver Promo). */
+  fixedPrice?: boolean;
+  /** Precio de lista de una unidad con tarjeta. Solo en las de precio fijo. */
+  card?: CardPrices;
   /** Ids de las prendas que forman un conjunto. */
   includes?: string[];
 };
@@ -114,8 +118,13 @@ export type Promo = {
   imagePosition?: string;
   /** Más fotos: en la tienda van pasando después de la portada. */
   gallery?: string[];
-  /** Las prendas de este combo no llevan el % OFF por transferencia, ni sueltas ni en combo. */
-  noTransferDiscount?: boolean;
+  /** Precio fijo: el precio de sus prendas es el promocional y no llevan el % OFF, ni sueltas ni en combo. */
+  fixedPrice?: boolean;
+  /** Precio de lista del combo con tarjeta. */
+  card?: CardPrices;
+  /** Recargos sobre el promocional (0.36 = 36%). Solo llegan al panel: la tienda recibe `card`, ya calculado. */
+  creditSurcharge?: number;
+  debitSurcharge?: number;
 };
 
 // Combos estrella — SOLO efectivo / transferencia
@@ -321,9 +330,9 @@ export type Badge = { label: string; tone: 'chrome' | 'outline' | 'solid' };
 export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT, newDays = NEW_DAYS): Badge[] {
   const b: Badge[] = [];
   if (isNew(p, Date.now(), newDays)) b.push({ label: 'Nuevo', tone: 'chrome' });
-  if (p.compareAt) b.push({ label: `Conjunto −${Math.round((1 - p.price / p.compareAt) * 100)}%`, tone: 'solid' });
+  if (p.compareAt && !p.fixedPrice) b.push({ label: `Conjunto −${Math.round((1 - p.price / p.compareAt) * 100)}%`, tone: 'solid' });
   if (p.promoId) b.push({ label: 'Entra en 2x1', tone: 'outline' });
-  if (!p.soldOut && !p.noTransferDiscount) b.push({ label: `${Math.round(discount * 100)}% OFF transf.`, tone: 'outline' });
+  if (!p.soldOut && !p.fixedPrice) b.push({ label: `${Math.round(discount * 100)}% OFF transf.`, tone: 'outline' });
   return b;
 }
 
@@ -331,10 +340,11 @@ export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT, newDays = NE
 
 export type PaymentMethod = { id: string; label: string; detail: string; highlight?: boolean; logo?: string };
 
-export function paymentMethods(discount = TRANSFER_DISCOUNT, maxInstallments = MAX_INSTALLMENTS): PaymentMethod[] {
+/** `fixed`: prenda de precio fijo, sin % OFF. */
+export function paymentMethods(discount = TRANSFER_DISCOUNT, maxInstallments = MAX_INSTALLMENTS, fixed = false): PaymentMethod[] {
   return [
-    { id: 'transfer', label: 'Transferencia', detail: discount > 0 ? discountLabel(discount) : 'Mismo precio', highlight: true, logo: '/pay/transferencia.png' },
-    { id: 'cash', label: 'Efectivo', detail: discount > 0 ? `${discountLabel(discount)} · en local` : 'Mismo precio · en local', highlight: true },
+    { id: 'transfer', label: 'Transferencia', detail: fixed ? 'Precio promocional' : discountLabel(discount), highlight: true, logo: '/pay/transferencia.png' },
+    { id: 'cash', label: 'Efectivo', detail: fixed ? 'Precio promocional' : `${discountLabel(discount)} · en local`, highlight: true },
     { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas', logo: '/pay/mercadopago.png' },
     { id: 'tarjetas', label: 'Tarjeta de débito y crédito', detail: 'Débito y crédito', logo: '/pay/tarjeta.png' },
     { id: 'master', label: 'Mastercard', detail: `${maxInstallments} cuotas s/ interés`, logo: '/pay/mastercard.png' },
@@ -366,11 +376,9 @@ export function shippingLogo(label: string): { src: string; bg: string } | null 
 const ars = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 export const formatARS = (n: number) => ars.format(n).replace(/\s/g, '');
 
-/** Precio final abonando por transferencia (redondeado a $100; sin descuento queda el precio tal cual). */
-export const transferPrice = (price: number, discount = TRANSFER_DISCOUNT) => (discount > 0 ? Math.round((price * (1 - discount)) / 100) * 100 : price);
-
-/** % OFF que le corresponde a una prenda por transferencia / efectivo. */
-export const productDiscount = (p: Pick<Product, 'noTransferDiscount'>, discount: number) => (p.noTransferDiscount ? 0 : discount);
+/** Precio final de una prenda por transferencia: redondeado a $100, o el precio tal cual si es de precio fijo. */
+export const transferPrice = (p: Pick<Product, 'price' | 'fixedPrice'>, discount = TRANSFER_DISCOUNT) =>
+  p.fixedPrice ? p.price : Math.round((p.price * (1 - discount)) / 100) * 100;
 
 export function discountLabel(discount = TRANSFER_DISCOUNT) {
   return `${Math.round(discount * 100)}% OFF`;

@@ -1,12 +1,7 @@
--- Combos 2x1: precio según el medio de pago y fotos editables por el dueño.
+-- Combos 2x1: fotos editables por el dueño. Los precios se prueban con npm test (tests/precios.test.mjs).
 -- Correr con: npm run db:test
 begin;
-select plan(7);
-
-select is(public.combo_price(17999, 'transferencia'), 17999::numeric, 'transferencia: precio promocional');
-select is(public.combo_price(17999, 'efectivo'), 17999::numeric, 'efectivo: precio promocional');
-select is(public.combo_price(17999, 'tarjeta'), 24479::numeric, 'crédito: precio de lista');
-select is(public.combo_price(17999, 'debito'), 19799::numeric, 'débito: precio de lista');
+select plan(3);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b0', 'duenio10@test.local');
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-0000000000b0';

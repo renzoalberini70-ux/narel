@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { CategoryDef, PromoDef } from '@/lib/store-types';
+import { cardPrices } from '@/lib/combos';
 import { deleteCategory, moveCategory, saveCategory, savePromos, setCategoryVisible, setPromosEnabled } from '@/app/panel/actions';
 import { Toggle, useAction } from './client';
 import { PromoPhotos } from './PromoPhotos';
@@ -18,6 +19,8 @@ type Props = {
   /** Interruptor general del Sector 2x1 (lo ven el dueño y el superadmin). */
   promosOn: boolean;
 };
+
+const pctOf = (v?: number) => Math.round((v ?? 0) * 1000) / 10;
 
 export function SectionsView({ categories, counts, promoPhotos, promos, promosOn }: Props) {
   const { pending, exec } = useAction();
@@ -108,7 +111,7 @@ export function SectionsView({ categories, counts, promoPhotos, promos, promosOn
       {promos && (
         <>
         <SectionTitle>Sector 2x1 · combos</SectionTitle>
-        <p className="mb-4 font-grotesk text-[14px] text-dim">Precio cerrado por combo, solo efectivo / transferencia. A cada producto le indicás en su ficha a qué combo entra.</p>
+        <p className="mb-4 font-grotesk text-[14px] text-dim">Precio cerrado por combo en efectivo / transferencia; con tarjeta se suma el recargo. A cada producto le indicás en su ficha a qué combo entra.</p>
         <div className="space-y-3">
           {pr.map((p, i) => {
             const upd = (patch: Partial<PromoDef>) => setPr(pr.map((x, k) => (k === i ? { ...x, ...patch } : x)));
@@ -125,9 +128,16 @@ export function SectionsView({ categories, counts, promoPhotos, promos, promosOn
                   <Field label="Precio combo"><input type="number" min={0} step={500} value={p.total} onChange={(e) => upd({ total: Number(e.target.value) || 0 })} className={inputCls} /></Field>
                 </div>
                 <label className="mt-4 flex items-center gap-3 font-grotesk text-[14px] text-dim">
-                  <Toggle checked={!!p.noTransferDiscount} onChange={(v) => upd({ noTransferDiscount: v || undefined })} label={`Sin descuento por transferencia en ${p.title}`} />
-                  Estas prendas no llevan descuento por transferencia, tampoco sueltas
+                  <Toggle checked={!!p.fixedPrice} onChange={(v) => upd({ fixedPrice: v || undefined })} label={`Precio fijo sin descuento en ${p.title}`} />
+                  <span><strong className="text-fg">Precio fijo sin descuento.</strong> El precio de estas prendas ya es el promocional: no llevan el % OFF por transferencia, tampoco sueltas.</span>
                 </label>
+                <div className="mt-4 grid gap-4 sm:grid-cols-[140px_140px_1fr] sm:items-end">
+                  <Field label="Recargo crédito %"><input type="number" min={0} max={200} step={0.1} value={pctOf(p.creditSurcharge)} onChange={(e) => upd({ creditSurcharge: (Number(e.target.value) || 0) / 100 })} className={inputCls} /></Field>
+                  <Field label="Recargo débito %"><input type="number" min={0} max={200} step={0.1} value={pctOf(p.debitSurcharge)} onChange={(e) => upd({ debitSurcharge: (Number(e.target.value) || 0) / 100 })} className={inputCls} /></Field>
+                  <p className="pb-2 font-grotesk text-[13px] text-dim">
+                    Precio de lista del combo: {money(cardPrices(p.total, p).credit)} con crédito o Mercado Pago y {money(cardPrices(p.total, p).debit)} con débito. En la tienda se ven solo los precios, nunca el recargo.
+                  </p>
+                </div>
               </div>
             );
           })}

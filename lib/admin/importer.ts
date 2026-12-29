@@ -1,6 +1,6 @@
 // Importación de stock desde Excel / CSV. Lógica pura: la usa la vista previa (navegador)
 // y el servidor al aplicar, así lo que ves es exactamente lo que se guarda.
-import { fullName, normName, slugify, stockKey, type CategoryDef, type DbProduct } from '@/lib/store-types';
+import { fullName, normName, slugify, stockKey, type CategoryDef, type DbProduct, type PromoDef } from '@/lib/store-types';
 
 export type Sheet = { headers: string[]; rows: string[][] };
 
@@ -43,6 +43,7 @@ const ALIASES: Record<string, string[]> = {
   compareAt: ['precio anterior', 'antes', 'precio tachado'],
   cost: ['costo', 'precio costo', 'costo unitario'],
   sku: ['sku', 'codigo', 'cod'],
+  combo: ['combo', 'promo', '2x1', 'sector 2x1'],
   size: ['talle', 'talla', 'size'],
   qty: ['stock', 'cantidad', 'unidades', 'cant'],
   ignore: ['total', 'total unidades', 'observaciones', 'notas', 'foto', 'fotos', 'imagen', 'imagenes', 'foto principal', 'link foto'],
@@ -79,6 +80,8 @@ export type ImportLine = {
   compareAt?: number;
   cost?: number;
   sku?: string;
+  /** Combo del Sector 2x1 al que entra (título o slug). Vacío = no se toca. */
+  combo?: string;
   /** Texto de la ficha (vacío en la planilla = no se toca). */
   description?: string;
   /** Medidas / detalles: un renglón por línea de la celda (Alt+Enter en Excel). */
@@ -138,6 +141,7 @@ export function readLines(input: Sheet): { lines: ImportLine[]; errors: string[]
     const cost = parseMoney(get('cost'));
     if (cost != null) line.cost = cost;
     if (get('sku')) line.sku = get('sku');
+    if (get('combo')) line.combo = get('combo');
     if (get('description')) line.description = get('description');
     const details = get('details').split('\n').map((d) => d.trim()).filter(Boolean);
     // formato largo (una fila por talle): vale la primera celda con medidas, por si las repiten en cada fila
@@ -206,12 +210,14 @@ export type PlanItem = {
   message?: string;
   changes: PlanChange[];
   price?: { before: number; after: number };
+  /** Combo que se le asigna. */
+  combo?: { id: string; label: string };
   /** Cambia la descripción y / o las medidas de la ficha. */
   text?: { description: boolean; details: boolean };
   line: ImportLine;
 };
 
-type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'sizeGroups' | 'stock' | 'price'> & Partial<Pick<DbProduct, 'description' | 'details'>>;
+type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'sizeGroups' | 'stock' | 'price'> & Partial<Pick<DbProduct, 'description' | 'details' | 'promoId'>>;
 
 export function findProduct(products: ProductLite[], name: string, variant: string): ProductLite | 'ambiguous' | null {
   const target = normName(variant ? `${name} ${variant}` : name);
@@ -342,10 +348,21 @@ function resolveKey(p: ProductLite, size: string): { key: string; size: string; 
   return null;
 }
 
-export function planImport(lines: ImportLine[], products: ProductLite[], categories: CategoryDef[], opts: ImportOptions): PlanItem[] {
+/** Combo por título o slug, sin importar mayúsculas ni tildes. Si dos se llaman igual, gana el que está visible. */
+export function findCombo(promos: PromoDef[], v: string): PromoDef | undefined {
+  const n = normName(v);
+  const all = promos.filter((p) => normName(p.title) === n || normName(p.id) === n);
+  return all.find((p) => p.visible) ?? all[0];
+}
+
+export function planImport(lines: ImportLine[], products: ProductLite[], categories: CategoryDef[], promos: PromoDef[], opts: ImportOptions): PlanItem[] {
   return lines.map((line) => {
     const label = line.variant ? `${line.name} - ${line.variant}` : line.name;
     const base = { row: line.row, label, line, changes: [] as PlanChange[] };
+    const promo = line.combo ? findCombo(promos, line.combo) : undefined;
+    if (line.combo && !promo) return { ...base, status: 'error', message: `No existe el combo "${line.combo}" (mirá los nombres en Secciones → Sector 2x1)` };
+    const combo = promo && { id: promo.id, label: `${promo.qty} ${promo.title}` };
+    const comboNote = promo && !promo.visible ? `⚠ El combo "${promo.title}" está oculto en la tienda` : undefined;
     const found = findProduct(products, line.name, line.variant);
 
     if (found === 'ambiguous') return { ...base, status: 'error', message: 'Hay más de un producto con ese nombre: agregá la columna Color' };
@@ -370,12 +387,14 @@ export function planImport(lines: ImportLine[], products: ProductLite[], categor
             : 'No pudimos adivinar la categoría por el nombre: completá la columna Categoría o elegí una categoría por defecto',
         };
       const catNote = newCategory ? ` · crea la categoría "${newCategory}"` : guessed && cat === guessed ? ` · categoría ${guessed.label} (por el nombre)` : '';
+      const extra = { newCategory, combo };
+      const notes = `${catNote}${comboNote ? ` · ${comboNote}` : ''}`;
       const changes = line.sizes.map(([size, q]) => ({ key: stockKey('Talle', size), size, before: 0, after: q }));
       if (!line.price) {
         if (!opts.allowNoPrice) return { ...base, status: 'error', noPrice: true, message: 'Falta el precio' };
-        return { ...base, status: 'create', noPrice: true, categoryId: cat.id, newCategory, changes, message: `Se crea OCULTA y sin precio: después entrá a la prenda y cargale el precio${catNote}` };
+        return { ...base, status: 'create', noPrice: true, categoryId: cat.id, ...extra, changes, message: `Se crea OCULTA y sin precio: después entrá a la prenda y cargale el precio${notes}` };
       }
-      return { ...base, status: 'create', categoryId: cat.id, newCategory, changes, message: `Se crea oculto hasta que le cargues fotos${catNote}` };
+      return { ...base, status: 'create', categoryId: cat.id, ...extra, changes, message: `Se crea oculto hasta que le cargues fotos${notes}` };
     }
 
     const changes: PlanChange[] = [];
@@ -391,9 +410,10 @@ export function planImport(lines: ImportLine[], products: ProductLite[], categor
     const description = line.description != null && line.description !== (found.description ?? '');
     const details = line.details != null && line.details.join('\n') !== (found.details ?? []).join('\n');
     const text = description || details ? { description, details } : undefined;
-    const message = bad.length ? `Talles que no existen en el producto: ${bad.join(', ')}` : undefined;
-    if (changes.length === 0 && !price && !text) return { ...base, status: bad.length ? 'error' : 'same', productId: found.id, message: message ?? 'Sin cambios' };
-    return { ...base, status: 'update', productId: found.id, changes, price, text, message };
+    const newCombo = combo && combo.id !== found.promoId ? combo : undefined;
+    const message = [bad.length ? `Talles que no existen en el producto: ${bad.join(', ')}` : '', comboNote ?? ''].filter(Boolean).join(' · ') || undefined;
+    if (changes.length === 0 && !price && !text && !newCombo) return { ...base, status: bad.length ? 'error' : 'same', productId: found.id, message: message ?? 'Sin cambios' };
+    return { ...base, status: 'update', productId: found.id, changes, price, combo: newCombo, text, message };
   });
 }
 

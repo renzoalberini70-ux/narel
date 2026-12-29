@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { FixedPrice } from '@/components/product/FixedPrice';
 import { motion, useInView } from 'framer-motion';
 import { useRef, useState } from 'react';
-import { discountLabel, formatARS, installmentValue, productDiscount, transferPrice } from '@/lib/catalog';
+import { discountLabel, formatARS, installmentValue, transferPrice } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { useCart } from '@/lib/cart';
 import { EASE_BRUTAL } from '@/lib/motion';
@@ -20,7 +21,7 @@ import { SizePicker, sizeLabel } from '@/components/product/SizePicker';
 export function VideoDrop() {
   const { getById, home, settings } = useStore();
   const p = getById(home.videoDropId);
-  const discount = p ? productDiscount(p, settings.transferDiscount) : settings.transferDiscount;
+  const discount = settings.transferDiscount;
   const [sizes, setSizes] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
   const { add } = useCart();
@@ -86,6 +87,7 @@ export function VideoDrop() {
           <p className="mt-5 max-w-md font-grotesk text-sm leading-relaxed text-silver-300">{c.description || p.description}</p>
 
           {/* precios */}
+          {p.fixedPrice ? <div className="mt-8 max-w-md"><FixedPrice product={p} size="detail" /></div> : (
           <div className="mt-8 flex flex-wrap items-end gap-6">
             <div>
               <p className="font-grotesk text-micro uppercase text-silver-500">Lista / tarjeta</p>
@@ -94,10 +96,11 @@ export function VideoDrop() {
             </div>
             <div className="relative overflow-hidden rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2 text-void md:px-4 md:py-3 shadow-chrome-inset animate-chrome-pan">
               <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen opacity-50" />
-              <p className="relative font-grotesk text-[10px] font-bold uppercase tracking-[0.16em]">Transferencia{discount > 0 && ` · ${discountLabel(discount)}`}</p>
-              <p className="relative font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(p.price, discount))}</p>
+              <p className="relative font-grotesk text-[10px] font-bold uppercase tracking-[0.16em]">Transferencia · {discountLabel(discount)}</p>
+              <p className="relative font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(p, discount))}</p>
             </div>
           </div>
+          )}
 
           {/* compra directa */}
           {!p.soldOut && (

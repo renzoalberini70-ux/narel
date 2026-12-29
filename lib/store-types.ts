@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 import type { DropClockConfig } from './drop-clock';
 import type { Product, Promo } from './catalog';
+import type { QuoteTotals } from './combos';
 
 /** Stock por talle. Clave: `${grupo}|${talle}` → "Talle|M", "Campera|L", "Baggy|42". */
 export type StockMap = Record<string, number>;
@@ -116,7 +117,8 @@ export type Settings = {
 // ── pedidos ─────────────────────────────────────────────────
 
 export type OrderStatus = 'esperando_pago' | 'pagado' | 'despachado' | 'entregado' | 'cancelado';
-export type PaymentMethodId = 'a_definir' | 'transferencia' | 'efectivo' | 'mercadopago' | 'tarjeta' | 'debito';
+/** 'tarjeta' es de los pedidos viejos, cuando crédito y débito iban juntos: ya no se puede elegir. */
+export type PaymentMethodId = 'a_definir' | 'transferencia' | 'efectivo' | 'mercadopago' | 'tarjeta' | 'credito' | 'debito';
 export type OrderOrigin = 'web' | 'whatsapp' | 'instagram' | 'local';
 
 export type OrderItem = {
@@ -157,13 +159,12 @@ export type Order = {
   items: OrderItem[];
   /** % aplicado por transferencia / efectivo (0.2 = 20%). */
   discountPct: number;
-  /** Combos 2x1 armados por la base: lista de esas prendas, y cuánto se les descuenta con este medio de pago. */
-  comboList: number;
-  comboTotal: number;
+  /** Lo que se les descuenta a las prendas de los combos comunes con este medio de pago. */
   comboDiscount: number;
-  /** Lo que no lleva el % OFF por transferencia: dentro de los combos y fuera de ellos. */
-  comboFixed: number;
-  restFixed: number;
+  /** Lo que se cobra por las prendas de precio fijo con este medio de pago (puede ser más que su suma: con tarjeta va el precio de lista). */
+  fixedCharge: number;
+  /** Precios con que se hizo el pedido, para cada medio de pago (ver lib/combos.ts). */
+  quote: QuoteTotals;
   /** Descuento manual en pesos (arreglos, redondeos, etc.). */
   extraDiscount: number;
   subtotal: number;
@@ -275,6 +276,7 @@ export const PAYMENT_LABEL: Record<PaymentMethodId, string> = {
   efectivo: 'Efectivo',
   mercadopago: 'Mercado Pago',
   tarjeta: 'Tarjeta',
+  credito: 'Tarjeta de crédito',
   debito: 'Tarjeta de débito',
 };
 
@@ -292,8 +294,8 @@ export const RETURN_STATUS_LABEL: Record<ReturnStatus, string> = {
   rechazado: 'Rechazado',
 };
 
-/** Pagos que llevan el descuento por transferencia / efectivo. */
-export const DISCOUNTED_PAYMENTS: PaymentMethodId[] = ['transferencia', 'efectivo'];
+/** Medios que se pueden elegir hoy ('tarjeta' solo aparece en los pedidos viejos que ya lo tenían). */
+export const PAYMENT_CHOICES = (Object.keys(PAYMENT_LABEL) as PaymentMethodId[]).filter((p) => p !== 'tarjeta');
 
 // ── helpers puros (cliente y servidor) ──────────────────────
 
@@ -330,16 +332,6 @@ export function stockKeysFor(groups: SizeGroupDef[], sizeText: string): string[]
     keys.push(stockKey(g.label, size));
   }
   return keys;
-}
-
-/** `combo`: lista de las prendas en combo y lo que se cobra por ellas (ver lib/combos.ts). */
-export function orderTotals(o: Pick<Order, 'items' | 'discountPct' | 'extraDiscount'> & { shippingCost: number; combo?: { list: number; price: number }; restFixed?: number }) {
-  const subtotal = o.items.reduce((a, i) => a + i.unitPrice * i.qty, 0);
-  const list = o.combo?.list ?? 0;
-  const discount = Math.round(((subtotal - list - (o.restFixed ?? 0)) * o.discountPct) / 100) * 100;
-  const comboDiscount = list - (o.combo?.price ?? 0);
-  const total = Math.max(0, subtotal - discount - comboDiscount - Math.max(0, o.extraDiscount) + Math.max(0, o.shippingCost));
-  return { subtotal, discount, comboDiscount, total };
 }
 
 export const slugify = (s: string) =>

@@ -1,65 +1,122 @@
-// Combos del Sector 2x1: misma cuenta que hace la base (order_apply_combos / order_recalc).
-// Acá es solo lo que ve el cliente antes de confirmar; lo que se cobra lo calcula la base.
+// Precio de un pedido según el medio de pago. ÚNICA cuenta del sitio: la usan el carrito, el checkout y el panel.
+// Es la misma que hace la base (order_apply_combos / order_recalc): `npm test` compara las dos.
+// Lo que se cobra lo calcula siempre la base; acá es lo que se ve antes de confirmar.
 import type { Promo } from './catalog';
-import { DISCOUNTED_PAYMENTS, type PaymentMethodId, type PromoDef } from './store-types';
+import type { PaymentMethodId } from './store-types';
 
-/**
- * El precio del combo es el de efectivo / transferencia. Con tarjeta rige el precio de lista del combo.
- * Mercado Pago va como crédito porque ahí adentro se puede pagar con crédito.
- * Si cambian, cambiarlos también en la función combo_price de la base.
- */
-const LIST_FACTOR: Partial<Record<PaymentMethodId, number>> = { tarjeta: 1.36, mercadopago: 1.36, debito: 1.1 };
-export const comboPrice = (total: number, method: PaymentMethodId) => Math.round(total * (LIST_FACTOR[method] ?? 1));
+/** Precio de lista (al peso) con crédito / Mercado Pago y con débito. */
+export type CardPrices = { credit: number; debit: number };
 
-export type ComboLine = { key: string; qty: number; product: { price: number; promoId?: string; noTransferDiscount?: boolean } };
-export type Combos = {
-  /** Combos armados con lo que hay en el carrito. */
-  applied: { promo: Promo; sets: number }[];
-  /** Precio de lista de las prendas que entraron en un combo. */
-  list: number;
-  /** Lo que suman los combos en efectivo / transferencia. */
-  total: number;
-  /** Parte de `list` que no lleva el % OFF por transferencia (Boxys). */
-  listFixed: number;
-  /** Prendas fuera de combo que no llevan el % OFF por transferencia. */
-  restFixed: number;
+/** Suma un recargo y redondea al peso. En milésimos, para que no haya errores de decimales. */
+const plus = (n: number, surcharge = 0) => Math.round((n * Math.round((1 + surcharge) * 1000)) / 1000);
+export const cardPrices = (n: number, promo: { creditSurcharge?: number; debitSurcharge?: number }): CardPrices => ({
+  credit: plus(n, promo.creditSurcharge),
+  debit: plus(n, promo.debitSurcharge),
+});
+
+/** Con qué precio se cobran las prendas en promo: 'tarjeta' (pedidos viejos) y Mercado Pago van como crédito. */
+export const priceKind = (method: PaymentMethodId | ''): 'cash' | 'credit' | 'debit' =>
+  method === 'credito' || method === 'tarjeta' || method === 'mercadopago' ? 'credit' : method === 'debito' ? 'debit' : 'cash';
+
+export type PriceLine = { key: string; qty: number; product: { price: number; promoId?: string; fixedPrice?: boolean; card?: CardPrices } };
+export type PricePromo = Promo & { visible: boolean };
+
+/** Los mismos datos que guarda cada pedido en la base. `combo*` = combos comunes · `fixed*` = prendas de precio fijo, sueltas y en combo. */
+export type QuoteTotals = {
+  subtotal: number;
+  comboList: number;
+  comboTotal: number;
+  comboCredit: number;
+  comboDebit: number;
+  fixedList: number;
+  fixedCash: number;
+  fixedCredit: number;
+  fixedDebit: number;
+};
+export type Quote = QuoteTotals & {
+  /** Combos que se armaron. */
+  applied: { promo: PricePromo; sets: number }[];
   /** Unidades de cada renglón que entraron en un combo. */
   units: Record<string, number>;
 };
 
+const sum = <T>(list: T[], f: (x: T) => number) => list.reduce((a, x) => a + f(x), 0);
+
 /** Arma todos los combos completos posibles, empezando por las prendas más caras. */
-export function findCombos(lines: ComboLine[], promos: PromoDef[]): Combos {
-  const r: Combos = { applied: [], list: 0, total: 0, listFixed: 0, restFixed: 0, units: {} };
+export function quoteLines(lines: PriceLine[], promos: PricePromo[]): Quote {
+  const q: Quote = {
+    subtotal: sum(lines, (l) => l.product.price * l.qty),
+    comboList: 0, comboTotal: 0, comboCredit: 0, comboDebit: 0,
+    fixedList: 0, fixedCash: 0, fixedCredit: 0, fixedDebit: 0,
+    applied: [], units: {},
+  };
+  // las prendas de precio fijo cuentan siempre, aunque su combo esté oculto
+  for (const { product: p, qty } of lines) {
+    if (!p.fixedPrice) continue;
+    q.fixedList += p.price * qty;
+    q.fixedCash += p.price * qty;
+    q.fixedCredit += (p.card?.credit ?? p.price) * qty;
+    q.fixedDebit += (p.card?.debit ?? p.price) * qty;
+  }
   for (const promo of promos) {
     if (!promo.visible) continue;
     const units = lines
       .filter((l) => l.product.promoId === promo.id)
-      .flatMap((l) => Array.from({ length: l.qty }, () => ({ key: l.key, price: l.product.price, fixed: !!l.product.noTransferDiscount })))
-      .sort((a, b) => b.price - a.price);
+      .flatMap((l) => Array.from({ length: l.qty }, () => ({ key: l.key, p: l.product })))
+      .sort((a, b) => b.p.price - a.p.price);
     const sets = Math.floor(units.length / promo.qty);
     if (!sets) continue;
-    r.applied.push({ promo, sets });
-    r.total += sets * promo.total;
-    for (const u of units.slice(0, sets * promo.qty)) {
-      r.list += u.price;
-      if (u.fixed) r.listFixed += u.price;
-      r.units[u.key] = (r.units[u.key] ?? 0) + 1;
+    const used = units.slice(0, sets * promo.qty);
+    q.applied.push({ promo, sets });
+    for (const u of used) q.units[u.key] = (q.units[u.key] ?? 0) + 1;
+
+    const list = sum(used, (u) => u.p.price);
+    const total = sets * promo.total;
+    const credit = sets * (promo.card?.credit ?? promo.total);
+    const debit = sets * (promo.card?.debit ?? promo.total);
+    if (promo.fixedPrice) {
+      // esas unidades pasan de su precio suelto al del combo (que nunca sale más caro)
+      const looseCredit = sum(used, (u) => u.p.card?.credit ?? u.p.price);
+      const looseDebit = sum(used, (u) => u.p.card?.debit ?? u.p.price);
+      q.fixedCash += Math.min(total, list) - list;
+      q.fixedCredit += Math.min(credit, looseCredit) - looseCredit;
+      q.fixedDebit += Math.min(debit, looseDebit) - looseDebit;
+    } else {
+      q.comboList += list;
+      q.comboTotal += total;
+      q.comboCredit += credit;
+      q.comboDebit += debit;
     }
   }
-  for (const l of lines) if (l.product.noTransferDiscount) r.restFixed += l.product.price * (l.qty - (r.units[l.key] ?? 0));
-  return r;
+  return q;
 }
 
 const pctOff = (n: number, pct: number) => Math.round((n * pct) / 100) * 100;
 
-/** Total de las prendas según el medio de pago. El % OFF no se suma al combo ni a las prendas que no lo llevan, y el combo nunca sale más caro que comprar suelto. */
-export function priceProducts(subtotal: number, combos: Pick<Combos, 'list' | 'total' | 'listFixed' | 'restFixed'>, method: PaymentMethodId, pct: number) {
-  const { list, listFixed, restFixed } = combos;
-  const combo = combos.total > 0 ? Math.min(comboPrice(combos.total, method), list - pctOff(list - listFixed, pct)) : 0;
-  const rest = subtotal - list;
-  const discount = pctOff(rest - restFixed, pct);
-  return { combo, rest, discount, products: combo + rest - discount };
+/** Lo que se cobra por las prendas con un medio de pago. `pct`: % OFF, que va solo sobre las prendas comunes fuera de combo. */
+export function charge(q: QuoteTotals, method: PaymentMethodId | '', pct: number) {
+  const kind = priceKind(method);
+  const by = (cash: number, credit: number, debit: number) => (kind === 'credit' ? credit : kind === 'debit' ? debit : cash);
+  // el combo común nunca sale más caro que sus prendas sueltas
+  const combo = q.comboTotal > 0 ? Math.min(by(q.comboTotal, q.comboCredit, q.comboDebit), q.comboList - pctOff(q.comboList, pct)) : q.comboList;
+  const fixed = by(q.fixedCash, q.fixedCredit, q.fixedDebit);
+  const rest = q.subtotal - q.comboList - q.fixedList;
+  const discount = pctOff(rest, pct);
+  return {
+    /** Combos comunes. */
+    combo,
+    /** Prendas de precio fijo, sueltas y en combo. */
+    fixed,
+    /** Todo lo que está en promo (combos + precio fijo). */
+    promo: combo + fixed,
+    /** Prendas comunes fuera de combo, a precio de lista. */
+    rest,
+    discount,
+    products: rest - discount + combo + fixed,
+  };
 }
 
+/** Pagos que llevan el descuento por transferencia / efectivo. */
+export const isCashMethod = (method: PaymentMethodId | '') => method === 'transferencia' || method === 'efectivo';
 /** % OFF automático del medio de pago. */
-export const methodPct = (method: PaymentMethodId | '', transferDiscount: number) => (method && DISCOUNTED_PAYMENTS.includes(method) ? transferDiscount : 0);
+export const methodPct = (method: PaymentMethodId | '', transferDiscount: number) => (isCashMethod(method) ? transferDiscount : 0);

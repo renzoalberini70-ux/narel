@@ -56,7 +56,7 @@ export function Catalog() {
             </h2>
           </div>
           <p className="max-w-xs font-grotesk text-sm text-silver-400 md:text-right">
-            Pagando por transferencia tenés <strong className="text-bone">{Math.round(TRANSFER_DISCOUNT * 100)}% OFF</strong> {PRODUCTS.some((p) => p.noTransferDiscount) ? 'en las prendas con esa etiqueta.' : 'en todo el catálogo.'}
+            Pagando por transferencia tenés <strong className="text-bone">{Math.round(TRANSFER_DISCOUNT * 100)}% OFF</strong> {PRODUCTS.some((p) => p.fixedPrice) ? 'en las prendas con esa etiqueta. Las que están en promo ya tienen su precio promocional.' : 'en todo el catálogo.'}
           </p>
         </Reveal>
 

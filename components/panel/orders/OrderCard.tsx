@@ -8,6 +8,7 @@ import {
   MP_TYPE_LABEL,
   ORDER_STATUS_LABEL,
   ORIGIN_LABEL,
+  PAYMENT_CHOICES,
   PAYMENT_LABEL,
   type Order,
   type OrderStatus,
@@ -17,10 +18,13 @@ import { deleteOrder, saveOrderNote, setOrderPayment, setOrderStatus } from '@/a
 import { SITE_URL } from '@/lib/hosts';
 import { useAction } from '../client';
 import { Pill, btn, cls, inputCls } from '../ui';
+import { priceKind } from '@/lib/combos';
 import { firstNameOf, fmtDateTime, itemsSummary, money, waTo } from '../format';
 import { statusTone } from './status';
 
 type Props = { order: Order; settings: { transferInfo: string; whatsappDisplay: string } };
+
+const signed = (n: number) => `${n < 0 ? '−' : '+'} ${money(Math.abs(n))}`;
 
 export function OrderCard({ order: o, settings }: Props) {
   const { pending, exec } = useAction();
@@ -31,7 +35,8 @@ export function OrderCard({ order: o, settings }: Props) {
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(SITE_URL || window.location.origin), []);
   const missingData = !o.customer.name || !o.customer.phone;
-  const discount = o.subtotal - o.total - o.comboDiscount - o.extraDiscount + o.shipping.cost;
+  const promoPrice = o.quote.comboList - o.comboDiscount;
+  const discount = o.subtotal - o.quote.fixedList + o.fixedCharge - o.total - o.comboDiscount - o.extraDiscount + o.shipping.cost;
   // "¡Hola Renzo!" con el nombre del cliente, o "¡Hola!" si no hay nombre
   const hola = `¡Hola${firstNameOf(o.customer.name) ? ` ${firstNameOf(o.customer.name)}` : ''}!`;
   const compra = itemsSummary(o.items) || 'tu pedido';
@@ -139,7 +144,8 @@ export function OrderCard({ order: o, settings }: Props) {
           <dl className="mt-3 space-y-1 border-t border-edge pt-3 font-grotesk text-[13px]">
             <Row label="Subtotal" value={money(o.subtotal)} />
             {discount > 0 && <Row label={`Descuento ${Math.round(o.discountPct * 100)}% (${PAYMENT_LABEL[o.paymentMethod].toLowerCase()})`} value={`− ${money(discount)}`} />}
-            {o.comboDiscount > 0 && <Row label={`Combo 2x1 (${money(o.comboList - o.comboDiscount)})`} value={`− ${money(o.comboDiscount)}`} />}
+            {o.comboDiscount > 0 && <Row label={`Combo 2x1 (${money(promoPrice)})`} value={`− ${money(o.comboDiscount)}`} />}
+            {o.fixedCharge !== o.quote.fixedList && <Row label={`Prendas en promo: ${priceKind(o.paymentMethod) === 'cash' ? 'precio promocional' : 'precio de lista'} (${money(o.fixedCharge)})`} value={signed(o.fixedCharge - o.quote.fixedList)} />}
             {o.extraDiscount > 0 && <Row label="Descuento manual" value={`− ${money(o.extraDiscount)}`} />}
             {!o.shipping.pickup && o.shipping.methodLabel && <Row label="Envío" value={o.shipping.cost ? money(o.shipping.cost) : 'Gratis'} />}
             <Row label="Total" value={money(o.total)} strong />
@@ -159,7 +165,7 @@ export function OrderCard({ order: o, settings }: Props) {
                 className="border border-fg/25 bg-surface px-3 py-3 font-grotesk text-micro uppercase"
               >
                 <option value="">¿Cómo paga?</option>
-                {(['transferencia', 'efectivo', 'mercadopago', 'tarjeta', 'debito'] as PaymentMethodId[]).map((p) => (
+                {PAYMENT_CHOICES.filter((p) => p !== 'a_definir').map((p) => (
                   <option key={p} value={p}>{PAYMENT_LABEL[p]}</option>
                 ))}
               </select>

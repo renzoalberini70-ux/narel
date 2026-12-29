@@ -2,11 +2,11 @@
 
 import Image from '@/components/ui/SmartImage';
 import Link from 'next/link';
+import { FixedPrice } from '@/components/product/FixedPrice';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import {
   discountLabel,
-  productDiscount,
   formatARS,
   installmentValue,
   MAX_QTY,
@@ -36,9 +36,9 @@ export function ProductDetail({ product }: { product: Product }) {
   const [tried, setTried] = useState(false);
   const { add, lines } = useCart();
   const { getById, settings, wa, categories } = useStore();
-  const discount = productDiscount(product, settings.transferDiscount);
+  const discount = settings.transferDiscount;
 
-  const final = transferPrice(product.price, discount);
+  const final = transferPrice(product, discount);
   const perInstallment = installmentValue(product);
   const chosen = sizeLabel(product.sizeGroups, sizes);
   // las medidas por talle van en un panel aparte; en la ficha queda solo el resto de los detalles
@@ -186,6 +186,12 @@ export function ProductDetail({ product }: { product: Product }) {
           <p className="font-grotesk text-micro uppercase text-silver-500">{product.variant}</p>
           <h1 className="mt-2 font-sync text-2xl font-bold uppercase leading-[0.95] md:text-5xl">{product.name}</h1>
 
+          {product.fixedPrice ? (
+            <div className="mt-6">
+              <FixedPrice product={product} size="detail" />
+            </div>
+          ) : (
+          <>
           {/* precios */}
           <div className="mt-6 flex items-baseline gap-3">
             <span className="font-grotesk text-2xl font-medium tabular-nums md:text-3xl">{formatARS(product.price)}</span>
@@ -202,21 +208,24 @@ export function ProductDetail({ product }: { product: Product }) {
             <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen opacity-50" />
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div>
-                {discount > 0 && <span className="mb-2 inline-block rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel(discount)}</span>}
+                <span className="mb-2 inline-block rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel(discount)}</span>
                 <p className="font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia o efectivo</p>
               </div>
               <span className="font-sync text-xl font-bold tabular-nums sm:text-2xl md:text-4xl">{formatARS(final)}</span>
             </div>
             <p className="relative mt-3 border-t border-void/20 pt-2 font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">
-              {discount > 0 ? `Ahorrás ${formatARS(product.price - final)}` : 'Mismo precio en todos los medios de pago'}
+              Ahorrás {formatARS(product.price - final)}
               {product.promoId && ' · También entra en el Sector 2x1'}
             </p>
           </div>
 
+          </>
+          )}
+
           {/* medios de pago */}
           <div className="mt-6">
             <p className="mb-3 font-grotesk text-micro uppercase text-silver-500">Medios de pago</p>
-            <PaymentMethods discount={discount} />
+            <PaymentMethods fixed={product.fixedPrice} />
           </div>
 
           <p className="mt-6 font-grotesk text-sm leading-relaxed text-silver-300">{product.description}</p>
@@ -347,7 +356,7 @@ export function ProductDetail({ product }: { product: Product }) {
             <div className="min-w-0 flex-1">
               <p className="truncate font-grotesk text-[11px] uppercase tracking-[0.08em] text-silver-400">{product.name}</p>
               <p className="font-sync text-base font-bold tabular-nums">
-                {formatARS(final)} <span className="font-grotesk text-[10px] font-normal text-silver-500">transf.</span>
+                {formatARS(final)} <span className="font-grotesk text-[10px] font-normal text-silver-500">{product.fixedPrice ? 'promo' : 'transf.'}</span>
               </p>
             </div>
             <motion.button

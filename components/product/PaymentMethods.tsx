@@ -18,9 +18,9 @@ export function PaymentLogos({ className = '' }: { className?: string }) {
 }
 
 /** Medios de pago detallados (ficha / footer): logo + detalle. */
-export function PaymentMethods({ compact = false, discount }: { compact?: boolean; discount?: number }) {
+export function PaymentMethods({ compact = false, fixed = false }: { compact?: boolean; fixed?: boolean }) {
   const { settings } = useStore();
-  const PAYMENT_METHODS = paymentMethods(discount ?? settings.transferDiscount, settings.maxInstallments);
+  const PAYMENT_METHODS = paymentMethods(settings.transferDiscount, settings.maxInstallments, fixed);
   return (
     <ul className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
       {PAYMENT_METHODS.map((m) => (

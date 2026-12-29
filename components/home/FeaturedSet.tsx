@@ -2,9 +2,10 @@
 
 import Image from '@/components/ui/SmartImage';
 import Link from 'next/link';
+import { FixedPrice } from '@/components/product/FixedPrice';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
-import { formatARS, productDiscount, transferPrice, type Product } from '@/lib/catalog';
+import { formatARS, transferPrice, type Product } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Badges } from '@/components/product/Badges';
@@ -98,6 +99,7 @@ export function FeaturedSet() {
             ))}
           </ul>
 
+          {set.fixedPrice ? <div className="mt-8 max-w-md"><FixedPrice product={set} size="detail" /></div> : (
           <div className="mt-8 flex flex-wrap items-end gap-6">
             <div>
               <p className="font-grotesk text-micro uppercase text-silver-500">Conjunto · lista</p>
@@ -105,9 +107,10 @@ export function FeaturedSet() {
             </div>
             <div className="rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2 text-void md:px-4 md:py-3 shadow-chrome-inset animate-chrome-pan">
               <p className="font-grotesk text-[10px] font-bold uppercase tracking-[0.16em]">Transferencia</p>
-              <p className="font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(set.price, productDiscount(set, settings.transferDiscount)))}</p>
+              <p className="font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(set, settings.transferDiscount))}</p>
             </div>
           </div>
+          )}
 
           <Link
             href={href}

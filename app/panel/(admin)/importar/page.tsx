@@ -4,7 +4,7 @@ import { ImportView } from '@/components/panel/products/ImportView';
 
 export default async function ImportarPage() {
   const db = await readDb();
-  const products = db.products.map((p) => ({ id: p.id, name: p.name, variant: p.variant, category: p.category, price: p.price, sizeGroups: p.sizeGroups, stock: p.stock, description: p.description, details: p.details }));
+  const products = db.products.map((p) => ({ id: p.id, name: p.name, variant: p.variant, category: p.category, price: p.price, sizeGroups: p.sizeGroups, stock: p.stock, description: p.description, details: p.details, promoId: p.promoId }));
   return (
     <>
       <PageHeader
@@ -16,7 +16,7 @@ export default async function ImportarPage() {
           </>
         }
       />
-      <ImportView products={products} categories={db.categories} />
+      <ImportView products={products} categories={db.categories} promos={db.promos} />
     </>
   );
 }

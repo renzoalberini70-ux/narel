@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { formatARS } from '@/lib/catalog';
+import { priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { createClient } from '@/lib/supabase/client';
 import { EASE_SILK } from '@/lib/motion';
@@ -20,7 +21,7 @@ export type WebOrder = {
   firstName: string;
   subtotal: number;
   discount: number;
-  /** Combos 2x1: precio de lista de esas prendas y lo que se cobra por ellas. */
+  /** Prendas en promo (combos y precio fijo): la suma de sus precios y lo que se cobra por ellas. */
   comboList?: number;
   comboPrice?: number;
   shippingCost: number;
@@ -39,6 +40,7 @@ const PAY_TITLE: Record<PaymentMethodId, string> = {
   transferencia: 'Transferencia bancaria',
   efectivo: 'Efectivo · Pago Fácil / Rapipago',
   tarjeta: 'Tarjeta de crédito o débito',
+  credito: 'Tarjeta de crédito',
   debito: 'Tarjeta de débito',
   mercadopago: 'Mercado Pago',
 };
@@ -145,7 +147,7 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
             ))}
           </ul>
           <dl className="mt-3 space-y-1.5 border-t border-silver-900 pt-4 font-grotesk text-sm text-silver-400">
-            {combo && <Row label="Combo 2x1" value={formatARS(o.comboPrice ?? 0)} />}
+            {combo && <Row label={priceKind(o.paymentMethod) === 'cash' ? 'Precio promocional' : 'Precio de lista'} value={formatARS(o.comboPrice ?? 0)} />}
             {o.subtotal > (o.comboList ?? 0) && <Row label={combo ? 'Otras prendas' : 'Subtotal'} value={formatARS(o.subtotal - (o.comboList ?? 0))} />}
             {o.discount > 0 && <Row label="Descuento" value={`−${formatARS(o.discount)}`} />}
             <Row label={o.shippingLabel || 'Envío'} value={o.pickup ? 'Sin costo' : o.shippingCost ? formatARS(o.shippingCost) : 'Gratis'} />

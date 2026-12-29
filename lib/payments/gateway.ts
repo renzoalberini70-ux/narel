@@ -6,7 +6,7 @@
 //   SITE_URL       URL pública de la tienda (https://…). Mercado Pago vuelve ahí y manda los avisos.
 //
 // Medios: transferencia (datos bancarios + comprobante), y por Mercado Pago:
-// tarjeta (crédito / débito), mercadopago (todo) y efectivo (Pago Fácil / Rapipago).
+// credito y debito (cada uno solo con sus tarjetas), mercadopago (todo) y efectivo (Pago Fácil / Rapipago).
 // ─────────────────────────────────────────────────────────────
 import { publicClient, getStorefront } from '@/lib/db';
 import type { PaymentMethodId } from '@/lib/store-types';
@@ -15,7 +15,7 @@ import { createPreference, getPayment, mpConfigured, searchPayments, type MpPaym
 const KEY = process.env.PAYMENTS_KEY ?? '';
 
 /** Medios que se cobran con Mercado Pago. */
-export const GATEWAY_METHODS = ['tarjeta', 'debito', 'mercadopago', 'efectivo'] as const satisfies readonly PaymentMethodId[];
+export const GATEWAY_METHODS = ['credito', 'debito', 'tarjeta', 'mercadopago', 'efectivo'] as const satisfies readonly PaymentMethodId[];
 export type GatewayMethod = (typeof GATEWAY_METHODS)[number];
 export const isGatewayMethod = (m: string): m is GatewayMethod => (GATEWAY_METHODS as readonly string[]).includes(m);
 

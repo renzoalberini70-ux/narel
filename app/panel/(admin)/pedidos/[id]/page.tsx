@@ -9,7 +9,7 @@ export default async function EditarPedidoPage({ params }: { params: { id: strin
   const order = db.orders.find((o) => o.id === params.id);
   if (!order) notFound();
   const products: ProductLite[] = db.products.map((p) => ({
-    id: p.id, name: p.name, variant: p.variant, price: p.price, sizeGroups: p.sizeGroups, stock: p.stock, category: p.category, noTransferDiscount: p.noTransferDiscount, image: p.images[0],
+    id: p.id, name: p.name, variant: p.variant, price: p.price, sizeGroups: p.sizeGroups, stock: p.stock, category: p.category, promoId: p.promoId, image: p.images[0],
   }));
   return (
     <>
@@ -22,7 +22,7 @@ export default async function EditarPedidoPage({ params }: { params: { id: strin
           </>
         }
       />
-      <OrderForm order={order} products={products} shippingMethods={db.settings.shippingMethods} transferDiscount={db.settings.transferDiscount} freeShippingFrom={db.settings.freeShippingFrom} />
+      <OrderForm order={order} products={products} promos={db.promos} promosOn={db.home.promos} shippingMethods={db.settings.shippingMethods} transferDiscount={db.settings.transferDiscount} freeShippingFrom={db.settings.freeShippingFrom} />
     </>
   );
 }

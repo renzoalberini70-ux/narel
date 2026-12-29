@@ -277,14 +277,14 @@ isOneToOne: false
                   ]
                 },"promos": {
                   Row: {
-                    "active": boolean,"created_at": string,"gallery": (string)[],"id": string,"image_position": string | null,"image_url": string | null,"kicker": string | null,"no_transfer_discount": boolean,"position": number,"qty": number,"slug": string,"title": string,"total": number,"updated_at": string
+                    "active": boolean,"created_at": string,"gallery": (string)[],"id": string,"image_position": string | null,"image_url": string | null,"kicker": string | null,"no_transfer_discount": boolean,"credit_surcharge": number,"debit_surcharge": number,"fixed_price": boolean,"position": number,"qty": number,"slug": string,"title": string,"total": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"gallery"?: (string)[],"id"?: string,"image_position"?: string | null,"image_url"?: string | null,"kicker"?: string | null,"no_transfer_discount"?: boolean,"position"?: number,"qty": number,"slug": string,"title": string,"total": number,"updated_at"?: string
+                    "active"?: boolean,"created_at"?: string,"gallery"?: (string)[],"id"?: string,"image_position"?: string | null,"image_url"?: string | null,"kicker"?: string | null,"no_transfer_discount"?: boolean,"credit_surcharge"?: number,"debit_surcharge"?: number,"fixed_price"?: boolean,"position"?: number,"qty": number,"slug": string,"title": string,"total": number,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"gallery"?: (string)[],"id"?: string,"image_position"?: string | null,"image_url"?: string | null,"kicker"?: string | null,"no_transfer_discount"?: boolean,"position"?: number,"qty"?: number,"slug"?: string,"title"?: string,"total"?: number,"updated_at"?: string
+                    "active"?: boolean,"created_at"?: string,"gallery"?: (string)[],"id"?: string,"image_position"?: string | null,"image_url"?: string | null,"kicker"?: string | null,"no_transfer_discount"?: boolean,"credit_surcharge"?: number,"debit_surcharge"?: number,"fixed_price"?: boolean,"position"?: number,"qty"?: number,"slug"?: string,"title"?: string,"total"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -526,7 +526,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "media_kind": "image"|"video","order_origin": "web"|"whatsapp"|"instagram"|"local","order_status": "esperando_pago"|"pagado"|"despachado"|"entregado"|"cancelado","payment_method": "a_definir"|"transferencia"|"efectivo"|"mercadopago"|"tarjeta"|"debito","return_status": "pendiente"|"en_proceso"|"resuelto"|"rechazado","user_role": "user"|"admin"
+            "media_kind": "image"|"video","order_origin": "web"|"whatsapp"|"instagram"|"local","order_status": "esperando_pago"|"pagado"|"despachado"|"entregado"|"cancelado","payment_method": "a_definir"|"transferencia"|"efectivo"|"mercadopago"|"tarjeta"|"debito"|"credito","return_status": "pendiente"|"en_proceso"|"resuelto"|"rechazado","user_role": "user"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -646,7 +646,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "media_kind": ["image", "video"],"order_origin": ["web", "whatsapp", "instagram", "local"],"order_status": ["esperando_pago", "pagado", "despachado", "entregado", "cancelado"],"payment_method": ["a_definir", "transferencia", "efectivo", "mercadopago", "tarjeta", "debito"],"return_status": ["pendiente", "en_proceso", "resuelto", "rechazado"],"user_role": ["user", "admin"]
+            "media_kind": ["image", "video"],"order_origin": ["web", "whatsapp", "instagram", "local"],"order_status": ["esperando_pago", "pagado", "despachado", "entregado", "cancelado"],"payment_method": ["a_definir", "transferencia", "efectivo", "mercadopago", "tarjeta", "debito", "credito"],"return_status": ["pendiente", "en_proceso", "resuelto", "rechazado"],"user_role": ["user", "admin"]
           }
         }
 } as const

@@ -4,31 +4,34 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import {
-  DISCOUNTED_PAYMENTS,
   ORIGIN_LABEL,
+  PAYMENT_CHOICES,
   PAYMENT_LABEL,
   normName,
-  orderTotals,
   stockKey,
   type DbProduct,
   type Order,
   type OrderOrigin,
   type OrderStatus,
   type PaymentMethodId,
+  type PromoDef,
   type ShippingMethod,
 } from '@/lib/store-types';
 import { createOrder, updateOrder, type OrderInput } from '@/app/panel/actions';
 import { useAction, useUnsavedWarning } from '../client';
 import { Field, SectionTitle, btn, cls, inputCls } from '../ui';
-import { priceProducts } from '@/lib/combos';
+import { cardPrices, charge, methodPct, priceKind, quoteLines } from '@/lib/combos';
 import { money } from '../format';
 
-export type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'price' | 'sizeGroups' | 'stock' | 'category' | 'noTransferDiscount'> & { image?: string };
+export type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'price' | 'sizeGroups' | 'stock' | 'category' | 'promoId'> & { image?: string };
 
 type Line = { key: string; productId: string; sizes: Record<string, string>; qty: number; unitPrice: number };
 
 type Props = {
   products: ProductLite[];
+  promos: PromoDef[];
+  /** Sector 2x1 prendido: apagado no se arma ningún combo. */
+  promosOn: boolean;
   shippingMethods: ShippingMethod[];
   transferDiscount: number;
   freeShippingFrom: number;
@@ -53,7 +56,7 @@ function sizeText(p: ProductLite, sizes: Record<string, string>) {
   return p.sizeGroups.length === 1 ? sizes[p.sizeGroups[0].label] : p.sizeGroups.map((g) => `${g.label} ${sizes[g.label]}`).join(' / ');
 }
 
-export function OrderForm({ products, shippingMethods, transferDiscount, freeShippingFrom, order }: Props) {
+export function OrderForm({ promos, promosOn, products, shippingMethods, transferDiscount, freeShippingFrom, order }: Props) {
   const router = useRouter();
   const { pending, exec } = useAction();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -79,7 +82,7 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
       }) ?? [],
   );
   // null = automático según el medio de pago
-  const [discountPct, setDiscountPct] = useState<number | null>(order ? (order.discountPct === (DISCOUNTED_PAYMENTS.includes(order.paymentMethod) ? transferDiscount : 0) ? null : order.discountPct) : null);
+  const [discountPct, setDiscountPct] = useState<number | null>(order ? (order.discountPct === methodPct(order.paymentMethod, transferDiscount) ? null : order.discountPct) : null);
   const [extraDiscount, setExtraDiscount] = useState(order?.extraDiscount ?? 0);
   const [note, setNote] = useState(order?.note ?? '');
   const [internalNote, setInternalNote] = useState(order?.internalNote ?? '');
@@ -93,22 +96,31 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
   };
 
   const method = shippingMethods.find((m) => m.id === ship.methodId);
-  const effectivePct = discountPct ?? (DISCOUNTED_PAYMENTS.includes(payment) ? transferDiscount : 0);
-  const items = lines.map((l) => ({ unitPrice: l.unitPrice, qty: l.qty }));
-  // pedido de la web con combos: mientras no se toquen las prendas se puede mostrar el total exacto
-  const itemsKey = JSON.stringify(items);
+  const effectivePct = discountPct ?? methodPct(payment, transferDiscount);
+  // mientras no se toquen las prendas valen los precios con que se hizo el pedido; si cambian, se rehace la cuenta (igual que la base)
+  const itemsKey = JSON.stringify(lines.map((l) => [l.productId, l.sizes, l.qty, l.unitPrice]));
   const [savedItems] = useState(itemsKey);
-  const hadCombo = (order?.comboTotal ?? 0) > 0;
-  const comboChanged = hadCombo && itemsKey !== savedItems;
-  const combo =
-    order && hadCombo && !comboChanged
-      ? { list: order.comboList, price: priceProducts(order.comboList, { list: order.comboList, total: order.comboTotal, listFixed: order.comboFixed, restFixed: 0 }, payment, effectivePct).combo }
-      : undefined;
-  // prendas sin % OFF (Boxys): si no se tocó nada, lo que ya calculó la base
-  const restFixed = order && itemsKey === savedItems ? order.restFixed : lines.reduce((a, l) => a + (byId.get(l.productId)?.noTransferDiscount ? l.unitPrice * l.qty : 0), 0);
-  const pre = orderTotals({ combo, restFixed, items: items as never, discountPct: effectivePct, extraDiscount, shippingCost: 0 });
-  const shippingCost = method?.pickup ? 0 : ship.cost;
-  const totals = orderTotals({ combo, restFixed, items: items as never, discountPct: effectivePct, extraDiscount, shippingCost });
+  const quote = useMemo(() => {
+    if (order && itemsKey === savedItems) return order.quote;
+    return quoteLines(
+      lines.map((l) => {
+        const promo = promos.find((p) => p.id === byId.get(l.productId)?.promoId);
+        return {
+          key: l.key,
+          qty: l.qty,
+          product: { price: l.unitPrice, promoId: promo?.id, ...(promo?.fixedPrice ? { fixedPrice: true, card: cardPrices(l.unitPrice, promo) } : {}) },
+        };
+      }),
+      promos.map((p) => ({ ...p, visible: p.visible && promosOn })),
+    );
+  }, [order, itemsKey, savedItems, lines, promos, promosOn, byId]);
+  const totals = (() => {
+    const c = charge(quote, payment, effectivePct);
+    const shippingCost = method?.pickup ? 0 : ship.cost;
+    return { ...c, shippingCost, total: Math.max(0, c.products - Math.max(0, extraDiscount) + Math.max(0, shippingCost)) };
+  })();
+  const { shippingCost } = totals;
+  const promoDiff = totals.promo - quote.comboList - quote.fixedList;
 
   const results = useMemo(() => {
     const q = normName(search);
@@ -129,7 +141,7 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
   const pickMethod = (id: string) => {
     const m = shippingMethods.find((x) => x.id === id);
     setDirty(true);
-    setShip((s) => ({ ...s, methodId: id, cost: !m || m.pickup ? 0 : freeShippingFrom && pre.total >= freeShippingFrom ? 0 : m.price }));
+    setShip((s) => ({ ...s, methodId: id, cost: !m || m.pickup ? 0 : freeShippingFrom && totals.products - extraDiscount >= freeShippingFrom ? 0 : m.price }));
   };
 
   const submit = async () => {
@@ -286,7 +298,7 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
             </Field>
             <Field label="Medio de pago">
               <select value={payment} onChange={(e) => touch(setPayment)(e.target.value as PaymentMethodId)} className={inputCls}>
-                {(Object.keys(PAYMENT_LABEL) as PaymentMethodId[]).map((p) => <option key={p} value={p}>{PAYMENT_LABEL[p]}</option>)}
+                {(payment === 'tarjeta' ? [...PAYMENT_CHOICES, payment] : PAYMENT_CHOICES).map((p) => <option key={p} value={p}>{PAYMENT_LABEL[p]}</option>)}
               </select>
             </Field>
             <Field
@@ -295,7 +307,7 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
             >
               <input type="number" min={0} max={90} value={Math.round(effectivePct * 100)} onChange={(e) => touch(setDiscountPct)(Math.min(90, Math.max(0, Number(e.target.value) || 0)) / 100)} className={inputCls} />
             </Field>
-            <Field label="Descuento manual $" hint="Combos 2x1, redondeos, etc.">
+            <Field label="Descuento manual $" hint="Redondeos, arreglos, etc. Los combos se calculan solos.">
               <input type="number" min={0} step={100} value={extraDiscount} onChange={(e) => touch(setExtraDiscount)(Math.max(0, Number(e.target.value) || 0))} className={inputCls} />
             </Field>
             {!order && (
@@ -312,10 +324,14 @@ export function OrderForm({ products, shippingMethods, transferDiscount, freeShi
           </div>
 
           <dl className="mt-6 space-y-1.5 rounded-lg border border-edge bg-surface p-5 font-grotesk text-[14px]">
-            <div className="flex justify-between text-dim"><dt>Subtotal</dt><dd className="tabular-nums">{money(totals.subtotal)}</dd></div>
+            <div className="flex justify-between text-dim"><dt>Subtotal</dt><dd className="tabular-nums">{money(quote.subtotal)}</dd></div>
             {totals.discount > 0 && <div className="flex justify-between text-dim"><dt>Descuento {Math.round(effectivePct * 100)}%</dt><dd className="tabular-nums">− {money(totals.discount)}</dd></div>}
-            {totals.comboDiscount > 0 && <div className="flex justify-between text-dim"><dt>Combo 2x1</dt><dd className="tabular-nums">− {money(totals.comboDiscount)}</dd></div>}
-            {comboChanged && <p className="text-[13px] text-dim">Este pedido tenía un combo 2x1: al guardar se vuelve a calcular con las prendas nuevas.</p>}
+            {promoDiff !== 0 && (
+              <div className="flex justify-between text-dim">
+                <dt>Prendas en promo: {priceKind(payment) === 'cash' ? 'precio promocional' : 'precio de lista'} ({money(totals.promo)})</dt>
+                <dd className="tabular-nums">{promoDiff < 0 ? '−' : '+'} {money(Math.abs(promoDiff))}</dd>
+              </div>
+            )}
             {extraDiscount > 0 && <div className="flex justify-between text-dim"><dt>Descuento manual</dt><dd className="tabular-nums">− {money(extraDiscount)}</dd></div>}
             {method && !method.pickup && <div className="flex justify-between text-dim"><dt>Envío</dt><dd className="tabular-nums">{shippingCost ? money(shippingCost) : 'Gratis'}</dd></div>}
             <div className="flex justify-between border-t border-edge pt-2 text-lg font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(totals.total)}</dd></div>

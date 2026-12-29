@@ -7,7 +7,7 @@ import { createPaymentLink, isGatewayMethod, onlinePaymentsReady } from '@/lib/p
 /**
  * Checkout del carrito: registra el pedido (precios, descuento y envío los calcula la base) y
  * devuelve a dónde sigue el cliente:
- *  - tarjeta / Mercado Pago / efectivo → link de pago de Mercado Pago
+ *  - crédito / débito / Mercado Pago / efectivo → link de pago de Mercado Pago
  *  - transferencia                     → /pedido/<código> con los datos bancarios y el comprobante
  * Queda en "Esperando pago"; pasa solo a "pagado" cuando Mercado Pago aprueba el pago
  * (o cuando el local confirma la transferencia en el panel).

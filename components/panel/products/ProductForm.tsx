@@ -87,8 +87,8 @@ export function ProductForm({ product, categories, promos, allProducts, settings
 
   const category = categories.find((c) => c.id === f.category);
   const totalUnits = f.sizeGroups.reduce((a, g) => a + g.sizes.reduce((b, s) => b + (f.stock[stockKey(g.label, s)] ?? 0), 0), 0);
-  const noOff = !!promos.find((p) => p.id === f.promoId)?.noTransferDiscount;
-  const final = f.price ? transferPrice(f.price, noOff ? 0 : settings.transferDiscount) : 0;
+  const fixedPrice = !!promos.find((p) => p.id === f.promoId)?.fixedPrice;
+  const final = f.price ? transferPrice({ price: f.price, fixedPrice }, settings.transferDiscount) : 0;
   const margin = f.cost && f.price ? Math.round(((final - f.cost) / final) * 100) : null;
   const isSet = f.includes.length > 0;
   const showSet = f.category === 'conjuntos' || isSet;
@@ -252,7 +252,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
       {/* PRECIO */}
       <SectionTitle>Precio y publicación</SectionTitle>
       <div className="grid gap-5 md:grid-cols-3">
-        <Field label="Precio de lista" hint={noOff ? 'Mismo precio en efectivo, transferencia o tarjeta (por su combo no lleva descuento)' : final ? `Por transferencia: ${money(final)} (${Math.round(settings.transferDiscount * 100)}% OFF)` : 'Tarjeta / Mercado Pago'}>
+        <Field label={fixedPrice ? 'Precio promocional' : 'Precio de lista'} hint={fixedPrice ? 'Precio fijo de una unidad en efectivo o transferencia (por su combo). Con tarjeta se cobra el precio de lista.' : final ? `Por transferencia: ${money(final)} (${Math.round(settings.transferDiscount * 100)}% OFF)` : 'Tarjeta / Mercado Pago'}>
           <input type="number" min={0} step={100} value={f.price || ''} onChange={(e) => set({ price: Number(e.target.value) || 0 })} className={inputCls} />
         </Field>
         <Field label="Precio anterior (tachado)" hint="Opcional. Para conjuntos o rebajas.">

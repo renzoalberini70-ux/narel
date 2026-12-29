@@ -52,13 +52,26 @@ export type PreferenceInput = {
   title: string;
   total: number;
   /** Qué medios se ofrecen en el checkout de Mercado Pago. */
-  mode: 'tarjeta' | 'debito' | 'mercadopago' | 'efectivo';
-  /** Pedido con combo 2x1: crédito y débito tienen distinto precio, no se pueden cruzar. */
+  mode: 'credito' | 'debito' | 'tarjeta' | 'mercadopago' | 'efectivo';
+  /** Pedido viejo ('tarjeta') con prendas en promo: se cobró a precio de crédito, así que no se ofrece débito. */
   combo: boolean;
   maxInstallments: number;
   payer: { name: string; email: string; phone: string; dni: string };
   siteUrl: string;
 };
+
+/**
+ * Tipos de pago que NO se ofrecen. Crédito y débito tienen distinto precio: con uno no se puede pagar con el otro.
+ * 'tarjeta' es de los pedidos viejos (crédito o débito).
+ */
+export const excludedTypes = (mode: PreferenceInput['mode'], combo: boolean): string[] =>
+  ({
+    credito: ['debit_card', 'ticket', 'atm', 'bank_transfer'],
+    debito: ['credit_card', 'prepaid_card', 'ticket', 'atm', 'bank_transfer'],
+    tarjeta: ['ticket', 'atm', 'bank_transfer', ...(combo ? ['debit_card', 'prepaid_card'] : [])],
+    efectivo: ['credit_card', 'debit_card', 'prepaid_card', 'atm', 'bank_transfer'],
+    mercadopago: [],
+  })[mode];
 
 /**
  * Crea el link de pago (preferencia). El monto es el total del pedido calculado por la base
@@ -70,14 +83,7 @@ export async function createPreference(p: PreferenceInput) {
   const [first, ...rest] = p.payer.name.trim().split(/\s+/);
   const phone = p.payer.phone.replace(/\D/g, '');
 
-  const exclude =
-    p.mode === 'tarjeta'
-      ? ['ticket', 'atm', 'bank_transfer', ...(p.combo ? ['debit_card', 'prepaid_card'] : [])]
-      : p.mode === 'debito'
-        ? ['credit_card', 'ticket', 'atm', 'bank_transfer']
-      : p.mode === 'efectivo'
-        ? ['credit_card', 'debit_card', 'prepaid_card', 'atm', 'bank_transfer']
-        : [];
+  const exclude = excludedTypes(p.mode, p.combo);
 
   const body = {
     items: [{ id: p.code, title: p.title.slice(0, 250), quantity: 1, unit_price: Math.round(p.total), currency_id: 'ARS' }],

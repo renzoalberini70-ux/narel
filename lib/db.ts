@@ -7,6 +7,7 @@
 //   getStorefront() → lo público, sin sesión y cacheado. Lo usa la tienda.
 // Las escrituras van por app/panel/actions.ts (funciones admin_* de la base).
 // ─────────────────────────────────────────────────────────────
+import { cardPrices } from '@/lib/combos';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { createClient as createAnonClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -183,11 +184,19 @@ function toOrder(o: Row): Order {
       unitPrice: num(i.unit_price),
     })),
     discountPct: num(o.discount_pct),
-    comboList: num(o.combo_list),
-    comboTotal: num(o.combo_total),
-    comboFixed: num(o.combo_fixed),
-    restFixed: num(o.rest_fixed),
     comboDiscount: num(o.combo_discount),
+    fixedCharge: num(o.fixed_charge),
+    quote: {
+      subtotal: num(o.subtotal),
+      comboList: num(o.combo_list),
+      comboTotal: num(o.combo_total),
+      comboCredit: num(o.combo_credit),
+      comboDebit: num(o.combo_debit),
+      fixedList: num(o.fixed_list),
+      fixedCash: num(o.fixed_cash),
+      fixedCredit: num(o.fixed_credit),
+      fixedDebit: num(o.fixed_debit),
+    },
     extraDiscount: num(o.extra_discount),
     subtotal: num(o.subtotal),
     total: num(o.total),
@@ -236,6 +245,8 @@ function toReturn(r: Row): ReturnRequest {
 
 // ── lectura ─────────────────────────────────────────────────
 
+const surcharges = (p: Row) => ({ creditSurcharge: num(p.credit_surcharge), debitSurcharge: num(p.debit_surcharge) });
+
 async function loadCatalog(sb: Client, admin: boolean) {
   const [settings, categories, promos, products] = await Promise.all([
     sb.from('store_settings').select(admin ? '*' : PUBLIC_SETTINGS_COLS).single(),
@@ -265,12 +276,17 @@ async function loadCatalog(sb: Client, admin: boolean) {
       image: p.image_url ?? '',
       ...(p.image_position ? { imagePosition: p.image_position } : {}),
       ...(p.gallery?.length ? { gallery: p.gallery } : {}),
-      ...(p.no_transfer_discount ? { noTransferDiscount: true } : {}),
+      ...(p.fixed_price ? { fixedPrice: true } : {}),
+      ...surcharges(p),
+      card: cardPrices(num(p.total), surcharges(p)),
       visible: p.active,
     })),
     products: must<Row[]>(products as never, 'los productos')
       .map(toDbProduct)
-      .map((p) => ((promos.data as Row[]).some((x) => x.slug === p.promoId && x.no_transfer_discount) ? { ...p, noTransferDiscount: true } : p)),
+      .map((p) => {
+        const promo = (promos.data as Row[]).find((x) => x.slug === p.promoId && x.fixed_price);
+        return promo ? { ...p, fixedPrice: true, card: cardPrices(p.price, surcharges(promo)) } : p;
+      }),
   };
 }
 
@@ -335,13 +351,16 @@ export function buildStorefront(db: Omit<Db, 'orders' | 'returns' | 'version'>):
   const { transferInfo: _t, ownerName: _o, ...settings } = db.settings;
   // Sector 2x1 apagado desde el panel: la tienda no ve ningún combo (sección, etiquetas, filtros ni anuncios)
   const promosOn = db.home.promos;
+  // los recargos no salen a la tienda: solo los precios finales
+  const promos = db.promos.map(({ creditSurcharge: _cs, debitSurcharge: _ds, ...p }) => (promosOn ? p : { ...p, visible: false }));
   return {
     products: db.products
       .filter((p) => isPublished(p, db))
       .map(toStoreProduct)
-      .map((p) => (promosOn ? p : { ...p, promoId: undefined })),
+      // sin su combo a la vista la prenda no dice "2x1", pero si es de precio fijo lo sigue siendo
+      .map((p) => (promos.some((x) => x.visible && x.id === p.promoId) ? p : { ...p, promoId: undefined })),
     categories: db.categories,
-    promos: promosOn ? db.promos : db.promos.map((p) => ({ ...p, visible: false })),
+    promos,
     home: db.home,
     settings: promosOn ? settings : { ...settings, announcements: settings.announcements.filter((a) => !isPromoAnnouncement(a)) },
   };

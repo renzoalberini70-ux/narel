@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { maxQty, type Product } from './catalog';
-import { findCombos, priceProducts, type Combos } from './combos';
+import { charge, methodPct, quoteLines, type Quote } from './combos';
 import { useStore } from './store-context';
 
 export type CartLine = {
@@ -17,9 +17,9 @@ type CartCtx = {
   lines: (CartLine & { product: Product; max: number })[];
   count: number;
   subtotal: number; // lista / tarjeta
-  subtotalTransfer: number; // abonando por transferencia (con los combos 2x1 a precio promocional)
-  /** Combos del Sector 2x1 que se arman con lo que hay en el carrito. */
-  combos: Combos;
+  subtotalTransfer: number; // abonando por transferencia (con los combos y las prendas en promo a precio promocional)
+  /** Combos y precios por medio de pago de lo que hay en el carrito. */
+  quote: Quote;
   open: boolean;
   setOpen: (v: boolean) => void;
   add: (p: Product, size: string, qty?: number) => void;
@@ -134,14 +134,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return { ...l, product, max: product ? maxQty(product, l.size) : 0 };
       })
       .filter((l) => !!l.product);
-    const subtotal = lines.reduce((a, l) => a + l.product.price * l.qty, 0);
-    const combos = findCombos(lines, promos);
+    const quote = quoteLines(lines, promos);
     return {
       lines,
       count: lines.reduce((a, l) => a + l.qty, 0),
-      subtotal,
-      subtotalTransfer: priceProducts(subtotal, combos, 'transferencia', settings.transferDiscount).products,
-      combos,
+      subtotal: quote.subtotal,
+      subtotalTransfer: charge(quote, 'transferencia', methodPct('transferencia', settings.transferDiscount)).products,
+      quote,
       open,
       setOpen,
       add,

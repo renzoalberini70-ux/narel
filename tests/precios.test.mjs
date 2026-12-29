@@ -1,0 +1,251 @@
+// Boxy Promo, combos y prendas comunes: el sitio (lib/combos.ts) y la base tienen que dar lo mismo.
+import assert from 'node:assert/strict';
+import { before, describe, test } from 'node:test';
+import { loadTs, testDb } from './helpers.mjs';
+
+const { cardPrices, charge, methodPct, quoteLines } = loadTs('lib/combos.ts');
+const { transferPrice } = loadTs('lib/catalog.ts');
+
+const METHODS = ['transferencia', 'efectivo', 'debito', 'credito', 'mercadopago'];
+const OFF = 0.2;
+const ADMIN = '00000000-0000-0000-0000-0000000000a1';
+const KEY = 'clave-de-prueba-clave-de-prueba-123456';
+let db;
+const q = async (sql, p) => (await db.query(sql, p)).rows;
+const P = {}; // prendas de prueba, como las ve el sitio
+let promos;
+let n = 0;
+
+async function addProduct(name, price, promo) {
+  const [{ id }] = await q(
+    `insert into public.products (slug, name, category_id, price, active, promo_id)
+     values ($1::text, $1::text, (select id from public.categories limit 1), $2, true, (select id from public.promos where slug = $3)) returning id`,
+    [name, price, promo ?? null],
+  );
+  await q(`insert into public.product_variants (product_id, group_label, size, stock, position) values ($1, 'Talle', 'M', 99, 0)`, [id]);
+  P[name] = { id, price, promoId: promo };
+}
+
+/** Lee los combos de la base y arma las prendas igual que lib/db.ts. */
+async function refresh() {
+  const [{ on }] = await q(`select coalesce((home_sections ->> 'promos')::boolean, true) as on from public.store_settings`);
+  const rows = await q('select * from public.promos');
+  promos = rows.map((p) => ({
+    id: p.slug, qty: p.qty, total: +p.total, title: p.title, visible: p.active && on, fixedPrice: p.fixed_price,
+    card: cardPrices(+p.total, { creditSurcharge: +p.credit_surcharge, debitSurcharge: +p.debit_surcharge }),
+  }));
+  for (const p of Object.values(P)) {
+    const promo = rows.find((x) => x.slug === p.promoId && x.fixed_price);
+    p.fixedPrice = !!promo;
+    p.card = promo && cardPrices(p.price, { creditSurcharge: +promo.credit_surcharge, debitSurcharge: +promo.debit_surcharge });
+  }
+}
+
+const site = (items, method) =>
+  charge(quoteLines(items.map(([name, qty]) => ({ key: name, qty, product: P[name] })), promos), method, methodPct(method, OFF)).products;
+
+const newCode = () => {
+  const Z = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  n++;
+  return `TEST${Z[Math.floor(n / 576)]}${Z[Math.floor(n / 24) % 24]}${Z[n % 24]}A`;
+};
+async function order(items, method, ship = 'retiro') {
+  await db.exec(`update public.orders set created_at = now() - interval '1 day'`); // freno de pedidos seguidos
+  const code = newCode();
+  const [{ r }] = await q('select public.create_web_order($1, $2::jsonb, $3::jsonb) as r', [
+    code,
+    // el precio que manda el navegador se ignora
+    JSON.stringify(items.map(([name, qty]) => ({ productId: P[name].id, size: 'M', qty, unitPrice: 1 }))),
+    JSON.stringify({ name: 'Prueba', phone: '3425551234', paymentMethod: method, shipping: { methodId: ship, address: 'a', city: 'b', province: 'c', zip: '3000' } }),
+  ]);
+  return r;
+}
+const asAdmin = () => db.exec(`set t.uid = '${ADMIN}'`);
+const panel = async (id, items, method, extra = {}) =>
+  (await q('select public.admin_save_order($1, $2::jsonb) as r', [
+    id,
+    JSON.stringify({
+      origin: 'local', paymentMethod: method, customer: { name: 'x' }, shipping: { methodId: 'retiro' },
+      items: items.map(([name, qty]) => ({ productId: P[name].id, size: 'M', qty, unitPrice: P[name].price })), ...extra,
+    }),
+  ]))[0].r;
+const row = async (id) => (await q('select * from public.orders where id = $1', [id]))[0];
+const byCode = async (code) => (await q('select * from public.orders where code = $1', [code]))[0];
+
+/** Compara sitio y base para todos los medios de pago. */
+async function same(items, msg) {
+  for (const m of METHODS) assert.equal((await order(items, m)).total, site(items, m), `${msg} ${m}`);
+}
+
+before(async () => {
+  db = await testDb({
+    // como está hoy producción antes de estas migraciones
+    '20261229140000_combo_prices.sql': `
+      insert into public.promos (slug, qty, title, total, position) values
+        ('baggies', 2, 'Baggies', 58000, 1), ('bermudas', 2, 'Boxy', 17999, 2), ('boxys', 2, 'Boxys', 29000, 3)
+      on conflict (slug) do update set title = excluded.title, total = excluded.total;
+      update public.store_settings set announcements = array['2 Baggies x $58.000', '2 Boxys x $26.000', 'Envíos a todo el país'];`,
+    // un pedido hecho con la versión publicada hoy, antes de migrar
+    '20261230130000_fixed_price_promos.sql': `
+      insert into public.categories (slug, name) values ('test', 'Test') on conflict do nothing;
+      insert into public.products (slug, name, category_id, price, active, promo_id)
+        values ('vieja', 'Vieja', (select id from public.categories limit 1), 17999, true, (select id from public.promos where slug = 'boxys'));
+      insert into public.orders (code, origin, payment_method, discount_pct) values ('VIEJAAAA', 'web', 'tarjeta', 0), ('VIEJACCC', 'web', 'tarjeta', 0);
+      insert into public.order_items (order_id, product_id, name, variant, size_label, qty, unit_price, position)
+        select o.id, p.id, p.name, '', 'M', 3, 17999, 1 from public.orders o, public.products p where o.code = 'VIEJAAAA' and p.slug = 'vieja';
+      insert into public.order_items (order_id, name, variant, size_label, qty, unit_price, position)
+        select id, 'Buzo', '', 'M', 1, 38000, 1 from public.orders where code = 'VIEJACCC';
+      update public.promos set total = 29999 where slug = 'boxys';
+      select public.order_apply_combos(id) from public.orders;
+      select public.order_recalc(id) from public.orders;
+      create table public.t_antes as select code, total from public.orders;`,
+  });
+  await db.exec(`
+    insert into auth.users (id, email) values ('${ADMIN}', 'd@test.local');
+    update public.profiles set role = 'admin' where id = '${ADMIN}';
+    insert into public.payment_gateway_keys (key_hash) values (encode(extensions.digest('${KEY}', 'sha256'), 'hex'));
+    update public.store_settings set transfer_discount = ${OFF}, free_shipping_from = 55000,
+      shipping_methods = '[{"id":"retiro","label":"Retiro","price":0,"pickup":true},{"id":"envio","label":"Envío","price":5000}]';`);
+  await addProduct('boxy-negra', 17999, 'boxys');
+  await addProduct('boxy-blanca', 17999, 'boxys');
+  await addProduct('comun', 38000);
+  await addProduct('baggy', 45000, 'baggies');
+  await refresh();
+});
+
+describe('Boxy Promo', () => {
+  // [efectivo / transferencia, débito, crédito y Mercado Pago]
+  const TABLE = { 1: [17999, 19799, 24479], 2: [29999, 32999, 40799], 3: [47998, 52798, 65278], 4: [59998, 65998, 81598] };
+  const MIX = { 1: [['boxy-negra', 1]], 2: [['boxy-negra', 1], ['boxy-blanca', 1]], 3: [['boxy-negra', 2], ['boxy-blanca', 1]], 4: [['boxy-negra', 1], ['boxy-blanca', 3]] };
+  for (const [qty, [cash, debit, credit]] of Object.entries(TABLE))
+    test(`${qty} con modelos mezclados`, async () => {
+      const want = { transferencia: cash, efectivo: cash, debito: debit, credito: credit, mercadopago: credit };
+      for (const m of METHODS) {
+        assert.equal(site(MIX[qty], m), want[m], `sitio ${m}`);
+        assert.equal((await order(MIX[qty], m)).total, want[m], `base ${m}`);
+      }
+    });
+
+  test('con una prenda común: esa conserva su descuento', async () => {
+    const items = [['boxy-negra', 2], ['comun', 1]];
+    assert.equal((await order(items, 'transferencia')).total, 29999 + transferPrice({ price: 38000 }, OFF));
+    await same(items, '2 boxys + común');
+  });
+});
+
+describe('El resto de la tienda sigue igual', () => {
+  test('una prenda común', async () => {
+    const want = { transferencia: 30400, efectivo: 30400, debito: 38000, credito: 38000, mercadopago: 38000 };
+    for (const m of METHODS) {
+      assert.equal(site([['comun', 1]], m), want[m]);
+      assert.equal((await order([['comun', 1]], m)).total, want[m]);
+    }
+  });
+  test('baggies sueltas y mezclas', async () => {
+    await same([['baggy', 1]], '1 baggy');
+    assert.equal(site([['baggy', 1]], 'transferencia'), 36000);
+    await same([['baggy', 3], ['boxy-negra', 3], ['comun', 2]], 'mezcla');
+  });
+});
+
+test('envío gratis: se mira el total ya con el combo', async () => {
+  // 2 boxys + 1 común = $60.399 por transferencia (gratis desde $55.000); 3 boxys = $47.998 (sueltas serían $53.997)
+  assert.equal((await order([['boxy-negra', 2], ['comun', 1]], 'transferencia', 'envio')).shippingCost, 0);
+  const r = await order([['boxy-negra', 3]], 'transferencia', 'envio');
+  assert.deepEqual([r.shippingCost, r.total], [5000, 52998]);
+  await db.exec('update public.store_settings set free_shipping_from = 50000'); // sueltas llegarían, con el combo no
+  assert.equal((await order([['boxy-negra', 3]], 'transferencia', 'envio')).shippingCost, 5000);
+  await db.exec('update public.store_settings set free_shipping_from = 55000');
+});
+
+test('total del pedido = lo que recibe Mercado Pago, también al cambiar el medio de pago', async () => {
+  const { code } = await order([['boxy-negra', 2], ['comun', 1]], 'debito');
+  const { id } = await byCode(code);
+  await asAdmin();
+  const want = { debito: 70999, credito: 78799, mercadopago: 78799, efectivo: 60399, transferencia: 60399 };
+  // aunque después cambien los precios del combo, el pedido conserva los suyos
+  await db.exec(`update public.promos set total = 35000, credit_surcharge = 0.5 where slug = 'boxys'`);
+  for (const m of ['debito', 'credito', 'efectivo', 'mercadopago', 'transferencia', 'debito']) {
+    await q('select public.admin_set_order_payment($1, $2)', [id, m]);
+    const [{ r }] = await q('select public.gateway_order($1, $2) as r', [KEY, code]);
+    assert.equal(r.total, want[m], `gateway ${m}`);
+    assert.equal(+(await row(id)).total, want[m], `pedido ${m}`);
+    const [{ s }] = await q('select public.web_order_status($1) as s', [code]);
+    assert.equal(s.subtotal - s.comboList - s.discount + s.comboPrice + s.shippingCost, s.total, `página del pedido ${m}`);
+  }
+  await db.exec(`update public.promos set total = 29999, credit_surcharge = 0.36 where slug = 'boxys'`);
+});
+
+test('un pago menor al total no confirma el pedido', async () => {
+  const { code } = await order([['boxy-negra', 2]], 'credito');
+  const pay = (pid, amount) => q('select public.gateway_record_payment($1, $2::jsonb) as r', [KEY, JSON.stringify({ orderCode: code, providerId: pid, status: 'approved', amount })]);
+  assert.equal((await pay('1', 32999))[0].r, 'esperando_pago'); // link viejo a precio de débito
+  assert.equal((await pay('2', 40799))[0].r, 'pagado');
+});
+
+test('pedidos del panel', async () => {
+  await asAdmin();
+  for (const items of [[['boxy-negra', 1]], [['boxy-negra', 1], ['boxy-blanca', 2]], [['boxy-negra', 2], ['comun', 1]], [['baggy', 2]]])
+    for (const m of METHODS) assert.equal(+(await row((await panel(null, items, m)).id)).total, site(items, m), `${JSON.stringify(items)} ${m}`);
+  // editar las prendas rehace los combos
+  const { id } = await panel(null, [['boxy-negra', 1]], 'credito');
+  await panel(id, [['boxy-negra', 2]], 'credito');
+  assert.equal(+(await row(id)).total, 40799);
+  // descuento a mano: solo sobre la prenda común
+  const r = await panel(null, [['boxy-negra', 1], ['comun', 1]], 'credito', { discountPct: 0.1 });
+  assert.equal(+(await row(r.id)).total, 24479 + 34200);
+});
+
+describe('combo oculto o Sector 2x1 apagado', () => {
+  const check = async () => {
+    await refresh();
+    for (const m of ['transferencia', 'efectivo']) {
+      assert.equal(site([['boxy-negra', 2]], m), 35998);
+      assert.equal((await order([['boxy-negra', 2]], m)).total, 35998);
+    }
+    await same([['boxy-negra', 3], ['comun', 1]], 'sin combo');
+  };
+  test('combo oculto', async () => {
+    await db.exec(`update public.promos set active = false where slug = 'boxys'`);
+    await check();
+    // la tienda (anon) lo sigue leyendo: si no, le mostraría el 20% OFF
+    await db.exec('set role anon');
+    const seen = await q(`select slug, active from public.promos where slug in ('boxys', 'baggies') order by slug`);
+    await db.exec('reset role');
+    assert.ok(seen.some((p) => p.slug === 'boxys' && !p.active));
+    await db.exec(`update public.promos set active = true where slug = 'boxys'`);
+  });
+  test('sector apagado', async () => {
+    await db.exec(`update public.store_settings set home_sections = home_sections || '{"promos": false}'`);
+    await check();
+    await db.exec(`update public.store_settings set home_sections = home_sections || '{"promos": true}'`);
+    await refresh();
+  });
+});
+
+describe('migración', () => {
+  test('los pedidos viejos conservan su total', async () => {
+    const rows = await q(`select a.code, a.total as antes, o.total as ahora from public.t_antes a join public.orders o using (code)`);
+    assert.equal(rows.length, 2);
+    for (const { code, antes } of rows) {
+      const { id } = await byCode(code);
+      await db.query('select public.order_recalc($1)', [id]);
+      assert.equal((await row(id)).total, antes, code);
+    }
+  });
+  test('datos', async () => {
+    const rows = await q('select slug, qty, total::int, active, fixed_price, credit_surcharge::float as c, debit_surcharge::float as d from public.promos order by position');
+    const get = (s) => rows.find((r) => r.slug === s);
+    assert.deepEqual(get('boxys'), { slug: 'boxys', qty: 2, total: 29999, active: true, fixed_price: true, c: 0.36, d: 0.1 });
+    assert.equal(get('bermudas').active, false);
+    assert.equal(get('baggies').fixed_price, false);
+    const [{ a }] = await q('select announcements as a from public.store_settings');
+    assert.deepEqual(a, ['2 Baggies x $58.000', '2 Boxys x $29.999', 'Envíos a todo el país']);
+  });
+  test('la tienda no puede llamar a las funciones internas', async () => {
+    await db.exec('set role anon');
+    await assert.rejects(q('select public.order_apply_combos(gen_random_uuid())'), /permission/);
+    await assert.rejects(q('select public.order_recalc(gen_random_uuid())'), /permission/);
+    await db.exec('reset role');
+  });
+});

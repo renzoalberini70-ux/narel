@@ -261,7 +261,7 @@ export async function setProductImages(id: string, urls: string[], mode: 'replac
 export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
   return run(async (sb) => {
     const db = await readDb();
-    const plan = planImport(lines, db.products, db.categories, opts);
+    const plan = planImport(lines, db.products, db.categories, db.promos, opts);
     const list: ReturnType<typeof productPayload>[] = [];
     let updated = 0;
     let created = 0;
@@ -319,6 +319,7 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
           p.stock[c.key] = c.after;
         }
         if (item.price) p.price = item.price.after;
+        if (item.combo) p.promoId = item.combo.id;
         if (item.line.compareAt) p.compareAt = item.line.compareAt;
         if (item.line.cost) p.cost = item.line.cost;
         if (item.line.sku) p.sku = item.line.sku;
@@ -349,6 +350,7 @@ export async function applyImport(lines: ImportLine[], opts: ImportOptions) {
             cost: item.line.cost ?? null,
             installments: db.settings.maxInstallments > 1 ? db.settings.maxInstallments : null,
             sku: item.line.sku ?? '',
+            promoId: item.combo?.id ?? null,
             // sin precio: oculta hasta que se le cargue (la base no deja mostrar una prenda a $0)
             visible: !item.noPrice,
             images: [],
@@ -437,6 +439,9 @@ export async function deleteCategory(id: string) {
   });
 }
 
+/** Recargo sobre el precio promocional, entre 0 y 200% (0.36 = 36%). */
+const surcharge = (v: unknown) => Math.round(Math.min(2, Math.max(0, Number(v) || 0)) * 1000) / 1000;
+
 export async function savePromos(promos: PromoDef[]) {
   return run(async (sb) => {
     const { data: current } = await sb.from('promos').select('slug, title, total');
@@ -452,7 +457,9 @@ export async function savePromos(promos: PromoDef[]) {
             qty: Math.max(2, Math.floor(Number(input.qty)) || 2),
             total: money(input.total) || Number(p.total),
             active: !!input.visible,
-            no_transfer_discount: !!input.noTransferDiscount,
+            fixed_price: !!input.fixedPrice,
+            credit_surcharge: surcharge(input.creditSurcharge),
+            debit_surcharge: surcharge(input.debitSurcharge),
           })
           .eq('slug', input.id),
       );
