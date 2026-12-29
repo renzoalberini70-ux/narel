@@ -246,7 +246,7 @@ async function loadCatalog(sb: Client, admin: boolean) {
       ...(s.home_sections ?? {}),
       videoDropId: s.video_drop_id ?? '',
       featuredSetId: s.featured_set_id ?? '',
-      content: { drop: s.home_content?.drop ?? {}, set: s.home_content?.set ?? {} },
+      content: { drop: s.home_content?.drop ?? {}, set: s.home_content?.set ?? {}, ...(s.home_content?.clock ? { clock: s.home_content.clock } : {}) },
     } as HomeConfig,
     categories: must<Row[]>(categories as never, 'las categorías').map(
       (c): CategoryDef => ({ id: c.slug, label: c.name, visible: c.active, sizes: c.default_sizes ?? [] }),

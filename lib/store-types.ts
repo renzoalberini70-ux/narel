@@ -2,6 +2,7 @@
 // Tipos de la base de la tienda (panel + storefront).
 // Se pueden importar desde componentes cliente (no tocan el disco).
 // ─────────────────────────────────────────────────────────────
+import type { DropClockConfig } from './drop-clock';
 import type { Product, Promo } from './catalog';
 
 /** Stock por talle. Clave: `${grupo}|${talle}` → "Talle|M", "Campera|L", "Baggy|42". */
@@ -47,6 +48,8 @@ export type HomeConfig = {
 };
 
 export type HomeContent = {
+  /** Reloj "Drop en proceso". Sin guardar = no se muestra. */
+  clock?: DropClockConfig;
   /** media: fotos / videos propios del drop (máx. 2, el primero es el principal). Vacío = los videos del producto. */
   drop: { kicker?: string; eyebrow?: string; title?: string; description?: string; media?: HomeMedia[] };
   set: { kicker?: string; title?: string; description?: string; image?: string; cta?: string };

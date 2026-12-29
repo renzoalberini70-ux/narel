@@ -395,6 +395,9 @@ isOneToOne: false
 "admin_move_category":
 { Args: { "p_dir": number,"p_slug": string }; Returns: undefined
                            },
+"admin_save_drop_clock":
+{ Args: { "p": Json }; Returns: undefined
+                           },
 "admin_save_home_highlights":
 { Args: { "p": Json }; Returns: undefined
                            },

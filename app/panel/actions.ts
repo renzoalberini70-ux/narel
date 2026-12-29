@@ -28,6 +28,7 @@ import {
   type SizeGroupDef,
   type StockMap,
 } from '@/lib/store-types';
+import { validateDropClock, type DropClockConfig } from '@/lib/drop-clock';
 import { isPhotoSection, type PhotoSection } from '@/lib/studio';
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -506,6 +507,26 @@ export async function saveHighlights(input: HighlightsInput) {
         },
       }),
     );
+    return {};
+  });
+}
+
+/** Reloj "Drop en proceso" de la home (dueño y superadmin). */
+export async function saveDropClock(input: DropClockConfig) {
+  return run(async (sb) => {
+    const p: DropClockConfig = {
+      enabled: !!input.enabled,
+      title: str(input.title),
+      doneTitle: str(input.doneTitle),
+      note: str(input.note),
+      endsAt: str(input.endsAt, 40),
+      photos: (input.photos ?? []).filter((u) => isMediaUrl(u) && u.length <= 500),
+    };
+    const error = validateDropClock(p);
+    if (error) throw new Error(error);
+    const res = await sb.rpc('admin_save_drop_clock', { p });
+    if (res.error?.code === 'PGRST202') throw new Error('Falta actualizar la base de datos para poder guardar el reloj');
+    must(res);
     return {};
   });
 }

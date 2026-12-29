@@ -14,25 +14,29 @@
  */
 export function Logo3D({
   size = 48,
+  unit = 'px',
   depth,
   speed = 5,
   perspective = 600,
   className = '',
 }: {
   size?: number;
+  /** 'em' = el logo escala con el texto que lo rodea (size en em). */
+  unit?: 'px' | 'em';
   depth?: number;
   speed?: number;
   perspective?: number;
   className?: string;
 }) {
-  const base = size <= 80 ? '/brand/narel-mark-sm' : '/brand/narel-mark';
-  const layers = depth ?? (size <= 80 ? 7 : Math.min(25, Math.round(size / 11)));
+  const em = unit === 'em';
+  const base = !em && size <= 80 ? '/brand/narel-mark-sm' : '/brand/narel-mark';
+  const layers = depth ?? (em ? 11 : size <= 80 ? 7 : Math.min(25, Math.round(size / 11)));
   const thickness = size * 0.08;
   const step = thickness / (layers - 1);
   const mid = (layers - 1) / 2;
 
   return (
-    <span aria-hidden className={`relative inline-block shrink-0 ${className}`} style={{ width: size, height: size * 0.9, perspective }}>
+    <span aria-hidden className={`relative inline-block shrink-0 ${className}`} style={{ width: `${size}${unit}`, height: `${size * 0.9}${unit}`, perspective: em ? `${size * 8}em` : perspective }}>
       <span data-logo-spin className="absolute inset-0 animate-logo-spin will-change-transform [transform-style:preserve-3d]" style={{ animationDuration: `${speed}s` }}>
         {Array.from({ length: layers }, (_, i) => {
           const front = i === layers - 1;
@@ -48,7 +52,7 @@ export function Logo3D({
               draggable={false}
               decoding="async"
               className="absolute inset-0 h-full w-full select-none object-contain [backface-visibility:hidden]"
-              style={{ transform: `translateZ(${(i - mid) * step}px)${flip ? ' rotateY(180deg)' : ''}` }}
+              style={{ transform: `translateZ(${(i - mid) * step}${unit})${flip ? ' rotateY(180deg)' : ''}` }}
             />
           ));
         })}

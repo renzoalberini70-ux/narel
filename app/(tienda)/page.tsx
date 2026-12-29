@@ -3,6 +3,8 @@ import { HeroDuo } from '@/components/home/HeroDuo'; // antes: HeroMonumental (c
 import { PromoSector } from '@/components/home/PromoSector';
 import { FeaturedSet } from '@/components/home/FeaturedSet';
 import { VideoDrop } from '@/components/home/VideoDrop';
+import { DropClock } from '@/components/drop/DropClock';
+import { newDropClock } from '@/lib/drop-clock';
 import { Lookbook } from '@/components/home/Lookbook';
 import { Location } from '@/components/home/Location';
 import { Catalog } from '@/components/product/Catalog';
@@ -12,7 +14,9 @@ import { getStorefront, getStudioPhotos } from '@/lib/db';
 
 /** Las secciones se prenden / apagan desde el panel → Secciones. */
 export default async function Home() {
-  const [{ home, promos }, studio] = await Promise.all([getStorefront(), getStudioPhotos()]);
+  const [{ home, promos, products }, studio] = await Promise.all([getStorefront(), getStudioPhotos()]);
+  // DROP_CLOCK_DEMO=1 (solo en .env.local) muestra un reloj de ejemplo, con fotos del catálogo, si todavía no hay uno guardado
+  const clock = home.content.clock ?? (process.env.DROP_CLOCK_DEMO ? { ...newDropClock(), enabled: true, photos: products.slice(0, 6).map((p) => p.images[0]) } : undefined);
   const hasPromos = promos.some((p) => p.visible);
   return (
     <>
@@ -20,6 +24,8 @@ export default async function Home() {
       {home.banner && <HeroDuo />}
       {/* 2. El llamador: combos (solo efectivo / transferencia) */}
       {home.promos && hasPromos && <PromoSector />}
+      {/* Reloj "Drop en proceso" (panel → Destacados) */}
+      {clock?.enabled && <DropClock config={clock} />}
       {/* 3. Drop destacado en video */}
       {home.videoDrop && <VideoDrop />}
       {/* 4. Conjunto destacado */}
