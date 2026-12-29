@@ -29,8 +29,8 @@ export function Logo3D({
   className?: string;
 }) {
   const em = unit === 'em';
-  const base = !em && size <= 80 ? '/brand/narel-mark-sm' : '/brand/narel-mark';
-  const layers = depth ?? (em ? 11 : size <= 80 ? 7 : Math.min(25, Math.round(size / 11)));
+  const base = em || size <= 80 ? '/brand/narel-mark-sm' : '/brand/narel-mark';
+  const layers = depth ?? (em || size <= 80 ? 7 : Math.min(25, Math.round(size / 11)));
   const thickness = size * 0.08;
   const step = thickness / (layers - 1);
   const mid = (layers - 1) / 2;

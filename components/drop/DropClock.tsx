@@ -51,11 +51,11 @@ export function DropClock({ config, preview = false }: { config: DropClockConfig
           <h2
             id="reloj-drop-title"
             className="flex items-baseline justify-center whitespace-nowrap font-brand uppercase leading-[1.15]"
-            style={{ fontSize: `min(${(100 / (title.length * 0.7 + 1.3)).toFixed(2)}cqw, 3.25rem)` }}
+            style={{ fontSize: `min(${(100 / (title.length * 0.66 + 1.15)).toFixed(2)}cqw, 3.25rem)` }}
           >
             <span className="text-chrome text-chrome--animated">{title}</span>
             <span className="ml-[0.24em] inline-block animate-float-em">
-              <Logo3D size={0.84} unit="em" />
+              <Logo3D size={0.84} unit="em" depth={4} />
             </span>
           </h2>
 
@@ -63,7 +63,7 @@ export function DropClock({ config, preview = false }: { config: DropClockConfig
             <span className="sr-only">
               {left === null ? '' : done ? 'El drop está abierto' : `Faltan ${values[0]} días, ${values[1]} horas y ${values[2]} minutos`}
             </span>
-            <div aria-hidden className="flex items-start justify-center font-sync text-[min(8cqw,2.9rem)] font-bold leading-none">
+            <div aria-hidden className="flex items-start justify-center font-sync text-[min(9.8cqw,2.9rem)] font-bold leading-none">
               {UNITS.map((u, i) => (
                 <div key={u} className="flex items-start">
                   {i > 0 && (
@@ -103,7 +103,7 @@ export function DropClock({ config, preview = false }: { config: DropClockConfig
         </div>
 
         {config.photos.length > 0 && (
-          <div className="mt-6">
+          <div className="-mx-4 mt-6 sm:mx-0">
             <ZipperReveal photos={config.photos} />
           </div>
         )}
@@ -120,9 +120,9 @@ function Digit({ value }: { value: string }) {
   return (
     <span className="relative block h-[1.1em] w-[0.96em] overflow-hidden text-center leading-[1.1]">
       {pair.prev && (
-        <span key={`out-${pair.prev}-${pair.cur}`} className="text-chrome absolute inset-0 animate-drum-out">{pair.prev}</span>
+        <span key={`out-${pair.prev}-${pair.cur}`} className="text-chrome absolute inset-0 animate-drum-out [filter:none]">{pair.prev}</span>
       )}
-      <span key={`in-${pair.cur}`} className={`text-chrome absolute inset-0 ${pair.prev ? 'animate-drum-in' : ''}`}>{pair.cur}</span>
+      <span key={`in-${pair.cur}`} className={`text-chrome absolute inset-0 [filter:none] ${pair.prev ? 'animate-drum-in' : ''}`}>{pair.cur}</span>
     </span>
   );
 }
