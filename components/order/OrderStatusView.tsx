@@ -9,7 +9,9 @@ import { formatARS } from '@/lib/catalog';
 import { priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { createClient } from '@/lib/supabase/client';
-import { isBoxy, StockWarning } from '@/components/ui/StockWarning';
+import { StockWarning } from '@/components/ui/StockWarning';
+import { depositOf, hasDeposit, PICKUP_NOTICE } from '@/lib/deposit';
+import { isBoxy } from '@/lib/models';
 import { EASE_SILK } from '@/lib/motion';
 import type { OrderStatus, PaymentMethodId } from '@/lib/store-types';
 
@@ -141,7 +143,7 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
                 <span className="min-w-0 flex-1 font-grotesk text-sm">
                   <span className="block uppercase tracking-[0.06em] text-bone">{i.name}</span>
                   <span className="block text-micro uppercase text-silver-500">
-                    {i.size} · {i.qty} {i.qty === 1 ? 'unidad' : 'unidades'}
+                    {i.variant && `${i.variant} · `}{i.size} · {i.qty} {i.qty === 1 ? 'unidad' : 'unidades'}
                   </span>
                 </span>
                 {/* con combo se cobra el conjunto, no prenda por prenda */}
@@ -212,7 +214,7 @@ function Paid({ order: o }: { order: WebOrder }) {
           Código de seguimiento: <span className="font-mono text-bone">{o.tracking}</span>
         </p>
       )}
-      {o.pickup && o.status === 'pagado' && <p className="mt-5 font-grotesk text-xs text-silver-500">Te avisamos cuando esté listo para retirar.</p>}
+      {o.pickup && o.status === 'pagado' && <p className="mt-5 font-grotesk text-xs text-silver-500">Te avisamos cuando esté listo para retirar.{hasDeposit(o.pickup, o.paymentMethod) && ' Si abonaste la seña del 20%, el resto lo pagás al retirar.'}</p>}
     </Panel>
   );
 }
@@ -220,12 +222,27 @@ function Paid({ order: o }: { order: WebOrder }) {
 // ── transferencia: datos + comprobante ──────────────────────
 
 function Transfer({ order: o, onUploaded }: { order: WebOrder; onUploaded: () => void }) {
+  const deposit = hasDeposit(o.pickup, o.paymentMethod);
+  const amount = deposit ? depositOf(o.total) : o.total;
   return (
     <Panel>
-      <Kicker>Transferí {formatARS(o.total)}</Kicker>
-      <p className="mt-2 font-grotesk text-sm text-silver-300">
-        Tu pedido está reservado. Hacé la transferencia por el total y subí el comprobante acá abajo: apenas la vemos acreditada te lo confirmamos.
-      </p>
+      {deposit ? (
+        <>
+          <Kicker>Transferí la seña: {formatARS(amount)}</Kicker>
+          <p className="mt-2 font-grotesk text-sm font-bold text-red-500">{PICKUP_NOTICE}</p>
+          <p className="mt-2 font-grotesk text-sm text-silver-300">
+            Hacé la transferencia de la seña y subí el comprobante acá abajo: apenas la vemos acreditada te lo confirmamos. Al retirar abonás el resto:{' '}
+            <strong className="text-bone">{formatARS(o.total - amount)}</strong>.
+          </p>
+        </>
+      ) : (
+        <>
+          <Kicker>Transferí {formatARS(o.total)}</Kicker>
+          <p className="mt-2 font-grotesk text-sm text-silver-300">
+            Tu pedido está reservado. Hacé la transferencia por el total y subí el comprobante acá abajo: apenas la vemos acreditada te lo confirmamos.
+          </p>
+        </>
+      )}
       {o.transferInfo ? (
         <div className="mt-5 flex items-start justify-between gap-4 border border-silver-700 bg-graphite px-4 py-4">
           <p className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-bone">{o.transferInfo}</p>
@@ -239,8 +256,8 @@ function Transfer({ order: o, onUploaded }: { order: WebOrder; onUploaded: () =>
       <div className="mt-3 flex justify-between font-grotesk text-micro uppercase text-silver-500">
         <span>Monto exacto</span>
         <span className="flex items-center gap-2">
-          <span className="tabular-nums text-bone">{formatARS(o.total)}</span>
-          <CopyButton text={String(Math.round(o.total))} small />
+          <span className="tabular-nums text-bone">{formatARS(amount)}</span>
+          <CopyButton text={String(Math.round(amount))} small />
         </span>
       </div>
       <div className="mt-6 border-t border-silver-900 pt-5">

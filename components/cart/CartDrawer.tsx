@@ -147,7 +147,7 @@ export function CartDrawer() {
                         </Link>
                         <div className="flex flex-1 flex-col">
                           <p className="font-grotesk text-sm font-medium uppercase tracking-[0.06em]">{l.product.name}</p>
-                          <p className="font-grotesk text-micro uppercase text-silver-500">{l.size}</p>
+                          <p className="font-grotesk text-micro uppercase text-silver-500">{[l.product.variant, l.size].filter(Boolean).join(' · ')}</p>
                           {l.qty >= l.max && l.max < MAX_QTY && (
                             <p className="font-grotesk text-[10px] uppercase tracking-[0.12em] text-silver-400">
                               {l.max === 1 ? 'Última unidad' : `Últimas ${l.max} unidades`}

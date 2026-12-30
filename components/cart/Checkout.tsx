@@ -7,7 +7,9 @@ import { discountLabel, formatARS } from '@/lib/catalog';
 import { charge, isCashMethod, methodPct, priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { fetchQuote, isValidCp, normalizeCp, savedCp } from '@/lib/shipping-quote';
-import { isBoxy, StockWarning } from '@/components/ui/StockWarning';
+import { RedNotice, StockWarning } from '@/components/ui/StockWarning';
+import { depositOf, PICKUP_NOTICE } from '@/lib/deposit';
+import { isBoxy } from '@/lib/models';
 import type { PaymentMethodId, ShippingQuote } from '@/lib/store-types';
 
 /**
@@ -132,6 +134,11 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
   );
   const method = methods.find((m) => m.id === f.methodId);
   const needsAddress = !!method && !method.pickup;
+  // retiro en el local: se seña y solo por transferencia
+  const pickup = !!method?.pickup;
+  useEffect(() => {
+    if (pickup) setF((x) => (x.paymentMethod === 'transferencia' ? x : { ...x, paymentMethod: 'transferencia' }));
+  }, [pickup]);
   // si cambia el código postal y el envío elegido ya no llega, se deselecciona
   useEffect(() => {
     if (f.methodId && !methods.some((m) => m.id === f.methodId) && !quoting) setF((x) => ({ ...x, methodId: '' }));
@@ -158,6 +165,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
     if (!/^[0-9+() -]{8,25}$/.test(f.phone.trim())) return setError('Ingresá un teléfono válido (con característica)');
     if (!f.paymentMethod) return setError('Elegí cómo vas a pagar');
     if (!method) return setError('Elegí cómo te llega el pedido');
+    if (pickup && f.paymentMethod !== 'transferencia') return setError('Con retiro en el local se seña solo por transferencia');
     if (needsAddress && !quote) return setError('Ingresá tu código postal para calcular el envío');
     if (needsAddress && (!f.address.trim() || !f.city.trim() || !f.province.trim())) return setError('Completá dirección, ciudad y provincia');
     if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return setError('Revisá el email');
@@ -236,6 +244,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
               </Choice>
             ))}
           </div>
+          {pickup && <RedNotice title={PICKUP_NOTICE}>El resto lo abonás al retirar la prenda.</RedNotice>}
           {needsAddress && (
             <div className="mt-3 space-y-3">
               <Input label="Dirección" value={f.address} onChange={(v) => set({ address: v })} autoComplete="street-address" required />
@@ -251,14 +260,14 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
           {lines.some((l) => isBoxy(l.product.name)) && <StockWarning />}
           <div className="grid gap-2">
             {PAYS.map((p) => {
-              // todos los medios quedan disponibles: sin credenciales de Mercado Pago el pedido se registra igual
+              // con retiro en el local, solo transferencia. Si no, todos los medios quedan disponibles: sin credenciales de Mercado Pago el pedido se registra igual
               // y el local coordina el pago (lo avisa la página del pedido)
-              const off = false;
+              const off = pickup && p !== 'transferencia';
               return (
                 <Choice key={p} name="pago" checked={f.paymentMethod === p} disabled={off} onChange={() => set({ paymentMethod: p })}>
                   <span className="min-w-0">
                     <span className="block">{PAY_INFO[p].title}</span>
-                    <span className="mt-0.5 block normal-case tracking-normal text-silver-500">{off ? 'No disponible por el momento' : PAY_INFO[p].text}</span>
+                    <span className="mt-0.5 block normal-case tracking-normal text-silver-500">{off ? 'Con retiro en el local, solo transferencia' : PAY_INFO[p].text}</span>
                   </span>
                   <span className={`shrink-0 text-right ${off ? 'text-silver-700' : isCashMethod(p) ? 'font-bold text-bone' : 'text-silver-400'}`}>
                     {/* cada opción con su total final, envío incluido si ya lo eligió */}
@@ -305,6 +314,12 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
           <span className="font-grotesk text-label font-bold uppercase">Total</span>
           <span className="text-chrome font-sync text-xl font-bold tabular-nums">{formatARS(preview.total)}</span>
         </div>
+        {pickup && (
+          <div className="space-y-1">
+            <Row label="Seña por transferencia (20%)" value={formatARS(depositOf(preview.total))} accent />
+            <Row label="Resto al retirar" value={formatARS(preview.total - depositOf(preview.total))} />
+          </div>
+        )}
         {error && (
           <motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="border border-red-400/40 bg-red-500/10 px-3 py-2 font-grotesk text-xs text-red-200">
             {error}
@@ -405,9 +420,9 @@ function Choice({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
-    <div className="flex justify-between font-grotesk text-sm text-silver-300">
+    <div className={`flex justify-between gap-3 font-grotesk text-sm ${accent ? 'font-bold text-red-500' : 'text-silver-300'}`}>
       <span className="uppercase tracking-[0.1em]">{label}</span>
       <span className="tabular-nums">{value}</span>
     </div>

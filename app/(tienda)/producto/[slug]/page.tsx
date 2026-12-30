@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getStorefront } from '@/lib/db';
 import { ProductDetail } from '@/components/product/ProductDetail';
 import { ProductCard } from '@/components/product/ProductCard';
+import { modelColors, onePerModel } from '@/lib/models';
 
 export async function generateStaticParams() {
   const { products } = await getStorefront();
@@ -21,7 +22,9 @@ export default async function ProductPage({ params }: { params: { slug: string }
   const product = products.find((p) => p.slug === params.slug);
   if (!product) notFound();
 
-  const pool = products.filter((p) => !(home.videoDrop && p.id === home.videoDropId) && !p.soldOut);
+  // sin los otros colores de este modelo, y una sola tarjeta por cada uno de los demás
+  const same = new Set(modelColors(product, products).map((p) => p.id));
+  const pool = onePerModel(products.filter((p) => !(home.videoDrop && p.id === home.videoDropId) && !p.soldOut && (p.id === product.id || !same.has(p.id))));
   const related = pool.filter((p) => p.id !== product.id && (p.category === product.category || product.includes?.includes(p.id))).slice(0, 4);
   const fill = related.length < 4 ? pool.filter((p) => p.id !== product.id && !related.includes(p)).slice(0, 4 - related.length) : [];
 

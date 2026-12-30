@@ -10,7 +10,9 @@ import { useCart } from '@/lib/cart';
 import { EASE_SILK } from '@/lib/motion';
 import { Tilt } from '@/components/ui/Tilt';
 import { ProductMedia } from './ProductMedia';
+import { modelColors } from '@/lib/models';
 import { Badges } from './Badges';
+import { ColorPicker } from './ColorPicker';
 import { SizePicker, sizeLabel } from './SizePicker';
 
 /**
@@ -19,8 +21,11 @@ import { SizePicker, sizeLabel } from './SizePicker';
  *   2) Transferencia   → bloque INVERTIDO de cromo con chip % OFF, precio final y "ahorrás".
  * Agregar al carrito funciona con talle elegido; conjuntos van a la ficha para elegir 2 talles.
  */
-export function ProductCard({ product, index = 0, discount: discountProp }: { product: Product; index?: number; discount?: number }) {
-  const { settings } = useStore();
+export function ProductCard({ product: initial, index = 0, discount: discountProp }: { product: Product; index?: number; discount?: number }) {
+  const { settings, gridProducts } = useStore();
+  const colors = modelColors(initial, gridProducts);
+  const [colorId, setColorId] = useState(initial.id);
+  const product = colors.find((c) => c.id === colorId) ?? initial;
   const discount = discountProp ?? settings.transferDiscount;
   const [hovered, setHovered] = useState(false);
   const [sizes, setSizes] = useState<Record<string, string>>({});
@@ -87,6 +92,19 @@ export function ProductCard({ product, index = 0, discount: discountProp }: { pr
           </h3>
           <p className="mt-1 font-grotesk text-[9px] uppercase tracking-[0.16em] text-silver-500 md:text-micro">{product.variant}</p>
         </Link>
+
+        {colors.length > 1 && (
+          <div className="mt-2">
+            <ColorPicker
+              colors={colors}
+              current={product}
+              onPick={(c) => {
+                setColorId(c.id);
+                setSizes({});
+              }}
+            />
+          </div>
+        )}
 
         {!product.soldOut && !isSet && (
           <div className="mt-2 md:hidden">

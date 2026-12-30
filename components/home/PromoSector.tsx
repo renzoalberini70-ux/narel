@@ -9,6 +9,7 @@ import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { Tilt } from '@/components/ui/Tilt';
 import { FILTER_EVENT } from '@/components/product/Catalog';
+import { onePerModel } from '@/lib/models';
 import { scrollToSection } from '@/lib/scroll';
 
 /**
@@ -196,7 +197,7 @@ function PromoShots({ shots, delay, onCombo }: { shots: Shot[]; delay: number; o
 /** Miniaturas de las prendas del combo (desde tablet, donde sobra lugar): cada una lleva a su ficha. */
 function ComboThumbs({ promo, onCombo }: { promo: Promo; onCombo: () => void }) {
   const { products } = useStore();
-  const items = products.filter((p) => p.promoId === promo.id && !p.soldOut);
+  const items = onePerModel(products.filter((p) => p.promoId === promo.id && !p.soldOut));
   if (items.length < 3) return null;
   const shown = items.slice(0, items.length > 6 ? 5 : 6);
   const more = items.length - shown.length;

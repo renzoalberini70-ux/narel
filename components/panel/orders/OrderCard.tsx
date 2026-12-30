@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
+import { depositOf, hasDeposit } from '@/lib/deposit';
 import { useEffect, useState } from 'react';
 import {
   MP_STATUS_LABEL,
@@ -42,21 +43,25 @@ export function OrderCard({ order: o, settings }: Props) {
   const hola = `¡Hola${firstNameOf(o.customer.name) ? ` ${firstNameOf(o.customer.name)}` : ''}!`;
   const compra = itemsSummary(o.items) || 'tu pedido';
 
+  // retiro en el local desde la web: se seña el 20% y el resto se cobra al retirar
+  const deposit = o.origin === 'web' && hasDeposit(o.shipping.pickup, o.paymentMethod) ? depositOf(o.total) : 0;
+  const rest = o.total - deposit;
+
   const go = (status: OrderStatus, msg: string, extra?: string) => exec(() => setOrderStatus(o.id, status, extra), msg);
 
   const templates = [
     {
       label: 'Datos de pago',
-      text: `${hola} Gracias por tu compra de ${compra} en Narel. El total es ${money(o.total)}.${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}${
+      text: `${hola} Gracias por tu compra de ${compra} en Narel. El total es ${money(o.total)}.${deposit ? ` Como retirás en el local, reservás con una seña del 20%: ${money(deposit)}, solo por transferencia. El resto (${money(rest)}) lo abonás al retirar.` : ''}${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}${
         o.origin === 'web' ? `\n\nPodés ver el pedido y subir el comprobante acá: ${origin}/pedido/${o.code}` : '\n\nCuando transfieras mandanos el comprobante por acá.'
       }`,
     },
     {
       label: 'Pago recibido',
-      text: `${hola} Recibimos el pago de tu compra de ${compra}. Ya lo estamos preparando 🙌`,
+      text: `${hola} Recibimos ${deposit ? 'la seña' : 'el pago'} de tu compra de ${compra}. Ya lo estamos preparando 🙌`,
     },
     o.shipping.pickup
-      ? { label: 'Listo para retirar', text: `${hola} Tu compra de ${compra} ya está lista para retirar en el local.` }
+      ? { label: 'Listo para retirar', text: `${hola} Tu compra de ${compra} ya está lista para retirar en el local.${deposit ? ` Al retirar abonás el resto: ${money(rest)}.` : ''}` }
       : {
           label: 'Aviso de despacho',
           text: `${hola} Tu pedido de NAREL (${compra}) ya salió por ${o.shipping.methodLabel || 'correo'} 📦${
@@ -151,6 +156,8 @@ export function OrderCard({ order: o, settings }: Props) {
             {o.extraDiscount > 0 && <Row label="Descuento manual" value={`− ${money(o.extraDiscount)}`} />}
             {!o.shipping.pickup && o.shipping.methodLabel && <Row label="Envío" value={o.shipping.cost ? money(o.shipping.cost) : 'Gratis'} />}
             <Row label="Total" value={money(o.total)} strong />
+            {deposit > 0 && <Row label="Seña por transferencia (20%)" value={money(deposit)} />}
+            {deposit > 0 && <Row label="Resto a cobrar al retirar" value={money(rest)} />}
           </dl>
         </div>
       </div>

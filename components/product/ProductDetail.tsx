@@ -18,7 +18,9 @@ import { useCart } from '@/lib/cart';
 import { useStore } from '@/lib/store-context';
 import { EASE_BRUTAL, EASE_SILK } from '@/lib/motion';
 import { scrollToY } from '@/lib/scroll';
+import { modelColors } from '@/lib/models';
 import { Badges } from './Badges';
+import { ColorPicker } from './ColorPicker';
 import { PaymentMethods, ShippingInfo } from './PaymentMethods';
 import { ShippingCalculator } from './ShippingCalculator';
 import { SizePicker, sizeLabel } from './SizePicker';
@@ -28,7 +30,11 @@ import { WhatsAppIcon } from '@/components/ui/WhatsAppFloat';
 import { VideoCycler } from '@/components/ui/VideoCycler';
 
 /** Ficha de producto: galería con miniaturas + columna de compra fija (sticky). */
-export function ProductDetail({ product }: { product: Product }) {
+export function ProductDetail({ product: initial }: { product: Product }) {
+  const { products } = useStore();
+  const colors = modelColors(initial, products);
+  const [colorId, setColorId] = useState(initial.id);
+  const product = colors.find((c) => c.id === colorId) ?? initial;
   const [active, setActive] = useState(0);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
   const [sizes, setSizes] = useState<Record<string, string>>({});
@@ -37,6 +43,19 @@ export function ProductDetail({ product }: { product: Product }) {
   const { add, lines } = useCart();
   const { getById, settings, wa, categories } = useStore();
   const discount = settings.transferDiscount;
+
+  // cambia de color sin salir de la ficha (el link queda con el color elegido, para compartirlo)
+  const pickColor = (c: Product) => {
+    if (c.id === product.id) return;
+    setColorId(c.id);
+    setActive(0);
+    setZoom(null);
+    setSizes({});
+    setQty(1);
+    setTried(false);
+    setJustAdded(false);
+    window.history.replaceState(null, '', `/producto/${c.slug}`);
+  };
 
   const final = transferPrice(product, discount);
   const perInstallment = installmentValue(product);
@@ -148,7 +167,7 @@ export function ProductDetail({ product }: { product: Product }) {
             ) : (
             <AnimatePresence mode="popLayout">
               <motion.div
-                key={active}
+                key={`${product.id}-${active}`}
                 className="absolute inset-0"
                 initial={{ opacity: 0, clipPath: 'inset(0% 0% 0% 100%)' }}
                 animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }}
@@ -183,8 +202,14 @@ export function ProductDetail({ product }: { product: Product }) {
           transition={{ duration: 0.9, ease: EASE_SILK, delay: 0.3 }}
           className="lg:sticky lg:top-[calc(var(--header-h)+24px)] lg:self-start"
         >
-          <p className="font-grotesk text-micro uppercase text-silver-500">{product.variant}</p>
+          {colors.length === 1 && <p className="font-grotesk text-micro uppercase text-silver-500">{product.variant}</p>}
           <h1 className="mt-2 font-sync text-2xl font-bold uppercase leading-[0.95] md:text-5xl">{product.name}</h1>
+
+          {colors.length > 1 && (
+            <div className="mt-6">
+              <ColorPicker colors={colors} current={product} onPick={pickColor} size="lg" />
+            </div>
+          )}
 
           {product.fixedPrice ? (
             <div className="mt-6">

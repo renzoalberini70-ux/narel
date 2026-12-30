@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { isNew, type Category, type PromoId } from '@/lib/catalog';
 import { useStore } from '@/lib/store-context';
 import { Reveal } from '@/components/ui/Reveal';
+import { onePerModel } from '@/lib/models';
 import { ProductCard } from './ProductCard';
 
 type Filter = Category | 'all' | 'new' | `promo:${PromoId}`;
@@ -14,7 +15,9 @@ export const FILTER_EVENT = 'narel:filter';
 
 export function Catalog() {
   const [filter, setFilter] = useState<Filter>('all');
-  const { gridProducts: PRODUCTS, categories, promos, settings, wa } = useStore();
+  const { gridProducts, categories, promos, settings, wa } = useStore();
+  // una tarjeta por modelo: los colores se eligen adentro
+  const PRODUCTS = useMemo(() => onePerModel(gridProducts), [gridProducts]);
   const TRANSFER_DISCOUNT = settings.transferDiscount;
   const PROMOS = useMemo(() => promos.filter((p) => p.visible), [promos]);
 
