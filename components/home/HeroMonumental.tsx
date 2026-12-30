@@ -105,7 +105,7 @@ export function HeroMonumental() {
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-10">
           <Rise delay={0.45}>
             <p className="max-w-[460px] font-grotesk text-[15px] leading-relaxed text-silver-100 md:text-[18px] md:leading-[1.5]">
-              Baggies, hoodies y camperas con bordado y estampa propia. Desde Santa Fe a todo el país.
+              Baggys, hoodies y camperas con bordado y estampa propia. Desde Santa Fe a todo el país.
             </p>
           </Rise>
           <Rise delay={0.6}>

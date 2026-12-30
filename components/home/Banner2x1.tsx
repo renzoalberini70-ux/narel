@@ -101,7 +101,7 @@ export function Banner2x1() {
               >
                 <Image
                   src="/images/promo-2x1.jpg"
-                  alt="Dos baggies gris gastado con el texto 2X1 en cromo — abonando en efectivo o transferencia"
+                  alt="Dos baggys gris gastado con el texto 2X1 en cromo — abonando en efectivo o transferencia"
                   fill
                   priority
                   sizes="(min-width: 768px) 520px, 100vw"

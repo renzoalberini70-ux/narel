@@ -1,13 +1,15 @@
 import type { Product } from './catalog';
 
 /**
- * Modelos con varios colores (boxys): en la base cada color es un producto con su stock,
- * y la tienda los junta en una sola ficha. Dos boxys son el mismo modelo si tienen el mismo nombre.
+ * Modelos con varios colores (boxys y slim fit): en la base cada color es un producto con su stock,
+ * y la tienda los junta en una sola ficha. Dos prendas son el mismo modelo si tienen el mismo nombre y categoría.
  */
 export const isBoxy = (name: string) => /\bboxys?\b/i.test(name);
+/** Prendas que juntan sus colores en una sola ficha. */
+const joinsColors = (name: string) => isBoxy(name) || /\bslim\s*fit\b/i.test(name);
 
 const modelKey = (p: Product) =>
-  isBoxy(p.name) ? `${p.category}|${p.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()}` : p.id;
+  joinsColors(p.name) ? `${p.category}|${p.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()}` : p.id;
 
 /** Todos los colores del modelo, siempre en el mismo orden. Solo él mismo si no tiene otros. */
 export function modelColors(product: Product, products: Product[]): Product[] {

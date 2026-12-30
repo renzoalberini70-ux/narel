@@ -227,7 +227,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
         <Field label="Nombre" className="md:col-span-2">
           <input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ej: Buzo Oversize Bordado" className={inputCls} />
         </Field>
-        <Field label="Color / variante" hint="Se muestra debajo del nombre. Para otro color, usá Duplicar.">
+        <Field label="Color / variante" hint="Un solo color por producto. Para otro color usá Duplicar y dejá el mismo nombre: en boxys y slim fit la tienda los junta en una sola ficha, cada color con su stock.">
           <input value={f.variant} onChange={(e) => set({ variant: e.target.value })} placeholder="Ej: Negro · bordado plata" className={inputCls} />
         </Field>
         <Field label="Código / SKU (opcional)">

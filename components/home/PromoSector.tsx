@@ -52,10 +52,10 @@ export function PromoSector() {
         {/* cinta de condición — imposible no verla */}
         <PaymentRibbon />
 
-        {/* grilla de promos */}
+        {/* grilla de promos: con dos combos van iguales, uno al lado del otro (partido al medio, el precio no entraba) */}
         {/* la segunda fila solo existe con 3 combos o más: con 2 quedaba reservada y vacía */}
         <div className={`mt-10 grid gap-4 md:gap-5 ${rest.length > 0 ? 'md:grid-cols-2' : ''} ${rest.length > 1 ? 'md:grid-rows-2' : ''}`}>
-          <PromoCard promo={main} index={0} total={PROMOS.length} featured className={rest.length > 1 ? 'md:row-span-2' : ''} />
+          <PromoCard promo={main} index={0} total={PROMOS.length} featured={rest.length !== 1} className={rest.length > 1 ? 'md:row-span-2' : ''} />
           {rest.map((p, i) => (
             <PromoCard key={p.id} promo={p} index={i + 1} total={PROMOS.length} />
           ))}
@@ -180,7 +180,7 @@ function PromoShots({ shots, delay, onCombo }: { shots: Shot[]; delay: number; o
           <Link key={src} href={`/producto/${product.slug}`} tabIndex={on ? undefined : -1} aria-hidden={!on} className={className}>
             {photo}
             <span className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-pill bg-void/90 px-4 py-2.5 font-grotesk text-micro uppercase text-bone md:inset-x-5 md:bottom-4">
-              <span className="truncate">{product.name} · {product.variant}</span>
+              <span className="truncate">{[product.name, product.variant].filter(Boolean).join(' · ')}</span>
               <span className="shrink-0 font-bold">Ver ficha →</span>
             </span>
           </Link>

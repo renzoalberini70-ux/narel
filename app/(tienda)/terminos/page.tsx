@@ -21,7 +21,7 @@ export default async function TerminosPage() {
 
       <LegalSection title="Precios">
         <p>
-          Todos los precios están en pesos argentinos y son precios finales. Abonando por transferencia o en efectivo tenés un {pct}% de descuento, salvo en las prendas en promo (como las boxys), que ya tienen su precio promocional y no
+          Todos los precios están en pesos argentinos y son precios finales. Abonando por transferencia o en efectivo tenés un {pct}% de descuento, salvo en las prendas en promo (como las boxys o las bermudas del 2x1), que ya tienen su precio promocional y no
           suman ese descuento. El precio promocional de esas prendas y de los combos del Sector 2x1 aplica sólo con esos medios de pago: con tarjeta o Mercado
           Pago rige el precio de lista, que se muestra antes de confirmar el pedido.
         </p>

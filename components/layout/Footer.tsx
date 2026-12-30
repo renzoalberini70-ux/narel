@@ -23,7 +23,7 @@ export async function Footer() {
       <div className="mx-auto flex max-w-[1400px] flex-col items-center px-4 py-16 text-center md:px-8">
         <div className="flex flex-col items-center">
           <p className="mx-auto max-w-sm font-grotesk text-sm text-silver-400">
-            Urban clothing. Baggies, hoodies y camperas con bordado y estampa propia.
+            Urban clothing. Baggys, hoodies y camperas con bordado y estampa propia.
           </p>
           <a
             href={waLink('¡Hola Narel! Quería hacer una consulta.', settings.whatsappNumber)}

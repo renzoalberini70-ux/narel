@@ -130,9 +130,9 @@ export type Promo = {
 // Combos estrella — SOLO efectivo / transferencia
 /** Valores iniciales: después se editan desde el panel (Secciones → Sector 2x1). */
 export const SEED_PROMOS: Promo[] = [
-  { id: 'baggies', qty: 2, title: 'Baggies', kicker: 'Denim oversize · bordado', total: 58000, image: '/images/baggy-savaige-back.jpg', imagePosition: '50% 60%' },
+  { id: 'baggies', qty: 2, title: 'Baggys', kicker: 'Denim oversize · bordado', total: 58000, image: '/images/baggy-savaige-back.jpg', imagePosition: '50% 60%' },
   // TODO: reemplazar por foto real de bermudas
-  { id: 'bermudas', qty: 2, title: 'Bermudas Baggies', kicker: 'Corte ancho · tiro bajo', total: 40000, image: '/images/baggy-jaque-mate-duo.jpg', imagePosition: '50% 78%' },
+  { id: 'bermudas', qty: 2, title: 'Bermudas', kicker: 'Corte ancho · tiro bajo', total: 40000, image: '/images/baggy-jaque-mate-duo.jpg', imagePosition: '50% 78%' },
   // TODO: reemplazar por foto real de remeras boxy
   { id: 'boxys', qty: 2, title: 'Boxys', kicker: 'Remeras boxy fit · algodón pesado', total: 26000, image: '/images/zip-sx-store-2.jpg', imagePosition: '50% 30%' },
 ];
