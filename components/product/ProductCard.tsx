@@ -109,7 +109,7 @@ export function ProductCard({ product, index = 0, discount: discountProp }: { pr
           </span>
         </div>
         {perInstallment && (
-          <p className="mt-0.5 text-right font-grotesk text-[9px] text-silver-500 md:text-[11px]">
+          <p className="mt-0.5 text-right font-grotesk text-[9px] text-red-500 md:text-[11px]">
             {product.installments} cuotas s/ interés de {formatARS(perInstallment)}
           </p>
         )}

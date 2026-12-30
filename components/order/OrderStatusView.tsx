@@ -9,6 +9,7 @@ import { formatARS } from '@/lib/catalog';
 import { priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { createClient } from '@/lib/supabase/client';
+import { isBoxy, StockWarning } from '@/components/ui/StockWarning';
 import { EASE_SILK } from '@/lib/motion';
 import type { OrderStatus, PaymentMethodId } from '@/lib/store-types';
 
@@ -76,6 +77,8 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
       </h1>
 
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE_SILK }} className="mt-10 space-y-6">
+        {(waiting || o.status === 'pagado') && o.items.some((i) => isBoxy(i.name)) && <StockWarning />}
+
         {/* ── estado / próximo paso ── */}
         {o.status === 'cancelado' ? (
           <Panel>

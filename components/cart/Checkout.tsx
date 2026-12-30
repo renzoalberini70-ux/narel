@@ -7,6 +7,7 @@ import { discountLabel, formatARS } from '@/lib/catalog';
 import { charge, isCashMethod, methodPct, priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { fetchQuote, isValidCp, normalizeCp, savedCp } from '@/lib/shipping-quote';
+import { isBoxy, StockWarning } from '@/components/ui/StockWarning';
 import type { PaymentMethodId, ShippingQuote } from '@/lib/store-types';
 
 /**
@@ -247,6 +248,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
         </Group>
 
         <Group title="¿Cómo pagás?">
+          {lines.some((l) => isBoxy(l.product.name)) && <StockWarning />}
           <div className="grid gap-2">
             {PAYS.map((p) => {
               // todos los medios quedan disponibles: sin credenciales de Mercado Pago el pedido se registra igual

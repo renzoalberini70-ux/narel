@@ -198,8 +198,8 @@ export function ProductDetail({ product }: { product: Product }) {
             {product.compareAt && <s className="font-grotesk text-lg tabular-nums text-silver-600">{formatARS(product.compareAt)}</s>}
           </div>
           {perInstallment && (
-            <p className="mt-1 font-grotesk text-sm text-silver-400">
-              {product.installments} cuotas sin interés de <strong className="text-bone">{formatARS(perInstallment)}</strong>
+            <p className="mt-1 font-grotesk text-sm text-red-500">
+              {product.installments} cuotas sin interés de <strong>{formatARS(perInstallment)}</strong>
             </p>
           )}
 

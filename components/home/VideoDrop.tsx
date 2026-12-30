@@ -92,7 +92,7 @@ export function VideoDrop() {
             <div>
               <p className="font-grotesk text-micro uppercase text-silver-500">Lista / tarjeta</p>
               <p className="font-grotesk text-lg tabular-nums md:text-2xl">{formatARS(p.price)}</p>
-              {per && <p className="font-grotesk text-[11px] text-silver-500">{p.installments} cuotas s/ interés de {formatARS(per)}</p>}
+              {per && <p className="font-grotesk text-[11px] text-red-500">{p.installments} cuotas s/ interés de {formatARS(per)}</p>}
             </div>
             <div className="relative overflow-hidden rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2 text-void md:px-4 md:py-3 shadow-chrome-inset animate-chrome-pan">
               <span aria-hidden className="pointer-events-none absolute inset-0 animate-sweep bg-sheen opacity-50" />
