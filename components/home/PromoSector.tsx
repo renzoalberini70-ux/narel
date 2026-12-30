@@ -193,6 +193,46 @@ function PromoShots({ shots, delay, onCombo }: { shots: Shot[]; delay: number; o
   );
 }
 
+/** Miniaturas de las prendas del combo (desde tablet, donde sobra lugar): cada una lleva a su ficha. */
+function ComboThumbs({ promo, onCombo }: { promo: Promo; onCombo: () => void }) {
+  const { products } = useStore();
+  const items = products.filter((p) => p.promoId === promo.id && !p.soldOut);
+  if (items.length < 3) return null;
+  const shown = items.slice(0, items.length > 6 ? 5 : 6);
+  const more = items.length - shown.length;
+
+  return (
+    <div className="relative z-30 hidden md:block">
+      <p className="mb-3 font-grotesk text-micro uppercase text-silver-400">Elegí tus {promo.qty} entre {items.length} modelos</p>
+      <ul className="grid grid-cols-6 gap-2">
+        {shown.map((p) => (
+          <li key={p.id}>
+            <Link
+              href={`/producto/${p.slug}`}
+              aria-label={`${p.name} ${p.variant}`}
+              className="relative block aspect-square overflow-hidden rounded-media bg-white transition-transform duration-300 ease-silk hover:-translate-y-1"
+            >
+              <Image src={p.images[0]} alt="" fill sizes="160px" className="object-cover" />
+            </Link>
+          </li>
+        ))}
+        {more > 0 && (
+          <li>
+            <button
+              type="button"
+              onClick={onCombo}
+              aria-label={`Ver ${more} modelos más`}
+              className="flex aspect-square w-full items-center justify-center rounded-media border border-silver-700 font-sync text-sm font-bold text-bone transition-colors hover:border-bone"
+            >
+              +{more}
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
 function PromoCard({
   promo,
   index,
@@ -272,10 +312,13 @@ function PromoCard({
           <div className="md:order-2">
             <PromoShots shots={shots} delay={index * 900} onCombo={showCombo} />
           </div>
-          <button type="button" onClick={showCombo} className="group flex flex-col justify-between gap-5 p-5 text-left md:gap-8 md:p-8">
+          <div className="group relative flex flex-col justify-between gap-5 p-5 md:gap-6 md:p-8">
+            {/* todo el panel lleva a las prendas del combo; las miniaturas quedan por encima */}
+            <button type="button" onClick={showCombo} aria-label={`Armar combo: ${promo.qty} ${promo.title}`} className="absolute inset-0 z-20" />
             {top}
+            <ComboThumbs promo={promo} onCombo={showCombo} />
             {bottom}
-          </button>
+          </div>
         </div>
       ) : (
       <Tilt max={featured ? 5 : 7} className="h-full">
