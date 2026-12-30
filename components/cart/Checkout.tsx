@@ -51,6 +51,19 @@ export function newOrderCode() {
   return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 }
 
+/**
+ * Manda el pedido y reintenta si el servidor no respondió. Es seguro: el pedido lleva su código,
+ * y con el mismo código la base devuelve el que ya existe en vez de crear otro.
+ */
+async function postOrder(init: RequestInit) {
+  for (let i = 0; ; i++) {
+    const res = await fetch('/api/pedidos', init).catch(() => null);
+    if (res && res.status < 500) return res;
+    if (i === 3) throw new Error('No pudimos registrar el pedido. Probá de nuevo en un momento.');
+    await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+  }
+}
+
 export function Checkout({ code, onBack, onDone }: { code: string; onBack: () => void; onDone: (next: string, external: boolean) => void }) {
   const { lines, quote: cart, clear } = useCart();
   const hasPromo = cart.applied.length > 0 || cart.fixedList > 0;
@@ -150,7 +163,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
 
     setSending(true);
     try {
-      const res = await fetch('/api/pedidos', {
+      const res = await postOrder({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -14,4 +14,6 @@ export default defineCloudflareConfig({
   incrementalCache,
   tagCache: d1NextTagCache,
   queue: doQueue,
+  // las páginas ya generadas salen directo de la caché, sin levantar Next: usa muchísimo menos procesador por visita
+  enableCacheInterception: true,
 });

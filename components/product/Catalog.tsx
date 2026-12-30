@@ -35,11 +35,16 @@ export function Catalog() {
   }, []);
 
   const items = useMemo(() => {
-    if (filter === 'all') return PRODUCTS;
+    // Todo: agrupado por sección, en el orden de las categorías (dentro de cada una, lo más nuevo primero)
+    if (filter === 'all') {
+      const at = new Map(categories.map((c, i) => [c.id, i]));
+      const pos = (c: string) => at.get(c) ?? categories.length;
+      return [...PRODUCTS].sort((a, b) => pos(a.category) - pos(b.category));
+    }
     if (filter === 'new') return PRODUCTS.filter((p) => isNew(p, Date.now(), settings.newDays));
     if (filter.startsWith('promo:')) return PRODUCTS.filter((p) => p.promoId === filter.slice(6));
     return PRODUCTS.filter((p) => p.category === filter);
-  }, [filter, PRODUCTS, settings.newDays]);
+  }, [filter, PRODUCTS, categories, settings.newDays]);
 
   // agrega el filtro de combo dinámicamente si vino desde bermudas/boxys
   const filters = FILTERS.some((f) => f.id === filter)

@@ -4,7 +4,7 @@ import { createPaymentLink } from '@/lib/payments/gateway';
 
 /** "Pagar ahora" desde /pedido/<código>: rearma el link de pago de Mercado Pago (reintento, pago rechazado, cupón vencido). */
 export async function POST(req: Request) {
-  if (!rateLimit('pago-link', 20, 60 * 60 * 1000)) return NextResponse.json({ error: 'Demasiados intentos, probá en un rato' }, { status: 429 });
+  if (!rateLimit('pago-link', 60, 60 * 60 * 1000)) return NextResponse.json({ error: 'Demasiados intentos, probá en un rato' }, { status: 429 });
   const body = await req.json().catch(() => ({}));
   const code = String(body?.code ?? '').toUpperCase();
   if (!/^[A-Z2-9]{8}$/.test(code)) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });

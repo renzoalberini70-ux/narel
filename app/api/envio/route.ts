@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   const cp = (new URL(req.url).searchParams.get('cp') ?? '').trim().toUpperCase();
   if (!/^[A-Z]?\s*\d{4}\s*([A-Z]{3})?$/.test(cp)) return NextResponse.json({ ok: false, error: 'Ingresá los 4 números de tu código postal' }, { status: 400 });
-  if (!rateLimit('envio', 60, 10 * 60 * 1000)) return NextResponse.json({ ok: false, error: 'Demasiadas consultas, probá en un rato' }, { status: 429 });
+  if (!rateLimit('envio', 600, 10 * 60 * 1000)) return NextResponse.json({ ok: false, error: 'Demasiadas consultas, probá en un rato' }, { status: 429 });
 
   const { data, error } = await publicClient().rpc('shipping_quote', { p_zip: cp });
   if (error) return NextResponse.json({ ok: false, error: 'No pudimos calcular el envío, probá de nuevo' }, { status: 500 });

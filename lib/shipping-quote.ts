@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { ShippingQuote } from '@/lib/store-types';
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/lib/supabase/env';
 
 /** Código postal recordado entre el producto, el carrito y el checkout (solo en este navegador). */
 const CP_KEY = 'narel-cp';
@@ -19,14 +20,42 @@ export function savedCp() {
   }
 }
 
-/** Consulta /api/envio. Mismo cálculo que hace la base al cobrar. */
+const NO_ANSWER = 'No pudimos calcular el envío, probá de nuevo';
+
+/** Le pregunta directo a la base (shipping_quote, pública). null = no respondió. */
+async function quoteFromDb(zip: string): Promise<ShippingQuote | null> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/shipping_quote`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_zip: zip }),
+      signal: AbortSignal.timeout(8000),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Respaldo por el servidor de la tienda. */
+async function quoteFromSite(zip: string): Promise<ShippingQuote | null> {
+  try {
+    const res = await fetch(`/api/envio?cp=${encodeURIComponent(zip)}`, { signal: AbortSignal.timeout(8000) });
+    const data = await res.json();
+    return data.ok || res.status === 404 ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cotiza el envío: mismo cálculo que hace la base al cobrar. Si falla un camino, prueba el otro. */
 export async function fetchQuote(cp: string): Promise<Extract<ShippingQuote, { ok: true }>> {
   const key = normalizeCp(cp);
   const hit = memo.get(key);
   if (hit) return hit;
-  const res = await fetch(`/api/envio?cp=${encodeURIComponent(key)}`);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok) throw new Error(data.error || 'No pudimos calcular el envío, probá de nuevo');
+  const data = (await quoteFromDb(key)) ?? (await quoteFromSite(key)) ?? (await quoteFromDb(key));
+  if (!data) throw new Error(NO_ANSWER);
+  if (!data.ok) throw new Error('No encontramos ese código postal. Revisalo e intentá de nuevo.');
   memo.set(key, data);
   try {
     localStorage.setItem(CP_KEY, key);

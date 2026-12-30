@@ -13,7 +13,7 @@ import { createPaymentLink, isGatewayMethod, onlinePaymentsReady } from '@/lib/p
  * (o cuando el local confirma la transferencia en el panel).
  */
 export async function POST(req: Request) {
-  if (!rateLimit('pedido-web', 15, 60 * 60 * 1000)) return NextResponse.json({ error: 'Demasiados pedidos, probá en un rato' }, { status: 429 });
+  if (!rateLimit('pedido-web', 60, 60 * 60 * 1000)) return NextResponse.json({ error: 'Demasiados pedidos, probá en un rato' }, { status: 429 });
 
   let body: { code?: unknown; items?: unknown; customer?: unknown };
   try {
