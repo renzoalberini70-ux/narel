@@ -1,15 +1,16 @@
 import { Sidebar } from '@/components/panel/Sidebar';
 import { requireAdmin } from '@/lib/admin/session';
 import { readDb } from '@/lib/db';
+import { needsAttention } from '@/lib/store-types';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { isSuper, user } = await requireAdmin();
   const db = await readDb();
-  // pedidos para atender: pagados para preparar + pedidos de la web esperando que el local responda
+  // pedidos para atender: pagados para preparar + transferencias para confirmar
   const counts = {
-    orders: db.orders.filter((o) => o.status === 'pagado' || (o.status === 'esperando_pago' && o.origin === 'web')).length,
+    orders: db.orders.filter(needsAttention).length,
     returns: db.returns.filter((r) => r.status === 'pendiente').length,
   };
   return (

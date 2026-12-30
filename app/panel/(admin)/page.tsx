@@ -2,9 +2,10 @@
 import Link from 'next/link';
 import { readDb, isPublished } from '@/lib/db';
 import { requireAdmin } from '@/lib/admin/session';
-import { ORDER_STATUS_LABEL, PAYMENT_LABEL, sellableStock, stockKey, totalStock } from '@/lib/store-types';
+import { ORDER_STATUS_LABEL, PAYMENT_LABEL, receiptToReview, sellableStock, stockKey, totalStock } from '@/lib/store-types';
 import { Card, Empty, PageHeader, Pill, SectionTitle, StatCard, btn } from '@/components/panel/ui';
 import { fmtDateTime, itemsSummary, money } from '@/components/panel/format';
+import { AutoRefresh } from '@/components/panel/AutoRefresh';
 import { statusTone } from '@/components/panel/orders/status';
 
 export default async function ResumenPage() {
@@ -33,6 +34,7 @@ export default async function ResumenPage() {
   const monthUnits = monthOrders.reduce((a, o) => a + o.items.reduce((b, i) => b + i.qty, 0), 0);
   const toPrepare = orders.filter((o) => o.status === 'pagado');
   const waiting = orders.filter((o) => o.status === 'esperando_pago');
+  const toReview = orders.filter(receiptToReview);
   const pendingReturns = returns.filter((r) => r.status === 'pendiente');
 
   // más vendidos (histórico de pedidos cobrados)
@@ -53,11 +55,21 @@ export default async function ResumenPage() {
         title="Resumen"
         actions={
           <>
+            <AutoRefresh />
             <Link href="/panel/pedidos/nuevo" className={btn.outline}>+ Cargar venta</Link>
             <Link href="/panel/productos/nuevo" className={btn.primary}>+ Cargar producto nuevo</Link>
           </>
         }
       />
+
+      {toReview.length > 0 && (
+        <Link href="/panel/pedidos?estado=atender" className="mb-6 flex flex-wrap items-center justify-between gap-3 border border-amber-400/30 bg-amber-400/10 px-5 py-4 hover:bg-amber-400/20">
+          <p className="font-grotesk text-[15px] text-amber-200">
+            <strong>{toReview.length} transferencia{toReview.length === 1 ? '' : 's'} para confirmar</strong> — el cliente ya subió el comprobante.
+          </p>
+          <span className={btn.small}>Revisar</span>
+        </Link>
+      )}
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard value={products.length} label="productos cargados" hint={`${published.length} visibles en la tienda`} />

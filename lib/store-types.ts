@@ -181,6 +181,8 @@ export type Order = {
   paidAt: string | null;
   /** Comprobante de transferencia que subió el cliente (link temporal, solo panel). */
   receiptUrl?: string;
+  /** El cliente subió el comprobante (aunque no se haya podido armar el link para verlo). */
+  hasReceipt?: boolean;
 };
 
 export type OrderPayment = {
@@ -375,3 +377,10 @@ export function setCandidates(products: DbProduct[], categories: CategoryDef[]):
 
 /** Nombre completo para Excel / carpetas de fotos: "Nombre - Variante". */
 export const fullName = (p: { name: string; variant: string }) => (p.variant ? `${p.name} - ${p.variant}` : p.name);
+
+/** Pedidos que el local tiene que atender: pagados para preparar y transferencias, que se confirman a mano. */
+export const needsAttention = (o: Pick<Order, 'status' | 'paymentMethod'>) =>
+  o.status === 'pagado' || (o.status === 'esperando_pago' && o.paymentMethod === 'transferencia');
+
+/** Transferencia con comprobante subido que falta confirmar. */
+export const receiptToReview = (o: Pick<Order, 'status' | 'hasReceipt'>) => o.status === 'esperando_pago' && !!o.hasReceipt;

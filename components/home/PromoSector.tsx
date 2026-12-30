@@ -69,7 +69,7 @@ export function PromoSector() {
 }
 
 function PaymentRibbon() {
-  const items = Array.from({ length: 8 }, () => 'Solo efectivo / transferencia');
+  const items = Array.from({ length: 8 }, () => 'Efectivo / transferencia: precio promocional');
   return (
     <div className="relative -rotate-1 overflow-hidden bg-chrome-x bg-chrome-wide py-3 text-void shadow-chrome-glow">
       <div className="flex w-max animate-marquee-fast">

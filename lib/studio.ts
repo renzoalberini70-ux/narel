@@ -18,7 +18,7 @@ export const PIERCING_PRICE = 'Piercing: $25.000 la perforación + aro';
 export const PIERCING_PRICE_NOTE = 'Incluye solo la colocación y la joyería. El líquido de cuidado se cobra aparte.';
 
 /** Precio del corte de pelo (lo confirmó el local, dic 2026). */
-export const BARBER_PRICE = 'Corte de pelo: $15.000';
+export const BARBER_PRICE = 'Corte de pelo: desde $9.000 hasta $15.000';
 
 export type StudioSection = 'estudio' | 'barberia';
 export const STUDIO_SECTIONS: StudioSection[] = ['estudio', 'barberia'];

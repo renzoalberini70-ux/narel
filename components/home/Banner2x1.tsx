@@ -134,7 +134,7 @@ export function Banner2x1() {
           <motion.div data-touch-static style={{ y: copyY, opacity: fade }} className="relative pb-6 md:pb-0">
             <Line delay={0.7}>
               <p className="font-grotesk text-micro uppercase text-silver-300">
-                Sector 2x1 — solo efectivo / transferencia
+                Sector 2x1 — efectivo / transferencia: precio promocional
               </p>
             </Line>
 

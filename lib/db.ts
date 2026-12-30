@@ -317,7 +317,7 @@ export async function readDb(): Promise<Db> {
   return {
     version: 1,
     ...catalog,
-    orders: orderRows.map((o) => ({ ...toOrder(o), ...(signed.has(o.receipt_path) ? { receiptUrl: signed.get(o.receipt_path) } : {}) })),
+    orders: orderRows.map((o) => ({ ...toOrder(o), hasReceipt: !!o.receipt_path, ...(signed.has(o.receipt_path) ? { receiptUrl: signed.get(o.receipt_path) } : {}) })),
     returns: must<Row[]>(returns as never, 'los arrepentimientos').map(toReturn),
   };
 }

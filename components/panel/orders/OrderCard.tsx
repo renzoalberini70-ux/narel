@@ -13,6 +13,7 @@ import {
   type Order,
   type OrderStatus,
   type PaymentMethodId,
+  receiptToReview,
 } from '@/lib/store-types';
 import { deleteOrder, saveOrderNote, setOrderPayment, setOrderStatus } from '@/app/panel/actions';
 import { SITE_URL } from '@/lib/hosts';
@@ -71,6 +72,7 @@ export function OrderCard({ order: o, settings }: Props) {
         <span className="font-mono text-[15px] font-medium">{o.code}</span>
         <Pill tone={statusTone(o.status)}>{ORDER_STATUS_LABEL[o.status]}</Pill>
         <Pill>{PAYMENT_LABEL[o.paymentMethod]}</Pill>
+        {receiptToReview(o) && <Pill tone="red">Comprobante para revisar</Pill>}
         <Pill tone={o.origin === 'web' ? 'dark' : 'neutral'}>{ORIGIN_LABEL[o.origin]}</Pill>
         <span className="font-mono text-[12px] text-dim">{fmtDateTime(o.createdAt)}</span>
         <span className="ml-auto font-display text-2xl tabular-nums md:text-3xl">{money(o.total)}</span>
@@ -170,7 +172,7 @@ export function OrderCard({ order: o, settings }: Props) {
                 ))}
               </select>
             ) : null}
-            <button disabled={pending} onClick={() => go('pagado', 'Marcado como pagado · stock descontado')} className={btn.outline}>Marcar pagado</button>
+            <button disabled={pending} onClick={() => go('pagado', 'Marcado como pagado · stock descontado')} className={receiptToReview(o) ? btn.primary : btn.outline}>Marcar pagado</button>
           </>
         )}
 
@@ -264,7 +266,7 @@ export function OrderCard({ order: o, settings }: Props) {
 
 /** Cobro del pedido: pagos de Mercado Pago y comprobante de transferencia. */
 function PaymentInfo({ order: o }: { order: Order }) {
-  if (!o.payments.length && !o.receiptUrl) {
+  if (!o.payments.length && !o.receiptUrl && !o.hasReceipt) {
     if (o.origin !== 'web' || o.status !== 'esperando_pago') return null;
     return (
       <p className="mt-4 border-l-2 border-edge pl-4 font-grotesk text-[13px] text-dim">
@@ -277,6 +279,7 @@ function PaymentInfo({ order: o }: { order: Order }) {
   return (
     <div className="mt-4 space-y-2 border-l-2 border-edge pl-4 font-grotesk text-[14px]">
       <p className="font-semibold">Cobro</p>
+      {o.hasReceipt && !o.receiptUrl && <p className="text-dim">El cliente subió el comprobante, pero no se pudo abrir. Tocá “Actualizar”.</p>}
       {o.receiptUrl && (
         <p>
           <a href={o.receiptUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-fg/30 underline-offset-4 hover:decoration-fg">
