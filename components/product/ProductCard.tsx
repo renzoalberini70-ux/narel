@@ -112,6 +112,8 @@ export function ProductCard({ product: initial, index = 0, discount: discountPro
           </div>
         )}
 
+        {/* precio y botón van al pie: así coinciden en toda la fila, aunque una tarjeta tenga colores o un nombre largo */}
+        <div className="mt-auto">
         {product.fixedPrice ? (
           <div className="mt-3 md:mt-4">
             <FixedPrice product={product} />
@@ -152,6 +154,7 @@ export function ProductCard({ product: initial, index = 0, discount: discountPro
         </div>
         </>
         )}
+        </div>
 
         {/* CTA */}
         {isSet ? (
