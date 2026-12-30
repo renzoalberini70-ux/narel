@@ -16,7 +16,7 @@ import { HowToBuy } from './HowToBuy';
 const LINKS = [
   { label: 'Sector 2x1', target: 'sector-2x1' },
   { label: 'Drop', target: 'drop' },
-  { label: 'Conjunto', target: 'conjunto' },
+  { label: 'Prenda destacada', target: 'conjunto' },
   { label: 'Catálogo', target: 'catalogo' },
   { label: 'Lookbook', target: 'lookbook' },
 ];
