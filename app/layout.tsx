@@ -21,8 +21,16 @@ export const viewport: Viewport = { themeColor: '#000000' };
 /** Raíz común: fuentes y detección de equipos lentos. La tienda y el panel tienen su propio layout. */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-AR" className={`${brand.variable} ${sync.variable} ${grotesk.variable}`} suppressHydrationWarning>
+    <html lang="es-AR" translate="no" className={`notranslate ${brand.variable} ${sync.variable} ${grotesk.variable}`} suppressHydrationWarning>
       <head>
+        {/* el traductor del navegador reescribe los textos y rompe la página (React ya no encuentra sus nodos) */}
+        <meta name="google" content="notranslate" />
+        {/* por si igual se traduce, o una extensión toca la página: sacar un nodo que ya no está no corta todo */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var P=Node.prototype,r=P.removeChild,b=P.insertBefore;P.removeChild=function(c){return c.parentNode!==this?c:r.apply(this,arguments)};P.insertBefore=function(n,c){return c&&c.parentNode!==this?b.call(this,n,null):b.apply(this,arguments)}}catch(e){}`,
+          }}
+        />
         {/* detecta equipos de pocos recursos antes de pintar → activa el modo liviano */}
         <script
           dangerouslySetInnerHTML={{
