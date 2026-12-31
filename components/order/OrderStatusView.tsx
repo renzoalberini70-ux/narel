@@ -239,10 +239,10 @@ function Transfer({ order: o, onUploaded }: { order: WebOrder; onUploaded: () =>
     <Panel>
       {deposit ? (
         <>
-          <Kicker>Transferí la seña: {formatARS(amount)}</Kicker>
+          <Kicker>Transferí la seña ({formatARS(amount)}) o el total ({formatARS(o.total)})</Kicker>
           <p className="mt-2 font-grotesk text-sm font-bold text-red-500">{PICKUP_NOTICE}</p>
           <p className="mt-2 font-grotesk text-sm text-silver-300">
-            Hacé la transferencia de la seña y subí el comprobante acá abajo: apenas la vemos acreditada te lo confirmamos. Al retirar abonás el resto:{' '}
+            Transferí el monto que elijas y subí el comprobante acá abajo: apenas lo vemos acreditado te lo confirmamos. Si pagás el total, al retirar no abonás nada. Si solo señás, al retirar abonás el resto:{' '}
             <strong className="text-bone">{formatARS(o.total - amount)}</strong>.
           </p>
         </>

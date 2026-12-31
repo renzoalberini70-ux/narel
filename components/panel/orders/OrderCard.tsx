@@ -53,16 +53,16 @@ export function OrderCard({ order: o, settings }: Props) {
   const templates = [
     {
       label: 'Datos de pago',
-      text: `${hola} Gracias por tu compra de ${compra} en Narel. El total es ${money(o.total)}.${deposit ? ` Como retirás en el local, reservás con una seña del 20%: ${money(deposit)}, solo por transferencia. El resto (${money(rest)}) lo abonás al retirar.` : ''}${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}${
+      text: `${hola} Gracias por tu compra de ${compra} en Narel. El total es ${money(o.total)}.${deposit ? ` Como retirás en el local, reservás con una seña del 20%: ${money(deposit)}, solo por transferencia, y el resto (${money(rest)}) lo abonás al retirar. Si preferís, podés transferir el total.` : ''}${settings.transferInfo ? `\n\n${settings.transferInfo}` : ''}${
         o.origin === 'web' ? `\n\nPodés ver el pedido y subir el comprobante acá: ${origin}/pedido/${o.code}` : '\n\nCuando transfieras mandanos el comprobante por acá.'
       }`,
     },
     {
       label: 'Pago recibido',
-      text: `${hola} Recibimos ${deposit ? 'la seña' : 'el pago'} de tu compra de ${compra}. Ya lo estamos preparando 🙌`,
+      text: `${hola} Recibimos ${deposit ? 'tu transferencia' : 'el pago'} de tu compra de ${compra}. Ya lo estamos preparando 🙌`,
     },
     o.shipping.pickup
-      ? { label: 'Listo para retirar', text: `${hola} Tu compra de ${compra} ya está lista para retirar en el local.${deposit ? ` Al retirar abonás el resto: ${money(rest)}.` : ''}` }
+      ? { label: 'Listo para retirar', text: `${hola} Tu compra de ${compra} ya está lista para retirar en el local.${deposit ? ` Si solo señaste, al retirar abonás el resto: ${money(rest)}.` : ''}` }
       : {
           label: 'Aviso de despacho',
           text: `${hola} Tu pedido de NAREL (${compra}) ya salió por ${o.shipping.methodLabel || 'correo'} 📦${
@@ -157,8 +157,8 @@ export function OrderCard({ order: o, settings }: Props) {
             {o.extraDiscount > 0 && <Row label="Descuento manual" value={`− ${money(o.extraDiscount)}`} />}
             {!o.shipping.pickup && o.shipping.methodLabel && <Row label="Envío" value={o.shipping.cost ? money(o.shipping.cost) : isCourier(o.shipping.methodLabel) ? 'A coordinar' : 'Gratis'} />}
             <Row label="Total" value={money(o.total)} strong />
-            {deposit > 0 && <Row label="Seña por transferencia (20%)" value={money(deposit)} />}
-            {deposit > 0 && <Row label="Resto a cobrar al retirar" value={money(rest)} />}
+            {deposit > 0 && <Row label="Seña mínima (20%): ver en el comprobante si pagó el total" value={money(deposit)} />}
+            {deposit > 0 && <Row label="Resto a cobrar si solo señó" value={money(rest)} />}
           </dl>
         </div>
       </div>

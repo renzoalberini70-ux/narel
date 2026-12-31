@@ -242,7 +242,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
               </Choice>
             ))}
           </div>
-          {pickup && <RedNotice title={PICKUP_NOTICE}>El resto lo abonás al retirar la prenda. Con los demás medios se paga el total.</RedNotice>}
+          {pickup && <RedNotice title={PICKUP_NOTICE}>Si señás, el resto lo abonás al retirar. Con los demás medios se paga el total.</RedNotice>}
           {method && isCourier(method.label) && (
             <p className="mt-3 border border-silver-700 px-3 py-3 font-grotesk text-sm text-bone">
               El envío por cadete se coordina por WhatsApp: costo y horario.{' '}
@@ -321,8 +321,8 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
         </div>
         {deposit && (
           <div className="space-y-1">
-            <Row label="Seña por transferencia (20%)" value={formatARS(depositOf(preview.total))} accent />
-            <Row label="Resto al retirar" value={formatARS(preview.total - depositOf(preview.total))} />
+            <Row label="Seña mínima (20%) o el total" value={formatARS(depositOf(preview.total))} accent />
+            <Row label="Resto al retirar si señás" value={formatARS(preview.total - depositOf(preview.total))} />
           </div>
         )}
         {error && (
