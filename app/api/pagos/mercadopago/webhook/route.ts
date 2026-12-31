@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { STORE_TAG } from '@/lib/db';
 import { verifyWebhookSignature } from '@/lib/payments/mercadopago';
 import { syncPayment } from '@/lib/payments/gateway';
 
@@ -23,7 +24,10 @@ export async function POST(req: Request) {
 
   try {
     const status = await syncPayment(id);
-    if (status) revalidatePath('/panel', 'layout');
+    if (status) {
+      revalidatePath('/panel', 'layout');
+      revalidateTag(STORE_TAG); // el pago mueve stock: que la tienda no muestre disponible algo que se agotó
+    }
     return NextResponse.json({ ok: true, status });
   } catch (e) {
     console.error('[pagos] webhook', id, e);

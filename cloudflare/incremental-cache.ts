@@ -8,9 +8,12 @@
 // Cómo funciona ahora:
 //   1. Lectura: KV → si no está, la versión prerenderizada del build (static assets, no gasta KV).
 //      La "frescura" (lastModified) se toma del máximo entre la entrada y una marca en la Cache API.
-//   2. Escritura (cuando Next regenera algo vencido): antes de escribir se lee lo que hay y se compara el
-//      contenido (sin headers volátiles como date / request-id). Si no cambió, NO se escribe en KV:
-//      solo se renueva la marca de frescura en la Cache API (caches.default, gratis e ilimitada).
+//   2. Escritura (cuando Next regenera algo vencido). Las PÁGINAS se escriben siempre: la cola que las regenera
+//      anota cuándo lo hizo y no repite hasta ver una copia más nueva. La marca de la Cache API es por centro de
+//      datos y la cola corre en otro: sin escribir en KV, la página quedaba trabada con datos viejos hasta que
+//      alguien guardara algo en el panel.
+//      Los DATOS (unstable_cache / fetch) no pasan por la cola: se compara el contenido (sin headers volátiles
+//      como date / request-id) y, si no cambió, solo se renueva la marca de frescura (caches.default, gratis).
 //      Si cambió (por ejemplo, el dueño editó un producto), se escribe una sola vez, con vencimiento.
 //   3. Toda escritura en KV lleva expirationTtl (30 días): las claves de builds viejos se borran solas.
 //
@@ -109,7 +112,7 @@ const cache = {
   async set(key: string, value: Record<string, unknown>, cacheType = 'cache') {
     const k = kvKey(key, cacheType);
     const now = Date.now();
-    const current = await readEntry(key, cacheType);
+    const current = cacheType === 'cache' ? null : await readEntry(key, cacheType);
     if (current && fingerprint(current.value) === fingerprint(value)) {
       // mismo contenido: no se gasta una escritura de KV, solo se marca como recién regenerado
       await writeMark(k, now);
