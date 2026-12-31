@@ -603,6 +603,8 @@ export type OrderInput = {
   origin: OrderOrigin;
   status?: OrderStatus;
   paymentMethod: PaymentMethodId;
+  /** Solo cuenta para un pedido nuevo: los que ya existen conservan las suyas. */
+  rules: Order['priceRules'];
   customer: Order['customer'];
   shipping: { methodId: string; address: string; city: string; province: string; zip: string; cost: number; tracking: string };
   items: ItemInput[];

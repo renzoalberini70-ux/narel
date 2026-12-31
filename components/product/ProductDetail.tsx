@@ -234,7 +234,7 @@ export function ProductDetail({ product: initial }: { product: Product }) {
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="mb-2 inline-block rounded-pill bg-void px-2.5 py-1 font-sync text-[11px] font-bold uppercase text-bone">{discountLabel(discount)}</span>
-                <p className="font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia o efectivo</p>
+                <p className="font-grotesk text-[11px] font-bold uppercase tracking-[0.16em]">Pagando con transferencia, Mercado Pago o efectivo</p>
               </div>
               <span className="font-sync text-xl font-bold tabular-nums sm:text-2xl md:text-4xl">{formatARS(final)}</span>
             </div>
@@ -381,7 +381,7 @@ export function ProductDetail({ product: initial }: { product: Product }) {
             <div className="min-w-0 flex-1">
               <p className="truncate font-grotesk text-[11px] uppercase tracking-[0.08em] text-silver-400">{product.name}</p>
               <p className="font-sync text-base font-bold tabular-nums">
-                {formatARS(final)} <span className="font-grotesk text-[10px] font-normal text-silver-500">{product.fixedPrice ? 'promo' : 'transf.'}</span>
+                {formatARS(final)} <span className="font-grotesk text-[10px] font-normal text-silver-500">{product.fixedPrice ? 'promo' : 'transf. / MP'}</span>
               </p>
             </div>
             <motion.button

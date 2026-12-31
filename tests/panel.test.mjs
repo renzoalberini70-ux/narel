@@ -46,3 +46,41 @@ test('Mercado Pago: débito y crédito no se cruzan', () => {
   assert.ok(credito.includes('debit_card') && !credito.includes('credit_card'));
   assert.ok(!excludedTypes('tarjeta', false).includes('debit_card')); // pedidos viejos: igual que antes
 });
+
+const { createPreference } = loadTs('lib/payments/mercadopago.ts');
+/** Lo que se le manda a Mercado Pago para armar el link (sin llamar a su API). */
+async function preference(mode, legacy = false) {
+  const real = globalThis.fetch;
+  let sent;
+  globalThis.fetch = async (_url, init) => ((sent = JSON.parse(init.body)), Response.json({ id: '1', init_point: 'https://mp.test' }));
+  try {
+    await createPreference({ code: 'TESTAAAA', title: 'x', total: 47100, mode, combo: false, legacy, maxInstallments: 3, payer: { name: 'A B', email: '', phone: '', dni: '' }, siteUrl: 'https://narel.test' });
+  } finally {
+    globalThis.fetch = real;
+  }
+  return { total: sent.items[0].unit_price, cuotas: sent.payment_methods.installments, sin: sent.payment_methods.excluded_payment_types.map((t) => t.id) };
+}
+
+test('Mercado Pago: solo dinero en cuenta o transferencia, sin tarjetas ni cuotas', async () => {
+  const p = await preference('mercadopago');
+  assert.equal(p.total, 47100);
+  assert.equal(p.cuotas, 1);
+  // digital_currency = Cuotas sin Tarjeta
+  for (const t of ['credit_card', 'debit_card', 'prepaid_card', 'digital_currency', 'ticket', 'atm']) assert.ok(p.sin.includes(t), t);
+  assert.ok(!p.sin.includes('bank_transfer') && !p.sin.includes('account_money')); // account_money no se puede excluir
+});
+test('Mercado Pago: tarjetas, efectivo y pedidos viejos siguen como estaban', async () => {
+  assert.deepEqual(await preference('mercadopago', true), { total: 47100, cuotas: 3, sin: [] });
+  assert.equal((await preference('credito')).cuotas, 3);
+  assert.equal((await preference('debito')).cuotas, 1);
+  const efectivo = await preference('efectivo');
+  assert.ok(efectivo.cuotas === 1 && !efectivo.sin.includes('ticket') && efectivo.sin.includes('credit_card'));
+});
+
+test('seña: solo pedidos web viejos con retiro y transferencia', () => {
+  const { oldDepositOf } = loadTs('lib/deposit.ts');
+  const old = { origin: 'web', priceRules: 1, shipping: { pickup: true }, paymentMethod: 'transferencia', createdAt: '2026-12-31T12:00:00Z', total: 47100 };
+  assert.equal(oldDepositOf(old), 9420);
+  for (const x of [{ priceRules: 2 }, { origin: 'local' }, { shipping: { pickup: false } }, { paymentMethod: 'mercadopago' }, { createdAt: '2026-12-29T12:00:00Z' }])
+    assert.equal(oldDepositOf({ ...old, ...x }), 0, JSON.stringify(x));
+});

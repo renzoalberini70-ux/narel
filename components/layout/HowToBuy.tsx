@@ -15,7 +15,7 @@ export function HowToBuy({ delay = 0 }: { delay?: number }) {
     { title: 'Elegí la prenda', text: 'Tocala en el catálogo para ver las fotos, el precio y las medidas.' },
     { title: 'Elegí el talle', text: 'Tocá el talle y después "Agregar al carrito".' },
     { title: 'Abrí el carrito', text: 'Completá tus datos y elegí envío a domicilio o retiro en el local.' },
-    { title: 'Pagá', text: `Transferencia o efectivo en Pago Fácil / Rapipago${off}, o con tarjeta y Mercado Pago.${off && promo ? ' Las prendas en promo ya tienen su precio promocional.' : ''}` },
+    { title: 'Pagá', text: `Transferencia, Mercado Pago o efectivo en Pago Fácil / Rapipago${off}, o con tarjeta.${off && promo ? ' Las prendas en promo ya tienen su precio promocional.' : ''}` },
   ];
 
   return (

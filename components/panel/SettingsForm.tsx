@@ -24,7 +24,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
     <div className="max-w-4xl">
       <SectionTitle>Precios y promociones</SectionTitle>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Descuento transferencia / efectivo (%)" hint="Se aplica a todo el catálogo y a los pedidos.">
+        <Field label="Descuento transferencia / Mercado Pago / efectivo (%)" hint="Se aplica a todo el catálogo y a los pedidos.">
           <input type="number" min={0} max={90} value={Math.round(s.transferDiscount * 100)} onChange={(e) => set({ transferDiscount: (Number(e.target.value) || 0) / 100 })} className={inputCls} />
         </Field>
         <Field label="Cuotas sin interés (máximo)">

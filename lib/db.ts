@@ -183,6 +183,7 @@ function toOrder(o: Row): Order {
       qty: i.qty,
       unitPrice: num(i.unit_price),
     })),
+    priceRules: o.price_rules === 2 ? 2 : 1,
     discountPct: num(o.discount_pct),
     comboDiscount: num(o.combo_discount),
     fixedCharge: num(o.fixed_charge),

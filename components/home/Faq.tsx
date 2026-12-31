@@ -11,7 +11,6 @@ import {
   BARBER_WHATSAPP_DISPLAY,
   formatARS,
 } from '@/lib/catalog';
-import { PICKUP_NOTICE } from '@/lib/deposit';
 import { useStore } from '@/lib/store-context';
 import { PIERCING_PRICE, PIERCING_PRICE_NOTE } from '@/lib/studio';
 import { lockScroll } from '@/lib/scroll';
@@ -32,9 +31,9 @@ export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount 
   { group: 'Estudio', q: '¿La barbería atiende con turno?', a: `Sí. Pedí tu turno por WhatsApp al ${BARBER_WHATSAPP_DISPLAY} o por Instagram a ${BARBER_INSTAGRAM_HANDLE}. Estamos en el mismo local.` },
   { group: 'Envíos', q: '¿Cómo hacen los envíos?', a: `Enviamos a todo el país por Correo Argentino (a domicilio o a sucursal). Podés calcular el costo con tu código postal en cada producto o en el carrito. Envío gratis desde ${formatARS(freeShippingFrom)}.` },
   { group: 'Envíos', q: '¿Cuánto tarda en llegar?', a: 'En Santa Fe capital, de 24 a 48 hs. En el resto del país, entre 2 y 9 días hábiles según la zona. Al despachar te pasamos el código de seguimiento.' },
-  { group: 'Envíos', q: '¿Puedo retirar en el local?', a: `Sí, sin costo. Estamos en ${STORE_ADDRESS}, Santa Fe de la Vera Cruz. Elegí "Retiro en local" al comprar: ${PICKUP_NOTICE} Si solo señás, el resto lo pagás cuando venís a buscarla. Con los demás medios de pago abonás el total al comprar. Te avisamos cuándo está lista.` },
-  { group: 'Tienda', q: '¿Qué medios de pago aceptan?', a: `Pagás directo en la web: transferencia y efectivo en Pago Fácil o Rapipago con ${Math.round(transferDiscount * 100)}% OFF (las prendas en promo ya tienen su precio promocional y no suman ese descuento), Mercado Pago y todas las tarjetas de crédito (hasta ${maxInstallments} cuotas) y débito.` },
-  { group: 'Tienda', q: '¿Cómo funciona el Sector 2x1?', a: 'Son combos de dos prendas a precio cerrado (2 Baggys, 2 Bermudas o 2 Boxys). Podés mezclar modelos y talles dentro del mismo combo. El precio promocional es abonando en efectivo o transferencia; con otros medios de pago se toma el precio de lista, que ves antes de pagar.' },
+  { group: 'Envíos', q: '¿Puedo retirar en el local?', a: `Sí, sin costo. Estamos en ${STORE_ADDRESS}, Santa Fe de la Vera Cruz. Elegí "Retiro en local" al comprar y abonás el total en la web. Te avisamos cuándo está lista.` },
+  { group: 'Tienda', q: '¿Qué medios de pago aceptan?', a: `Pagás directo en la web: transferencia, Mercado Pago (dinero en cuenta o transferencia) y efectivo en Pago Fácil o Rapipago con ${Math.round(transferDiscount * 100)}% OFF (las prendas en promo ya tienen su precio promocional y no suman ese descuento), y todas las tarjetas de crédito (hasta ${maxInstallments} cuotas) y débito a precio de lista.` },
+  { group: 'Tienda', q: '¿Cómo funciona el Sector 2x1?', a: 'Son combos de dos prendas a precio cerrado (2 Baggys, 2 Bermudas o 2 Boxys). Podés mezclar modelos y talles dentro del mismo combo. El precio promocional es abonando en efectivo, transferencia o Mercado Pago; con tarjeta se toma el precio de lista, que ves antes de pagar.' },
   { group: 'Tienda', q: '¿Cómo sé qué talle elegir?', a: 'Nuestras prendas tienen calce oversize. Si dudás, escribinos por WhatsApp con tu altura y el talle que usás normalmente y te recomendamos.' },
   { group: 'Tienda', q: '¿Puedo cambiar una prenda?', a: 'Sí, hacemos cambios de talle. La prenda tiene que estar en excelentes condiciones: sin uso, sin lavar y con su etiqueta. Primero nos la enviás o la traés al local y, cuando la recibimos y la revisamos, te enviamos el talle nuevo. El envío del cambio lo paga el cliente. Coordinamos todo por WhatsApp.' },
   { group: 'Tienda', q: '¿Qué pasa si mi prenda tiene una falla?', a: 'Escribinos por WhatsApp con una foto de la falla. Podés elegir el cambio por otra prenda igual o la devolución del dinero, y en ese caso el envío corre por nuestra cuenta.' },

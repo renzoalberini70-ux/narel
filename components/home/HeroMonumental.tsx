@@ -62,7 +62,7 @@ export function HeroMonumental() {
 
   const facts = [
     'Urban clothing',
-    `${pct}% OFF por transferencia`,
+    `${pct}% OFF por transferencia o Mercado Pago`,
     'Envíos a todo el país',
     `${STORE_LOCATION.street} · ${STORE_LOCATION.city}`,
   ];

@@ -6,7 +6,7 @@
 //   SITE_URL       URL pública de la tienda (https://…). Mercado Pago vuelve ahí y manda los avisos.
 //
 // Medios: transferencia (datos bancarios + comprobante), y por Mercado Pago:
-// credito y debito (cada uno solo con sus tarjetas), mercadopago (todo) y efectivo (Pago Fácil / Rapipago).
+// credito y debito (cada uno solo con sus tarjetas), mercadopago (dinero en cuenta o transferencia) y efectivo (Pago Fácil / Rapipago).
 // ─────────────────────────────────────────────────────────────
 import { publicClient, getStorefront } from '@/lib/db';
 import type { PaymentMethodId } from '@/lib/store-types';
@@ -35,6 +35,8 @@ type GatewayOrder = {
   paymentMethod: PaymentMethodId;
   total: number;
   combo?: boolean;
+  /** Reglas de precio con que se hizo (ver lib/combos.ts). */
+  rules?: number;
   name: string;
   email: string;
   phone: string;
@@ -62,6 +64,7 @@ export async function createPaymentLink(code: string, req?: Request) {
     total: Number(o.total),
     mode: o.paymentMethod,
     combo: !!o.combo,
+    legacy: o.rules !== 2,
     maxInstallments: settings.maxInstallments,
     payer: { name: o.name, email: o.email, phone: o.phone, dni: o.dni },
     siteUrl: siteUrl(req),

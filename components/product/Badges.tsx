@@ -9,7 +9,7 @@ const TONE = {
   outline: 'border border-bone/80 bg-void/75 text-bone',
 } as const;
 
-/** Etiquetas: NUEVO (automático por fecha), conjunto, 2x1, % OFF transferencia. */
+/** Etiquetas: NUEVO (automático por fecha), conjunto, 2x1, % OFF transferencia / Mercado Pago. */
 export function Badges({ product, max = 3, compact = false, className = '' }: { product: Product; max?: number; compact?: boolean; className?: string }) {
   const { settings } = useStore();
   return (

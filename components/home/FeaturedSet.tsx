@@ -106,7 +106,7 @@ export function FeaturedSet() {
               <p className="font-grotesk text-lg tabular-nums md:text-2xl">{formatARS(set.price)}</p>
             </div>
             <div className="rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2 text-void md:px-4 md:py-3 shadow-chrome-inset animate-chrome-pan">
-              <p className="font-grotesk text-[10px] font-bold uppercase tracking-[0.16em]">Transferencia</p>
+              <p className="font-grotesk text-[10px] font-bold uppercase tracking-[0.16em]">Transferencia / Mercado Pago</p>
               <p className="font-sync text-xl font-bold tabular-nums md:text-3xl">{formatARS(transferPrice(set, settings.transferDiscount))}</p>
             </div>
           </div>

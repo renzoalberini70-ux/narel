@@ -55,6 +55,8 @@ export type PreferenceInput = {
   mode: 'credito' | 'debito' | 'tarjeta' | 'mercadopago' | 'efectivo';
   /** Pedido viejo ('tarjeta') con prendas en promo: se cobró a precio de crédito, así que no se ofrece débito. */
   combo: boolean;
+  /** Pedido viejo: 'mercadopago' se cobró a precio de lista, así que se paga con cualquier medio y en cuotas. */
+  legacy: boolean;
   maxInstallments: number;
   payer: { name: string; email: string; phone: string; dni: string };
   siteUrl: string;
@@ -62,15 +64,17 @@ export type PreferenceInput = {
 
 /**
  * Tipos de pago que NO se ofrecen. Crédito y débito tienen distinto precio: con uno no se puede pagar con el otro.
+ * 'mercadopago' lleva el precio de transferencia: solo dinero en cuenta o transferencia (ni tarjetas, ni cupones,
+ * ni Cuotas sin Tarjeta, que para Mercado Pago es 'digital_currency' / consumer_credits).
  * 'tarjeta' es de los pedidos viejos (crédito o débito).
  */
-export const excludedTypes = (mode: PreferenceInput['mode'], combo: boolean): string[] =>
+export const excludedTypes = (mode: PreferenceInput['mode'], combo: boolean, legacy = false): string[] =>
   ({
     credito: ['debit_card', 'ticket', 'atm', 'bank_transfer'],
     debito: ['credit_card', 'prepaid_card', 'ticket', 'atm', 'bank_transfer'],
     tarjeta: ['ticket', 'atm', 'bank_transfer', ...(combo ? ['debit_card', 'prepaid_card'] : [])],
     efectivo: ['credit_card', 'debit_card', 'prepaid_card', 'atm', 'bank_transfer'],
-    mercadopago: [],
+    mercadopago: legacy ? [] : ['credit_card', 'debit_card', 'prepaid_card', 'digital_currency', 'ticket', 'atm'],
   })[mode];
 
 /**
@@ -83,7 +87,8 @@ export async function createPreference(p: PreferenceInput) {
   const [first, ...rest] = p.payer.name.trim().split(/\s+/);
   const phone = p.payer.phone.replace(/\D/g, '');
 
-  const exclude = excludedTypes(p.mode, p.combo);
+  const exclude = excludedTypes(p.mode, p.combo, p.legacy);
+  const oneInstallment = p.mode === 'efectivo' || p.mode === 'debito' || (p.mode === 'mercadopago' && !p.legacy);
 
   const body = {
     items: [{ id: p.code, title: p.title.slice(0, 250), quantity: 1, unit_price: Math.round(p.total), currency_id: 'ARS' }],
@@ -102,7 +107,7 @@ export async function createPreference(p: PreferenceInput) {
     ...(https ? { auto_return: 'approved', notification_url: `${p.siteUrl}/api/pagos/mercadopago/webhook?source_news=webhooks` } : {}),
     payment_methods: {
       excluded_payment_types: exclude.map((id) => ({ id })),
-      installments: p.mode === 'efectivo' || p.mode === 'debito' ? 1 : Math.max(1, p.maxInstallments),
+      installments: oneInstallment ? 1 : Math.max(1, p.maxInstallments),
     },
     // el cupón de Pago Fácil / Rapipago vence a los 3 días
     ...(p.mode === 'efectivo' ? { date_of_expiration: new Date(Date.now() + 3 * 864e5).toISOString() } : {}),

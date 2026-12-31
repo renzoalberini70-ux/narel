@@ -4,12 +4,11 @@ import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCart } from '@/lib/cart';
 import { discountLabel, formatARS } from '@/lib/catalog';
-import { charge, isCashMethod, methodPct, priceKind } from '@/lib/combos';
+import { charge, isCashMethod, methodPct, PRICE_RULES, priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { fetchQuote, isValidCp, normalizeCp, savedCp } from '@/lib/shipping-quote';
-import { RedNotice, StockWarning } from '@/components/ui/StockWarning';
+import { StockWarning } from '@/components/ui/StockWarning';
 import { COURIER_PRICE_TEXT, isCourier } from '@/lib/courier';
-import { depositOf, hasDeposit, PICKUP_NOTICE } from '@/lib/deposit';
 import { isBoxy } from '@/lib/models';
 import type { PaymentMethodId, ShippingQuote } from '@/lib/store-types';
 
@@ -46,7 +45,7 @@ const PAY_INFO: Record<PayId, { title: string; text: string }> = {
   efectivo: { title: 'Efectivo · Pago Fácil / Rapipago', text: 'Te damos un cupón para pagar en cualquier sucursal' },
   credito: { title: 'Tarjeta de crédito', text: 'Visa, Mastercard, Amex, Naranja, Cabal y todas las demás' },
   debito: { title: 'Tarjeta de débito', text: 'Visa Débito, Maestro, Cabal Débito y todas las demás' },
-  mercadopago: { title: 'Mercado Pago', text: 'Dinero en cuenta, tarjetas guardadas o Cuotas sin tarjeta' },
+  mercadopago: { title: 'Mercado Pago', text: 'Dinero en cuenta o transferencia desde Mercado Pago' },
 };
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -135,9 +134,6 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
   );
   const method = methods.find((m) => m.id === f.methodId);
   const needsAddress = !!method && !method.pickup;
-  // retiro en el local: por transferencia se seña; con los demás medios se paga el total
-  const pickup = !!method?.pickup;
-  const deposit = !!f.paymentMethod && hasDeposit(pickup, f.paymentMethod);
   // si cambia el código postal y el envío elegido ya no llega, se deselecciona
   useEffect(() => {
     if (f.methodId && !methods.some((m) => m.id === f.methodId) && !quoting) setF((x) => ({ ...x, methodId: '' }));
@@ -182,6 +178,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
             email: f.email,
             dni: f.dni,
             paymentMethod: f.paymentMethod,
+            rules: PRICE_RULES, // con qué reglas se le mostró el precio
             shipping: { methodId: f.methodId, address: f.address, city: f.city, province: f.province, zip: normalizeCp(f.zip) },
             note: f.note,
           },
@@ -242,7 +239,6 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
               </Choice>
             ))}
           </div>
-          {pickup && <RedNotice title={PICKUP_NOTICE}>Si señás, el resto lo abonás al retirar. Con los demás medios se paga el total.</RedNotice>}
           {method && isCourier(method.label) && (
             <p className="mt-3 border border-silver-700 px-3 py-3 font-grotesk text-sm text-bone">
               El envío por cadete se coordina por WhatsApp: costo y horario.{' '}
@@ -282,7 +278,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
                         ? isCashMethod(p) ? 'Precio promocional' : 'Precio de lista'
                         : isCashMethod(p)
                           ? discountLabel(settings.transferDiscount)
-                          : p !== 'debito' && settings.maxInstallments > 1
+                          : p === 'credito' && settings.maxInstallments > 1
                             ? `Hasta ${settings.maxInstallments} cuotas`
                             : 'Precio de lista'}
                     </span>
@@ -293,7 +289,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
           </div>
           {listPrice && (
             <p role="status" className="border border-silver-700 bg-graphite px-3 py-2.5 font-grotesk text-xs leading-relaxed text-silver-200">
-              El precio promocional es solo para efectivo o transferencia. Con {f.paymentMethod === 'mercadopago' ? 'Mercado Pago' : 'tarjeta'} se aplica el precio de lista:{' '}
+              El precio promocional es solo para efectivo, transferencia o Mercado Pago. Con tarjeta se aplica el precio de lista:{' '}
               <strong className="tabular-nums text-bone">{formatARS(preview.promo)}</strong>
             </p>
           )}
@@ -319,12 +315,6 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
           <span className="font-grotesk text-label font-bold uppercase">Total</span>
           <span className="text-chrome font-sync text-xl font-bold tabular-nums">{formatARS(preview.total)}</span>
         </div>
-        {deposit && (
-          <div className="space-y-1">
-            <Row label="Seña mínima (20%) o el total" value={formatARS(depositOf(preview.total))} accent />
-            <Row label="Resto al retirar si señás" value={formatARS(preview.total - depositOf(preview.total))} />
-          </div>
-        )}
         {error && (
           <motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="border border-red-400/40 bg-red-500/10 px-3 py-2 font-grotesk text-xs text-red-200">
             {error}
@@ -425,9 +415,9 @@ function Choice({
   );
 }
 
-function Row({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className={`flex justify-between gap-3 font-grotesk text-sm ${accent ? 'font-bold text-red-500' : 'text-silver-300'}`}>
+    <div className="flex justify-between gap-3 font-grotesk text-sm text-silver-300">
       <span className="uppercase tracking-[0.1em]">{label}</span>
       <span className="tabular-nums">{value}</span>
     </div>

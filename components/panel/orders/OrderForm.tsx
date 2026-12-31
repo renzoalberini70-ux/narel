@@ -20,7 +20,7 @@ import {
 import { createOrder, updateOrder, type OrderInput } from '@/app/panel/actions';
 import { useAction, useUnsavedWarning } from '../client';
 import { Field, SectionTitle, btn, cls, inputCls } from '../ui';
-import { cardPrices, charge, methodPct, priceKind, quoteLines } from '@/lib/combos';
+import { cardPrices, charge, methodPct, PRICE_RULES, priceKind, quoteLines } from '@/lib/combos';
 import { money } from '../format';
 
 export type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'price' | 'sizeGroups' | 'stock' | 'category' | 'promoId'> & { image?: string };
@@ -81,8 +81,10 @@ export function OrderForm({ promos, promosOn, products, shippingMethods, transfe
         return { key: lineKey(), productId: i.productId, sizes: p ? sizesFromText(p, i.size) : {}, qty: i.qty, unitPrice: i.unitPrice };
       }) ?? [],
   );
+  // un pedido que ya existe conserva las reglas de precio con que se hizo
+  const rules = order?.priceRules ?? PRICE_RULES;
   // null = automático según el medio de pago
-  const [discountPct, setDiscountPct] = useState<number | null>(order ? (order.discountPct === methodPct(order.paymentMethod, transferDiscount) ? null : order.discountPct) : null);
+  const [discountPct, setDiscountPct] = useState<number | null>(order ? (order.discountPct === methodPct(order.paymentMethod, transferDiscount, rules) ? null : order.discountPct) : null);
   const [extraDiscount, setExtraDiscount] = useState(order?.extraDiscount ?? 0);
   const [note, setNote] = useState(order?.note ?? '');
   const [internalNote, setInternalNote] = useState(order?.internalNote ?? '');
@@ -96,7 +98,7 @@ export function OrderForm({ promos, promosOn, products, shippingMethods, transfe
   };
 
   const method = shippingMethods.find((m) => m.id === ship.methodId);
-  const effectivePct = discountPct ?? methodPct(payment, transferDiscount);
+  const effectivePct = discountPct ?? methodPct(payment, transferDiscount, rules);
   // mientras no se toquen las prendas valen los precios con que se hizo el pedido; si cambian, se rehace la cuenta (igual que la base)
   const itemsKey = JSON.stringify(lines.map((l) => [l.productId, l.sizes, l.qty, l.unitPrice]));
   const [savedItems] = useState(itemsKey);
@@ -115,7 +117,7 @@ export function OrderForm({ promos, promosOn, products, shippingMethods, transfe
     );
   }, [order, itemsKey, savedItems, lines, promos, promosOn, byId]);
   const totals = (() => {
-    const c = charge(quote, payment, effectivePct);
+    const c = charge(quote, payment, effectivePct, rules);
     const shippingCost = method?.pickup ? 0 : ship.cost;
     return { ...c, shippingCost, total: Math.max(0, c.products - Math.max(0, extraDiscount) + Math.max(0, shippingCost)) };
   })();
@@ -155,6 +157,7 @@ export function OrderForm({ promos, promosOn, products, shippingMethods, transfe
       origin,
       status,
       paymentMethod: payment,
+      rules,
       customer,
       shipping: { ...ship, cost: shippingCost },
       items: lines.map((l) => ({ productId: l.productId, size: sizeText(byId.get(l.productId)!, l.sizes)!, qty: l.qty, unitPrice: l.unitPrice })),
@@ -328,7 +331,7 @@ export function OrderForm({ promos, promosOn, products, shippingMethods, transfe
             {totals.discount > 0 && <div className="flex justify-between text-dim"><dt>Descuento {Math.round(effectivePct * 100)}%</dt><dd className="tabular-nums">− {money(totals.discount)}</dd></div>}
             {promoDiff !== 0 && (
               <div className="flex justify-between text-dim">
-                <dt>Prendas en promo: {priceKind(payment) === 'cash' ? 'precio promocional' : 'precio de lista'} ({money(totals.promo)})</dt>
+                <dt>Prendas en promo: {priceKind(payment, rules) === 'cash' ? 'precio promocional' : 'precio de lista'} ({money(totals.promo)})</dt>
                 <dd className="tabular-nums">{promoDiff < 0 ? '−' : '+'} {money(Math.abs(promoDiff))}</dd>
               </div>
             )}

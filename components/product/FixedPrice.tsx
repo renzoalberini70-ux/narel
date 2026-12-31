@@ -27,7 +27,7 @@ export function FixedPrice({ product, size = 'card' }: { product: Product; size?
         ))}
       </dl>
       <p className={`border-t border-void/20 font-grotesk font-bold uppercase leading-snug ${big ? 'mt-3 pt-2 text-[11px] tracking-[0.14em]' : 'mt-1.5 pt-1.5 text-[8px] tracking-[0.06em] md:mt-2 md:text-[10px] md:tracking-[0.1em]'}`}>
-        Precio promocional en efectivo o transferencia
+        Precio promocional en efectivo, transferencia o Mercado Pago
       </p>
     </div>
   );

@@ -252,7 +252,7 @@ export function ProductForm({ product, categories, promos, allProducts, settings
       {/* PRECIO */}
       <SectionTitle>Precio y publicación</SectionTitle>
       <div className="grid gap-5 md:grid-cols-3">
-        <Field label={fixedPrice ? 'Precio promocional' : 'Precio de lista'} hint={fixedPrice ? 'Precio fijo de una unidad en efectivo o transferencia (por su combo). Con tarjeta se cobra el precio de lista.' : final ? `Por transferencia: ${money(final)} (${Math.round(settings.transferDiscount * 100)}% OFF)` : 'Tarjeta / Mercado Pago'}>
+        <Field label={fixedPrice ? 'Precio promocional' : 'Precio de lista'} hint={fixedPrice ? 'Precio fijo de una unidad en efectivo, transferencia o Mercado Pago (por su combo). Con tarjeta se cobra el precio de lista.' : final ? `Por transferencia, Mercado Pago o efectivo: ${money(final)} (${Math.round(settings.transferDiscount * 100)}% OFF)` : 'Tarjeta de crédito o débito'}>
           <input type="number" min={0} step={100} value={f.price || ''} onChange={(e) => set({ price: Number(e.target.value) || 0 })} className={inputCls} />
         </Field>
         <Field label="Precio anterior (tachado)" hint="Opcional. Para conjuntos o rebajas.">

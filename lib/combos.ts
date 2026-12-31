@@ -4,7 +4,7 @@
 import type { Promo } from './catalog';
 import type { PaymentMethodId } from './store-types';
 
-/** Precio de lista (al peso) con crédito / Mercado Pago y con débito. */
+/** Precio de lista (al peso) con crédito y con débito. */
 export type CardPrices = { credit: number; debit: number };
 
 /** Suma un recargo y redondea al peso. En milésimos, para que no haya errores de decimales. */
@@ -14,9 +14,16 @@ export const cardPrices = (n: number, promo: { creditSurcharge?: number; debitSu
   debit: plus(n, promo.debitSurcharge),
 });
 
-/** Con qué precio se cobran las prendas en promo: 'tarjeta' (pedidos viejos) y Mercado Pago van como crédito. */
-export const priceKind = (method: PaymentMethodId | ''): 'cash' | 'credit' | 'debit' =>
-  method === 'credito' || method === 'tarjeta' || method === 'mercadopago' ? 'credit' : method === 'debito' ? 'debit' : 'cash';
+/**
+ * Reglas con que se hizo un pedido (orders.price_rules). No cambian nunca:
+ * 1 = las de antes: Mercado Pago a precio de lista y seña con retiro + transferencia · 2 = Mercado Pago al precio de transferencia.
+ */
+export type PriceRules = 1 | 2;
+export const PRICE_RULES: PriceRules = 2;
+
+/** Con qué precio se cobra cada medio (en la base: order_price_kind). 'tarjeta' es de los pedidos viejos y va como crédito. */
+export const priceKind = (method: PaymentMethodId | '', rules: PriceRules = PRICE_RULES): 'cash' | 'credit' | 'debit' =>
+  method === 'credito' || method === 'tarjeta' || (method === 'mercadopago' && rules === 1) ? 'credit' : method === 'debito' ? 'debit' : 'cash';
 
 export type PriceLine = { key: string; qty: number; product: { price: number; promoId?: string; fixedPrice?: boolean; card?: CardPrices } };
 export type PricePromo = Promo & { visible: boolean };
@@ -94,8 +101,8 @@ export function quoteLines(lines: PriceLine[], promos: PricePromo[]): Quote {
 const pctOff = (n: number, pct: number) => Math.round((n * pct) / 100) * 100;
 
 /** Lo que se cobra por las prendas con un medio de pago. `pct`: % OFF, que va solo sobre las prendas comunes fuera de combo. */
-export function charge(q: QuoteTotals, method: PaymentMethodId | '', pct: number) {
-  const kind = priceKind(method);
+export function charge(q: QuoteTotals, method: PaymentMethodId | '', pct: number, rules: PriceRules = PRICE_RULES) {
+  const kind = priceKind(method, rules);
   const by = (cash: number, credit: number, debit: number) => (kind === 'credit' ? credit : kind === 'debit' ? debit : cash);
   // el combo común nunca sale más caro que sus prendas sueltas
   const combo = q.comboTotal > 0 ? Math.min(by(q.comboTotal, q.comboCredit, q.comboDebit), q.comboList - pctOff(q.comboList, pct)) : q.comboList;
@@ -116,7 +123,9 @@ export function charge(q: QuoteTotals, method: PaymentMethodId | '', pct: number
   };
 }
 
-/** Pagos que llevan el descuento por transferencia / efectivo. */
-export const isCashMethod = (method: PaymentMethodId | '') => method === 'transferencia' || method === 'efectivo';
+/** Pagos que llevan el descuento y el precio promocional: transferencia, efectivo y Mercado Pago (dinero en cuenta). */
+export const isCashMethod = (method: PaymentMethodId | '', rules: PriceRules = PRICE_RULES) =>
+  method !== '' && method !== 'a_definir' && priceKind(method, rules) === 'cash';
 /** % OFF automático del medio de pago. */
-export const methodPct = (method: PaymentMethodId | '', transferDiscount: number) => (isCashMethod(method) ? transferDiscount : 0);
+export const methodPct = (method: PaymentMethodId | '', transferDiscount: number, rules: PriceRules = PRICE_RULES) =>
+  isCashMethod(method, rules) ? transferDiscount : 0;

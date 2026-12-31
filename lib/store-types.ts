@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 import type { DropClockConfig } from './drop-clock';
 import type { Product, Promo } from './catalog';
-import type { QuoteTotals } from './combos';
+import type { PriceRules, QuoteTotals } from './combos';
 
 /** Stock por talle. Clave: `${grupo}|${talle}` → "Talle|M", "Campera|L", "Baggy|42". */
 export type StockMap = Record<string, number>;
@@ -95,7 +95,7 @@ export type ShippingQuote =
   | { ok: false };
 
 export type Settings = {
-  /** 0.2 = 20% OFF por transferencia / efectivo. */
+  /** 0.2 = 20% OFF por transferencia / Mercado Pago / efectivo. */
   transferDiscount: number;
   freeShippingFrom: number;
   maxInstallments: number;
@@ -157,7 +157,9 @@ export type Order = {
     tracking: string;
   };
   items: OrderItem[];
-  /** % aplicado por transferencia / efectivo (0.2 = 20%). */
+  /** Reglas de precio con que se hizo (ver lib/combos.ts). */
+  priceRules: PriceRules;
+  /** % OFF aplicado por el medio de pago (0.2 = 20%). */
   discountPct: number;
   /** Lo que se les descuenta a las prendas de los combos comunes con este medio de pago. */
   comboDiscount: number;

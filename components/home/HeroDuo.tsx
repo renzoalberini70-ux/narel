@@ -42,7 +42,7 @@ export function HeroDuo() {
   const hasPromos = promos.some((p) => p.visible);
   const facts = [
     'Urban clothing',
-    `${Math.round(settings.transferDiscount * 100)}% OFF por transferencia`,
+    `${Math.round(settings.transferDiscount * 100)}% OFF por transferencia o Mercado Pago`,
     'Envíos a todo el país',
     `${STORE_LOCATION.street} · ${STORE_LOCATION.city}`,
   ];

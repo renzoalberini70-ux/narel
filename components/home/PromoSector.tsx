@@ -15,7 +15,7 @@ import { scrollToSection } from '@/lib/scroll';
 /**
  * EL LLAMADOR — Sector 2x1 / Combos promocionales.
  * Destino del banner de entrada. Tres promos enormes; la de baggies manda (ocupa 2 filas en desktop).
- * La condición de pago (efectivo / transferencia) está en 3 lugares: header, cinta y cada tarjeta.
+ * La condición de pago (efectivo / transferencia / Mercado Pago) está en 3 lugares: header, cinta y cada tarjeta.
  */
 export function PromoSector() {
   const ref = useRef<HTMLElement>(null);
@@ -62,7 +62,7 @@ export function PromoSector() {
         </div>
 
         <p className="mt-6 font-grotesk text-micro uppercase text-silver-500">
-          * Precios por combo de 2 unidades. No acumulable con el descuento por transferencia del catálogo. Hasta agotar stock.
+          * Precios por combo de 2 unidades. No acumulable con el descuento del catálogo por transferencia, Mercado Pago o efectivo. Hasta agotar stock.
         </p>
       </div>
     </section>
@@ -70,7 +70,7 @@ export function PromoSector() {
 }
 
 function PaymentRibbon() {
-  const items = Array.from({ length: 8 }, () => 'Efectivo / transferencia: precio promocional');
+  const items = Array.from({ length: 8 }, () => 'Efectivo / transferencia / Mercado Pago: precio promocional');
   return (
     <div className="relative -rotate-1 overflow-hidden bg-chrome-x bg-chrome-wide py-3 text-void shadow-chrome-glow">
       <div className="flex w-max animate-marquee-fast">
@@ -261,7 +261,7 @@ function PromoCard({
         Combo {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
       </span>
       <span className="rounded-pill border border-bone/70 bg-void/70 px-3 py-1.5 font-grotesk text-micro font-bold uppercase text-bone">
-        Efectivo · Transf.
+        Efectivo · Transf. · MP
       </span>
     </div>
   );

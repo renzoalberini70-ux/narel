@@ -6,12 +6,11 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { formatARS } from '@/lib/catalog';
-import { priceKind } from '@/lib/combos';
+import { priceKind, type PriceRules } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { createClient } from '@/lib/supabase/client';
 import { StockWarning } from '@/components/ui/StockWarning';
 import { COURIER_PRICE_TEXT, isCourier } from '@/lib/courier';
-import { depositOf, hasDeposit, PICKUP_NOTICE } from '@/lib/deposit';
 import { isBoxy } from '@/lib/models';
 import { EASE_SILK } from '@/lib/motion';
 import type { OrderStatus, PaymentMethodId } from '@/lib/store-types';
@@ -20,6 +19,8 @@ export type WebOrder = {
   code: string;
   status: OrderStatus;
   paymentMethod: PaymentMethodId;
+  /** Reglas de precio con que se hizo (ver lib/combos.ts). */
+  rules?: PriceRules;
   createdAt: string;
   paidAt: string | null;
   firstName: string;
@@ -59,6 +60,7 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
   const waiting = o.status === 'esperando_pago';
   const gateway = o.paymentMethod !== 'transferencia' && o.paymentMethod !== 'a_definir';
   const pay = o.payment;
+  const cash = priceKind(o.paymentMethod, o.rules ?? 1) === 'cash';
   const combo = (o.comboList ?? 0) > 0;
   const ticket = waiting && pay?.status === 'pending' && !!pay.ticketUrl;
   const reviewing = waiting && !!pay && REVIEW.includes(pay.status) && !ticket;
@@ -120,7 +122,7 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
                 <Kicker>{pay && FAILED.includes(pay.status) ? 'El pago no se aprobó' : 'Falta completar el pago'}</Kicker>
                 <p className="mt-2 font-grotesk text-sm text-silver-300">
                   {pay && FAILED.includes(pay.status)
-                    ? `${rejectReason(pay.statusDetail)} Podés intentar de nuevo con la misma u otra tarjeta, o con otro medio.`
+                    ? `${rejectReason(pay.statusDetail)} ${o.paymentMethod === 'mercadopago' && cash ? 'Podés intentar de nuevo.' : 'Podés intentar de nuevo con la misma u otra tarjeta, o con otro medio.'}`
                     : 'Tu pedido está reservado. Completá el pago con Mercado Pago para confirmarlo.'}
                 </p>
                 <div className="mt-5">
@@ -153,7 +155,7 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
             ))}
           </ul>
           <dl className="mt-3 space-y-1.5 border-t border-silver-900 pt-4 font-grotesk text-sm text-silver-400">
-            {combo && <Row label={priceKind(o.paymentMethod) === 'cash' ? 'Precio promocional' : 'Precio de lista'} value={formatARS(o.comboPrice ?? 0)} />}
+            {combo && <Row label={cash ? 'Precio promocional' : 'Precio de lista'} value={formatARS(o.comboPrice ?? 0)} />}
             {o.subtotal > (o.comboList ?? 0) && <Row label={combo ? 'Otras prendas' : 'Subtotal'} value={formatARS(o.subtotal - (o.comboList ?? 0))} />}
             {o.discount > 0 && <Row label="Descuento" value={`−${formatARS(o.discount)}`} />}
             <Row label={o.shippingLabel || 'Envío'} value={o.pickup ? 'Sin costo' : isCourier(o.shippingLabel) ? COURIER_PRICE_TEXT : o.shippingCost ? formatARS(o.shippingCost) : 'Gratis'} />
@@ -225,7 +227,7 @@ function Paid({ order: o }: { order: WebOrder }) {
           Código de seguimiento: <span className="font-mono text-bone">{o.tracking}</span>
         </p>
       )}
-      {o.pickup && o.status === 'pagado' && <p className="mt-5 font-grotesk text-xs text-silver-500">Te avisamos cuando esté listo para retirar.{hasDeposit(o.pickup, o.paymentMethod) && ' Si abonaste la seña del 20%, el resto lo pagás al retirar.'}</p>}
+      {o.pickup && o.status === 'pagado' && <p className="mt-5 font-grotesk text-xs text-silver-500">Te avisamos cuando esté listo para retirar.</p>}
     </Panel>
   );
 }
@@ -233,27 +235,12 @@ function Paid({ order: o }: { order: WebOrder }) {
 // ── transferencia: datos + comprobante ──────────────────────
 
 function Transfer({ order: o, onUploaded }: { order: WebOrder; onUploaded: () => void }) {
-  const deposit = hasDeposit(o.pickup, o.paymentMethod);
-  const amount = deposit ? depositOf(o.total) : o.total;
   return (
     <Panel>
-      {deposit ? (
-        <>
-          <Kicker>Transferí la seña ({formatARS(amount)}) o el total ({formatARS(o.total)})</Kicker>
-          <p className="mt-2 font-grotesk text-sm font-bold text-red-500">{PICKUP_NOTICE}</p>
-          <p className="mt-2 font-grotesk text-sm text-silver-300">
-            Transferí el monto que elijas y subí el comprobante acá abajo: apenas lo vemos acreditado te lo confirmamos. Si pagás el total, al retirar no abonás nada. Si solo señás, al retirar abonás el resto:{' '}
-            <strong className="text-bone">{formatARS(o.total - amount)}</strong>.
-          </p>
-        </>
-      ) : (
-        <>
-          <Kicker>Transferí {formatARS(o.total)}</Kicker>
-          <p className="mt-2 font-grotesk text-sm text-silver-300">
-            Tu pedido está reservado. Hacé la transferencia por el total y subí el comprobante acá abajo: apenas la vemos acreditada te lo confirmamos.
-          </p>
-        </>
-      )}
+      <Kicker>Transferí {formatARS(o.total)}</Kicker>
+      <p className="mt-2 font-grotesk text-sm text-silver-300">
+        Tu pedido está reservado. Hacé la transferencia por el total y subí el comprobante acá abajo: apenas la vemos acreditada te lo confirmamos.
+      </p>
       {o.transferInfo ? (
         <div className="mt-5 flex items-start justify-between gap-4 border border-silver-700 bg-graphite px-4 py-4">
           <p className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-bone">{o.transferInfo}</p>
@@ -267,8 +254,8 @@ function Transfer({ order: o, onUploaded }: { order: WebOrder; onUploaded: () =>
       <div className="mt-3 flex justify-between font-grotesk text-micro uppercase text-silver-500">
         <span>Monto exacto</span>
         <span className="flex items-center gap-2">
-          <span className="tabular-nums text-bone">{formatARS(amount)}</span>
-          <CopyButton text={String(Math.round(amount))} small />
+          <span className="tabular-nums text-bone">{formatARS(o.total)}</span>
+          <CopyButton text={String(Math.round(o.total))} small />
         </span>
       </div>
       <div className="mt-6 border-t border-silver-900 pt-5">

@@ -211,7 +211,7 @@ export function CartDrawer() {
                 )}
                 <div className="flex items-center justify-between rounded-sm bg-chrome-x bg-chrome-wide px-3 py-2.5 text-void shadow-chrome-inset">
                   <span className="font-grotesk text-[11px] font-bold uppercase tracking-[0.14em]">
-                    {hasPromo ? 'Efectivo / transferencia' : `Transferencia · ${discountLabel(discount)}`}
+                    {hasPromo ? 'Efectivo / transferencia / Mercado Pago' : `Transferencia / Mercado Pago · ${discountLabel(discount)}`}
                   </span>
                   <span className="font-sync text-lg font-bold tabular-nums">{formatARS(subtotalTransfer)}</span>
                 </div>
@@ -228,7 +228,7 @@ export function CartDrawer() {
                   </p>
                 )}
                 <p className="text-center font-grotesk text-[10px] uppercase tracking-[0.14em] text-silver-600">
-                  {hasPromo ? 'Precio promocional en efectivo o transferencia' : 'Tarjetas · Mercado Pago · Transferencia · Pago Fácil / Rapipago'}
+                  {hasPromo ? 'Precio promocional en efectivo, transferencia o Mercado Pago' : 'Tarjetas · Mercado Pago · Transferencia · Pago Fácil / Rapipago'}
                 </p>
               </footer>
             )}

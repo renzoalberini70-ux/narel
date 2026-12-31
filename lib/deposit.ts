@@ -1,10 +1,14 @@
-import type { PaymentMethodId } from './store-types';
+import type { Order } from './store-types';
 
-/** Retiro en el local pagando por transferencia: se puede señar y abonar el resto al retirar, o transferir el total. Con otro medio se paga el total. */
-export const PICKUP_DEPOSIT = 0.2;
-export const PICKUP_NOTICE = `Con retiro en local y pago por transferencia, podés señar la prenda con un ${PICKUP_DEPOSIT * 100}% o pagarla entera.`;
+/**
+ * La seña ya no existe: siempre se paga el total. Esto es solo para que el panel siga mostrando el resto a cobrar
+ * de los pedidos web que se hicieron mientras estuvo (retiro en el local + transferencia, desde el 30/12/2026).
+ */
+const DEPOSIT = 0.2;
+const SINCE = Date.parse('2026-12-30T13:29:00-03:00');
 
-export const depositOf = (total: number) => Math.round(total * PICKUP_DEPOSIT);
-
-/** El pedido se señó (o se va a señar): retiro en el local pagado por transferencia. */
-export const hasDeposit = (pickup: boolean, method: PaymentMethodId) => pickup && method === 'transferencia';
+/** Seña de un pedido viejo, o 0 si no llevaba. */
+export const oldDepositOf = (o: Pick<Order, 'origin' | 'paymentMethod' | 'priceRules' | 'createdAt' | 'total'> & { shipping: Pick<Order['shipping'], 'pickup'> }) =>
+  o.origin === 'web' && o.priceRules === 1 && o.shipping.pickup && o.paymentMethod === 'transferencia' && Date.parse(o.createdAt) >= SINCE
+    ? Math.round(o.total * DEPOSIT)
+    : 0;

@@ -41,22 +41,23 @@ async function refresh() {
   }
 }
 
-const site = (items, method) =>
-  charge(quoteLines(items.map(([name, qty]) => ({ key: name, qty, product: P[name] })), promos), method, methodPct(method, OFF)).products;
+const site = (items, method, rules) =>
+  charge(quoteLines(items.map(([name, qty]) => ({ key: name, qty, product: P[name] })), promos), method, methodPct(method, OFF, rules), rules).products;
 
 const newCode = () => {
   const Z = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   n++;
   return `TEST${Z[Math.floor(n / 576)]}${Z[Math.floor(n / 24) % 24]}${Z[n % 24]}A`;
 };
-async function order(items, method, ship = 'retiro') {
+/** `rules` 2 = la web nueva · null = la web anterior, que no manda nada. */
+async function order(items, method, ship = 'retiro', rules = 2) {
   await db.exec(`update public.orders set created_at = now() - interval '1 day'`); // freno de pedidos seguidos
   const code = newCode();
   const [{ r }] = await q('select public.create_web_order($1, $2::jsonb, $3::jsonb) as r', [
     code,
     // el precio que manda el navegador se ignora
     JSON.stringify(items.map(([name, qty]) => ({ productId: P[name].id, size: 'M', qty, unitPrice: 1 }))),
-    JSON.stringify({ name: 'Prueba', phone: '3425551234', paymentMethod: method, shipping: { methodId: ship, address: 'a', city: 'b', province: 'c', zip: '3000' } }),
+    JSON.stringify({ name: 'Prueba', phone: '3425551234', paymentMethod: method, ...(rules ? { rules } : {}), shipping: { methodId: ship, address: 'a', city: 'b', province: 'c', zip: '3000' } }),
   ]);
   return r;
 }
@@ -65,7 +66,7 @@ const panel = async (id, items, method, extra = {}) =>
   (await q('select public.admin_save_order($1, $2::jsonb) as r', [
     id,
     JSON.stringify({
-      origin: 'local', paymentMethod: method, customer: { name: 'x' }, shipping: { methodId: 'retiro' },
+      origin: 'local', paymentMethod: method, rules: 2, customer: { name: 'x' }, shipping: { methodId: 'retiro' },
       items: items.map(([name, qty]) => ({ productId: P[name].id, size: 'M', qty, unitPrice: P[name].price })), ...extra,
     }),
   ]))[0].r;
@@ -90,11 +91,11 @@ before(async () => {
       insert into public.categories (slug, name) values ('test', 'Test') on conflict do nothing;
       insert into public.products (slug, name, category_id, price, active, promo_id)
         values ('vieja', 'Vieja', (select id from public.categories limit 1), 17999, true, (select id from public.promos where slug = 'boxys'));
-      insert into public.orders (code, origin, payment_method, discount_pct) values ('VIEJAAAA', 'web', 'tarjeta', 0), ('VIEJACCC', 'web', 'tarjeta', 0);
+      insert into public.orders (code, origin, payment_method, discount_pct) values ('VIEJAAAA', 'web', 'tarjeta', 0), ('VIEJACCC', 'web', 'tarjeta', 0), ('VIEJADDD', 'web', 'mercadopago', 0), ('VIEJAEEE', 'web', 'mercadopago', 0);
       insert into public.order_items (order_id, product_id, name, variant, size_label, qty, unit_price, position)
-        select o.id, p.id, p.name, '', 'M', 3, 17999, 1 from public.orders o, public.products p where o.code = 'VIEJAAAA' and p.slug = 'vieja';
+        select o.id, p.id, p.name, '', 'M', 3, 17999, 1 from public.orders o, public.products p where o.code in ('VIEJAAAA', 'VIEJADDD') and p.slug = 'vieja';
       insert into public.order_items (order_id, name, variant, size_label, qty, unit_price, position)
-        select id, 'Buzo', '', 'M', 1, 38000, 1 from public.orders where code = 'VIEJACCC';
+        select id, 'Buzo', '', 'M', 1, 38000, 1 from public.orders where code in ('VIEJACCC', 'VIEJAEEE');
       update public.promos set total = 29999 where slug = 'boxys';
       select public.order_apply_combos(id) from public.orders;
       select public.order_recalc(id) from public.orders;
@@ -109,17 +110,18 @@ before(async () => {
   await addProduct('boxy-negra', 17999, 'boxys');
   await addProduct('boxy-blanca', 17999, 'boxys');
   await addProduct('comun', 38000);
+  await addProduct('remera', 58900);
   await addProduct('baggy', 45000, 'baggies');
   await refresh();
 });
 
 describe('Boxy Promo', () => {
-  // [efectivo / transferencia, débito, crédito y Mercado Pago]
+  // [efectivo / transferencia / Mercado Pago, débito, crédito]
   const TABLE = { 1: [17999, 19799, 24479], 2: [29999, 32999, 40799], 3: [47998, 52798, 65278], 4: [59998, 65998, 81598] };
   const MIX = { 1: [['boxy-negra', 1]], 2: [['boxy-negra', 1], ['boxy-blanca', 1]], 3: [['boxy-negra', 2], ['boxy-blanca', 1]], 4: [['boxy-negra', 1], ['boxy-blanca', 3]] };
   for (const [qty, [cash, debit, credit]] of Object.entries(TABLE))
     test(`${qty} con modelos mezclados`, async () => {
-      const want = { transferencia: cash, efectivo: cash, debito: debit, credito: credit, mercadopago: credit };
+      const want = { transferencia: cash, efectivo: cash, debito: debit, credito: credit, mercadopago: cash };
       for (const m of METHODS) {
         assert.equal(site(MIX[qty], m), want[m], `sitio ${m}`);
         assert.equal((await order(MIX[qty], m)).total, want[m], `base ${m}`);
@@ -135,7 +137,7 @@ describe('Boxy Promo', () => {
 
 describe('El resto de la tienda sigue igual', () => {
   test('una prenda común', async () => {
-    const want = { transferencia: 30400, efectivo: 30400, debito: 38000, credito: 38000, mercadopago: 38000 };
+    const want = { transferencia: 30400, efectivo: 30400, debito: 38000, credito: 38000, mercadopago: 30400 };
     for (const m of METHODS) {
       assert.equal(site([['comun', 1]], m), want[m]);
       assert.equal((await order([['comun', 1]], m)).total, want[m]);
@@ -162,7 +164,7 @@ test('total del pedido = lo que recibe Mercado Pago, también al cambiar el medi
   const { code } = await order([['boxy-negra', 2], ['comun', 1]], 'debito');
   const { id } = await byCode(code);
   await asAdmin();
-  const want = { debito: 70999, credito: 78799, mercadopago: 78799, efectivo: 60399, transferencia: 60399 };
+  const want = { debito: 70999, credito: 78799, mercadopago: 60399, efectivo: 60399, transferencia: 60399 };
   // aunque después cambien los precios del combo, el pedido conserva los suyos
   await db.exec(`update public.promos set total = 35000, credit_surcharge = 0.5 where slug = 'boxys'`);
   for (const m of ['debito', 'credito', 'efectivo', 'mercadopago', 'transferencia', 'debito']) {
@@ -199,7 +201,7 @@ test('pedidos del panel', async () => {
 describe('combo oculto o Sector 2x1 apagado', () => {
   const check = async () => {
     await refresh();
-    for (const m of ['transferencia', 'efectivo']) {
+    for (const m of ['transferencia', 'efectivo', 'mercadopago']) {
       assert.equal(site([['boxy-negra', 2]], m), 35998);
       assert.equal((await order([['boxy-negra', 2]], m)).total, 35998);
     }
@@ -223,10 +225,67 @@ describe('combo oculto o Sector 2x1 apagado', () => {
   });
 });
 
+describe('Mercado Pago al precio de transferencia', () => {
+  const gateway = async (code) => (await q('select public.gateway_order($1, $2) as r', [KEY, code]))[0].r;
+  // [prendas, transferencia / Mercado Pago / efectivo, débito, crédito]
+  const CASES = {
+    'prenda común de $58.900': [[['remera', 1]], 47100, 58900, 58900],
+    '2x1': [[['baggy', 2]], 58000, 63800, 78880],
+    'precio fijo, una': [[['boxy-negra', 1]], 17999, 19799, 24479],
+    'precio fijo, combo': [[['boxy-negra', 2]], 29999, 32999, 40799],
+    'todo junto': [[['remera', 1], ['baggy', 2], ['boxy-negra', 2]], 47100 + 58000 + 29999, 58900 + 63800 + 32999, 58900 + 78880 + 40799],
+  };
+  for (const [name, [items, cash, debit, credit]] of Object.entries(CASES))
+    for (const ship of ['retiro', 'envio'])
+      test(`${name}, con ${ship}`, async () => {
+        for (const m of METHODS) {
+          const want = { debito: debit, credito: credit }[m] ?? cash;
+          const shipping = ship === 'envio' && want < 55000 ? 5000 : 0;
+          assert.equal(site(items, m), want, `carrito ${m}`);
+          const o = await order(items, m, ship);
+          assert.equal(o.total, want + shipping, `pedido ${m}`);
+          const g = await gateway(o.code);
+          assert.deepEqual([g.total, g.rules], [want + shipping, 2], `Mercado Pago ${m}`);
+          const [{ s }] = await q('select public.web_order_status($1) as s', [o.code]);
+          assert.deepEqual([s.total, s.rules], [want + shipping, 2], `página del pedido ${m}`);
+        }
+      });
+
+  test('con la web anterior (no manda las reglas) sigue todo como estaba', async () => {
+    const list = { remera: 58900, 'boxy-negra': 24479 };
+    for (const [name, total] of Object.entries(list)) {
+      const o = await order([[name, 1]], 'mercadopago', 'retiro', null);
+      assert.equal(o.total, total);
+      assert.equal(site([[name, 1]], 'mercadopago', 1), total);
+      assert.equal((await gateway(o.code)).rules, 1);
+    }
+  });
+
+  test('un pedido viejo no cambia al editarlo, y tampoco si se le toca el medio de pago', async () => {
+    await asAdmin();
+    for (const [items, total] of [[[['remera', 1]], 58900], [[['boxy-negra', 2]], 40799]]) {
+      const { id } = await byCode((await order(items, 'mercadopago', 'retiro', null)).code);
+      await panel(id, items, 'mercadopago'); // guardar sin cambiar nada (el panel nuevo manda rules: 2)
+      const o = await row(id);
+      assert.deepEqual([+o.total, o.payment_method, o.price_rules], [total, 'mercadopago', 1]);
+      for (const m of ['transferencia', 'mercadopago']) await q('select public.admin_set_order_payment($1, $2)', [id, m]);
+      assert.equal(+(await row(id)).total, total);
+    }
+  });
+
+  test('pedido del panel sin medio de pago: el descuento entra al elegirlo', async () => {
+    await asAdmin();
+    const { id } = await panel(null, [['remera', 1]], 'a_definir');
+    assert.equal(+(await row(id)).total, 58900);
+    await q('select public.admin_set_order_payment($1, $2)', [id, 'mercadopago']);
+    assert.equal(+(await row(id)).total, 47100);
+  });
+});
+
 describe('migración', () => {
   test('los pedidos viejos conservan su total', async () => {
     const rows = await q(`select a.code, a.total as antes, o.total as ahora from public.t_antes a join public.orders o using (code)`);
-    assert.equal(rows.length, 2);
+    assert.equal(rows.length, 4);
     for (const { code, antes } of rows) {
       const { id } = await byCode(code);
       await db.query('select public.order_recalc($1)', [id]);
@@ -241,6 +300,10 @@ describe('migración', () => {
     assert.equal(get('baggies').fixed_price, false);
     const [{ a }] = await q('select announcements as a from public.store_settings');
     assert.deepEqual(a, ['2 Baggies x $58.000', '2 Boxys x $29.999', 'Envíos a todo el país']);
+  });
+  test('el freno de pedidos seguidos sigue en 1.500 (20261230140000)', async () => {
+    const [{ src }] = await q(`select prosrc as src from pg_proc where proname = 'create_web_order'`);
+    assert.match(src, /interval '10 minutes'\) >= 1500 then/);
   });
   test('la tienda no puede llamar a las funciones internas', async () => {
     await db.exec('set role anon');

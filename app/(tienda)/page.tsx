@@ -22,7 +22,7 @@ export default async function Home() {
     <>
       {/* 1. Entrada: hero Monumental (foto + wordmark gigante). Se apaga desde el panel → Secciones */}
       {home.banner && <HeroDuo />}
-      {/* 2. El llamador: combos (solo efectivo / transferencia) */}
+      {/* 2. El llamador: combos (solo efectivo / transferencia / Mercado Pago) */}
       {home.promos && hasPromos && <PromoSector />}
       {/* Reloj "Drop en proceso" (panel → Destacados) */}
       {clock?.enabled && <DropClock config={clock} />}

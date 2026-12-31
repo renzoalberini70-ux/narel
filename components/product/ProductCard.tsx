@@ -18,7 +18,7 @@ import { SizePicker, sizeLabel } from './SizePicker';
 /**
  * PRODUCT CARD — dos precios, jerarquía inequívoca:
  *   1) Lista / tarjeta → tipografía normal, gris claro (tachado "antes" si es conjunto).
- *   2) Transferencia   → bloque INVERTIDO de cromo con chip % OFF, precio final y "ahorrás".
+ *   2) Transf. / MP    → bloque INVERTIDO de cromo con chip % OFF, precio final y "ahorrás".
  * Agregar al carrito funciona con talle elegido; conjuntos van a la ficha para elegir 2 talles.
  */
 export function ProductCard({ product: initial, index = 0, discount: discountProp }: { product: Product; index?: number; discount?: number }) {
@@ -144,7 +144,7 @@ export function ProductCard({ product: initial, index = 0, discount: discountPro
           <div className="relative flex items-center justify-between gap-1.5 md:gap-2">
             <span className="flex flex-col gap-0.5 md:gap-1">
               <span className="w-fit rounded-pill bg-void px-1.5 py-px font-sync text-[8px] font-bold uppercase text-bone md:px-2 md:py-0.5 md:text-[10px]">{discountLabel(discount)}</span>
-              <span className="font-grotesk text-[8px] font-bold uppercase tracking-[0.14em] md:text-[10px] md:tracking-[0.18em]">Transf.</span>
+              <span className="font-grotesk text-[8px] font-bold uppercase tracking-[0.14em] md:text-[10px] md:tracking-[0.18em]">Transf. / MP</span>
             </span>
             <span className="font-sync text-[13px] font-bold leading-none tabular-nums sm:text-base md:text-2xl">{formatARS(final)}</span>
           </div>

@@ -5,7 +5,7 @@
 
 import type { CardPrices } from './combos';
 
-/** Descuento por pago en transferencia / efectivo (0.20 = 20% OFF). */
+/** Descuento por pago en transferencia / Mercado Pago / efectivo (0.20 = 20% OFF). */
 export const TRANSFER_DISCOUNT = 0.2;
 
 /** Días que una prenda muestra la etiqueta NUEVO desde su `addedAt`. */
@@ -83,7 +83,7 @@ export type Product = {
   /** Detalles en lista (uno por renglón en el panel). */
   details?: string[];
   category: Category;
-  /** Precio de lista (tarjeta / Mercado Pago), en ARS. */
+  /** Precio de lista (tarjeta), en ARS. */
   price: number;
   /** Precio "antes" para conjuntos o rebajas (se muestra tachado). */
   compareAt?: number;
@@ -99,7 +99,7 @@ export type Product = {
   addedAt: string;
   soldOut?: boolean;
   promoId?: PromoId;
-  /** Precio fijo: `price` ya es el promocional de efectivo / transferencia y no lleva el % OFF (sale de su combo, ver Promo). */
+  /** Precio fijo: `price` ya es el promocional de efectivo / transferencia / Mercado Pago y no lleva el % OFF (sale de su combo, ver Promo). */
   fixedPrice?: boolean;
   /** Precio de lista de una unidad con tarjeta. Solo en las de precio fijo. */
   card?: CardPrices;
@@ -127,7 +127,7 @@ export type Promo = {
   debitSurcharge?: number;
 };
 
-// Combos estrella — SOLO efectivo / transferencia
+// Combos estrella — SOLO efectivo / transferencia / Mercado Pago
 /** Valores iniciales: después se editan desde el panel (Secciones → Sector 2x1). */
 export const SEED_PROMOS: Promo[] = [
   { id: 'baggies', qty: 2, title: 'Baggys', kicker: 'Denim oversize · bordado', total: 58000, image: '/images/baggy-savaige-back.jpg', imagePosition: '50% 60%' },
@@ -332,7 +332,7 @@ export function badgesFor(p: Product, discount = TRANSFER_DISCOUNT, newDays = NE
   if (isNew(p, Date.now(), newDays)) b.push({ label: 'Nuevo', tone: 'chrome' });
   if (p.compareAt && !p.fixedPrice) b.push({ label: `Conjunto −${Math.round((1 - p.price / p.compareAt) * 100)}%`, tone: 'solid' });
   if (p.promoId) b.push({ label: 'Entra en 2x1', tone: 'outline' });
-  if (!p.soldOut && !p.fixedPrice) b.push({ label: `${Math.round(discount * 100)}% OFF transf.`, tone: 'outline' });
+  if (!p.soldOut && !p.fixedPrice) b.push({ label: `${Math.round(discount * 100)}% OFF transf. / MP`, tone: 'outline' });
   return b;
 }
 
@@ -345,7 +345,7 @@ export function paymentMethods(discount = TRANSFER_DISCOUNT, maxInstallments = M
   return [
     { id: 'transfer', label: 'Transferencia', detail: fixed ? 'Precio promocional' : discountLabel(discount), highlight: true, logo: '/pay/transferencia.png' },
     { id: 'cash', label: 'Efectivo', detail: fixed ? 'Precio promocional' : `${discountLabel(discount)} · en local`, highlight: true },
-    { id: 'mp', label: 'Mercado Pago', detail: 'Dinero en cuenta / tarjetas', logo: '/pay/mercadopago.png' },
+    { id: 'mp', label: 'Mercado Pago', detail: fixed ? 'Precio promocional' : discountLabel(discount), highlight: true, logo: '/pay/mercadopago.png' },
     { id: 'tarjetas', label: 'Tarjeta de débito y crédito', detail: 'Débito y crédito', logo: '/pay/tarjeta.png' },
     { id: 'master', label: 'Mastercard', detail: `${maxInstallments} cuotas s/ interés`, logo: '/pay/mastercard.png' },
     { id: 'naranja', label: 'Naranja X', detail: 'Plan Z', logo: '/pay/naranjax.png' },
@@ -376,7 +376,7 @@ export function shippingLogo(label: string): { src: string; bg: string } | null 
 const ars = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 export const formatARS = (n: number) => ars.format(n).replace(/\s/g, '');
 
-/** Precio final de una prenda por transferencia: redondeado a $100, o el precio tal cual si es de precio fijo. */
+/** Precio final de una prenda por transferencia / Mercado Pago / efectivo: redondeado a $100, o el precio tal cual si es de precio fijo. */
 export const transferPrice = (p: Pick<Product, 'price' | 'fixedPrice'>, discount = TRANSFER_DISCOUNT) =>
   p.fixedPrice ? p.price : Math.round((p.price * (1 - discount)) / 100) * 100;
 

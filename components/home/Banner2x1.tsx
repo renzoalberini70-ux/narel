@@ -59,7 +59,7 @@ export function Banner2x1() {
         initial="rest"
         whileHover="hover"
         animate="rest"
-        aria-label="Ver los combos del Sector 2x1 — abonando en efectivo o transferencia"
+        aria-label="Ver los combos del Sector 2x1 — abonando en efectivo, transferencia o Mercado Pago"
         className="group relative block min-h-[calc(var(--screen-h,100svh)-var(--nav-h)-33px)] cursor-pointer focus-visible:outline-offset-[-4px]"
       >
         {/* ── fondo ambiental: la misma foto, desenfocada ── */}
@@ -101,7 +101,7 @@ export function Banner2x1() {
               >
                 <Image
                   src="/images/promo-2x1.jpg"
-                  alt="Dos baggys gris gastado con el texto 2X1 en cromo — abonando en efectivo o transferencia"
+                  alt="Dos baggys gris gastado con el texto 2X1 en cromo — abonando en efectivo, transferencia o Mercado Pago"
                   fill
                   priority
                   sizes="(min-width: 768px) 520px, 100vw"
@@ -134,7 +134,7 @@ export function Banner2x1() {
           <motion.div data-touch-static style={{ y: copyY, opacity: fade }} className="relative pb-6 md:pb-0">
             <Line delay={0.7}>
               <p className="font-grotesk text-micro uppercase text-silver-300">
-                Sector 2x1 — efectivo / transferencia: precio promocional
+                Sector 2x1 — efectivo / transferencia / Mercado Pago: precio promocional
               </p>
             </Line>
 
