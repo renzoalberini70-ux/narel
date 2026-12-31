@@ -1,6 +1,7 @@
 'use client';
 
 import { formatARS } from '@/lib/catalog';
+import { COURIER_PRICE_TEXT, isCourier } from '@/lib/courier';
 import { useShippingQuote } from '@/lib/shipping-quote';
 import { useStore } from '@/lib/store-context';
 
@@ -60,7 +61,7 @@ export function ShippingCalculator({ price }: { price?: number }) {
             {quote.methods.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-3 font-grotesk text-sm">
                 <span className="text-silver-200">{m.label}</span>
-                <span className={`shrink-0 tabular-nums ${free ? 'font-bold text-bone' : 'text-bone'}`}>{free ? 'Gratis' : formatARS(m.price)}</span>
+                <span className={`shrink-0 tabular-nums ${free ? 'font-bold text-bone' : 'text-bone'}`}>{isCourier(m.label) ? COURIER_PRICE_TEXT : free ? 'Gratis' : formatARS(m.price)}</span>
               </li>
             ))}
             {pickup && (

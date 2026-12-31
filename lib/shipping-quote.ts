@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { COURIER_CP, isCourier } from '@/lib/courier';
 import type { ShippingQuote } from '@/lib/store-types';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/lib/supabase/env';
 
@@ -56,6 +57,8 @@ export async function fetchQuote(cp: string): Promise<Extract<ShippingQuote, { o
   const data = (await quoteFromDb(key)) ?? (await quoteFromSite(key)) ?? (await quoteFromDb(key));
   if (!data) throw new Error(NO_ANSWER);
   if (!data.ok) throw new Error('No encontramos ese código postal. Revisalo e intentá de nuevo.');
+  // el cadete solo llega a Santa Fe capital
+  if (data.zip !== COURIER_CP) data.methods = data.methods.filter((m) => !isCourier(m.label));
   memo.set(key, data);
   try {
     localStorage.setItem(CP_KEY, key);

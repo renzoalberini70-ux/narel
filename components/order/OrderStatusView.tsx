@@ -10,6 +10,7 @@ import { priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { createClient } from '@/lib/supabase/client';
 import { StockWarning } from '@/components/ui/StockWarning';
+import { COURIER_PRICE_TEXT, isCourier } from '@/lib/courier';
 import { depositOf, hasDeposit, PICKUP_NOTICE } from '@/lib/deposit';
 import { isBoxy } from '@/lib/models';
 import { EASE_SILK } from '@/lib/motion';
@@ -155,12 +156,22 @@ export function OrderStatusView({ order: o, linkError, online }: { order: WebOrd
             {combo && <Row label={priceKind(o.paymentMethod) === 'cash' ? 'Precio promocional' : 'Precio de lista'} value={formatARS(o.comboPrice ?? 0)} />}
             {o.subtotal > (o.comboList ?? 0) && <Row label={combo ? 'Otras prendas' : 'Subtotal'} value={formatARS(o.subtotal - (o.comboList ?? 0))} />}
             {o.discount > 0 && <Row label="Descuento" value={`−${formatARS(o.discount)}`} />}
-            <Row label={o.shippingLabel || 'Envío'} value={o.pickup ? 'Sin costo' : o.shippingCost ? formatARS(o.shippingCost) : 'Gratis'} />
+            <Row label={o.shippingLabel || 'Envío'} value={o.pickup ? 'Sin costo' : isCourier(o.shippingLabel) ? COURIER_PRICE_TEXT : o.shippingCost ? formatARS(o.shippingCost) : 'Gratis'} />
             <div className="flex items-baseline justify-between pt-2">
               <dt className="font-grotesk text-label font-bold uppercase text-bone">Total</dt>
               <dd className="text-chrome font-sync text-xl font-bold tabular-nums">{formatARS(o.total)}</dd>
             </div>
           </dl>
+          {isCourier(o.shippingLabel) && (
+            <a
+              href={wa(`¡Hola Narel! Quiero coordinar el cadete de mi pedido #${o.code}.`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 block rounded-pill border border-silver-700 py-3 text-center font-grotesk text-label uppercase text-bone hover:border-bone"
+            >
+              Coordinar el cadete por WhatsApp
+            </a>
+          )}
         </Panel>
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-2 font-grotesk text-micro uppercase text-silver-500">

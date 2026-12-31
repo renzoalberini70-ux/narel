@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
+import { isCourier } from '@/lib/courier';
 import { depositOf, hasDeposit } from '@/lib/deposit';
 import { useEffect, useState } from 'react';
 import {
@@ -111,7 +112,7 @@ export function OrderCard({ order: o, settings }: Props) {
             <div className="mt-4 border-l-2 border-edge pl-4 font-grotesk text-[14px] leading-relaxed">
               <p className="font-semibold">
                 {o.shipping.pickup ? 'Retira en el local' : `Envío a domicilio${o.shipping.methodLabel ? ` · ${o.shipping.methodLabel}` : ''}`}{' '}
-                {!o.shipping.pickup && <span className="font-mono text-[11px] font-normal">{o.shipping.cost === 0 ? 'GRATIS' : money(o.shipping.cost)}</span>}
+                {!o.shipping.pickup && <span className="font-mono text-[11px] font-normal">{o.shipping.cost ? money(o.shipping.cost) : isCourier(o.shipping.methodLabel ?? '') ? 'A COORDINAR' : 'GRATIS'}</span>}
               </p>
               {!o.shipping.pickup && (
                 <>
@@ -154,7 +155,7 @@ export function OrderCard({ order: o, settings }: Props) {
             {o.comboDiscount > 0 && <Row label={`Combo 2x1 (${money(promoPrice)})`} value={`− ${money(o.comboDiscount)}`} />}
             {o.fixedCharge !== o.quote.fixedList && <Row label={`Prendas en promo: ${priceKind(o.paymentMethod) === 'cash' ? 'precio promocional' : 'precio de lista'} (${money(o.fixedCharge)})`} value={signed(o.fixedCharge - o.quote.fixedList)} />}
             {o.extraDiscount > 0 && <Row label="Descuento manual" value={`− ${money(o.extraDiscount)}`} />}
-            {!o.shipping.pickup && o.shipping.methodLabel && <Row label="Envío" value={o.shipping.cost ? money(o.shipping.cost) : 'Gratis'} />}
+            {!o.shipping.pickup && o.shipping.methodLabel && <Row label="Envío" value={o.shipping.cost ? money(o.shipping.cost) : isCourier(o.shipping.methodLabel) ? 'A coordinar' : 'Gratis'} />}
             <Row label="Total" value={money(o.total)} strong />
             {deposit > 0 && <Row label="Seña por transferencia (20%)" value={money(deposit)} />}
             {deposit > 0 && <Row label="Resto a cobrar al retirar" value={money(rest)} />}

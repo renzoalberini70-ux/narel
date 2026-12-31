@@ -8,6 +8,7 @@ import { charge, isCashMethod, methodPct, priceKind } from '@/lib/combos';
 import { useStore } from '@/lib/store-context';
 import { fetchQuote, isValidCp, normalizeCp, savedCp } from '@/lib/shipping-quote';
 import { RedNotice, StockWarning } from '@/components/ui/StockWarning';
+import { COURIER_PRICE_TEXT, isCourier } from '@/lib/courier';
 import { depositOf, hasDeposit, PICKUP_NOTICE } from '@/lib/deposit';
 import { isBoxy } from '@/lib/models';
 import type { PaymentMethodId, ShippingQuote } from '@/lib/store-types';
@@ -70,7 +71,7 @@ async function postOrder(init: RequestInit) {
 export function Checkout({ code, onBack, onDone }: { code: string; onBack: () => void; onDone: (next: string, external: boolean) => void }) {
   const { lines, quote: cart, clear } = useCart();
   const hasPromo = cart.applied.length > 0 || cart.fixedList > 0;
-  const { settings } = useStore();
+  const { settings, wa } = useStore();
   const [f, setF] = useState<Form>(EMPTY);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -237,11 +238,19 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
             {methods.map((m) => (
               <Choice key={m.id} name="envio" checked={f.methodId === m.id} onChange={() => set({ methodId: m.id })}>
                 <span>{m.label}</span>
-                <span className="text-silver-400">{m.pickup ? 'Sin costo' : preview.free && f.methodId === m.id ? 'Gratis' : m.price ? formatARS(m.price) : 'A cotizar'}</span>
+                <span className="text-silver-400">{m.pickup ? 'Sin costo' : isCourier(m.label) ? COURIER_PRICE_TEXT : preview.free && f.methodId === m.id ? 'Gratis' : m.price ? formatARS(m.price) : 'A cotizar'}</span>
               </Choice>
             ))}
           </div>
           {pickup && <RedNotice title={PICKUP_NOTICE}>El resto lo abonás al retirar la prenda. Con los demás medios se paga el total.</RedNotice>}
+          {method && isCourier(method.label) && (
+            <p className="mt-3 border border-silver-700 px-3 py-3 font-grotesk text-sm text-bone">
+              El envío por cadete se coordina por WhatsApp: costo y horario.{' '}
+              <a href={wa('¡Hola Narel! Quiero coordinar un envío por cadete.')} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                Escribinos
+              </a>
+            </p>
+          )}
           {needsAddress && (
             <div className="mt-3 space-y-3">
               <Input label="Dirección" value={f.address} onChange={(v) => set({ address: v })} autoComplete="street-address" required />
@@ -305,7 +314,7 @@ export function Checkout({ code, onBack, onDone }: { code: string; onBack: () =>
         {hasPromo && <Row label={listPrice ? 'Precio de lista' : 'Precio promocional'} value={formatARS(preview.promo)} />}
         {(!hasPromo || preview.rest > 0) && <Row label={hasPromo ? 'Otras prendas' : 'Subtotal'} value={formatARS(preview.rest)} />}
         {preview.discount > 0 && <Row label={`Descuento ${discountLabel(settings.transferDiscount)}`} value={`−${formatARS(preview.discount)}`} />}
-        {method && <Row label={method.label} value={method.pickup ? 'Sin costo' : preview.free ? 'Gratis' : preview.shipping ? formatARS(preview.shipping) : 'A cotizar'} />}
+        {method && <Row label={method.label} value={method.pickup ? 'Sin costo' : isCourier(method.label) ? COURIER_PRICE_TEXT : preview.free ? 'Gratis' : preview.shipping ? formatARS(preview.shipping) : 'A cotizar'} />}
         <div className="flex items-baseline justify-between pt-1">
           <span className="font-grotesk text-label font-bold uppercase">Total</span>
           <span className="text-chrome font-sync text-xl font-bold tabular-nums">{formatARS(preview.total)}</span>
