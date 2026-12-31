@@ -24,6 +24,12 @@
   "d1_databases": [{ "binding": "NEXT_TAG_CACHE_D1", "database_name": "narel-cache-tags", "database_id": "c269b283-bac4-4e93-9af1-2c3a80a27838" }],
 
   // cola que regenera las páginas vencidas (cada 60 s como máximo, como en el servidor actual)
+  "vars": {
+    // la cola no recuerda cuándo renovó cada página: lo anotaba un instante después de guardarla y, si cambiaba el segundo,
+    // creía que ya estaba al día y la página quedaba con datos viejos
+    "NEXT_CACHE_DO_QUEUE_DISABLE_SQLITE": "true"
+  },
+
   "durable_objects": {
     "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
   },
