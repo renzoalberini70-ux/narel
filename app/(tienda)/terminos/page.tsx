@@ -47,7 +47,7 @@ export default async function TerminosPage() {
       <LegalSection title="Envíos y retiro">
         <p>
           Enviamos a todo el país por Correo Argentino. El costo del envío se muestra antes de confirmar el pedido. El envío es gratis en compras
-          desde {formatARS(settings.freeShippingFrom)}, con el descuento ya aplicado. También podés retirar sin costo en el local, en San Martín 2029, Santa Fe: se abona una seña del 20% por transferencia y el resto al retirar.
+          desde {formatARS(settings.freeShippingFrom)}, con el descuento ya aplicado. También podés retirar sin costo en el local, en San Martín 2029, Santa Fe: si pagás por transferencia se abona una seña del 20% y el resto al retirar; con los demás medios de pago se abona el total al comprar.
         </p>
         <p>Los plazos de entrega dependen del correo y de la zona. Al despachar te enviamos el código de seguimiento.</p>
       </LegalSection>
