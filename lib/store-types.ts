@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 import type { DropClockConfig } from './drop-clock';
 import type { Product, Promo } from './catalog';
-import type { PriceRules, QuoteTotals } from './combos';
+import type { MixedCombo, PriceRules, QuoteTotals } from './combos';
 
 /** Stock por talle. Clave: `${grupo}|${talle}` → "Talle|M", "Campera|L", "Baggy|42". */
 export type StockMap = Record<string, number>;
@@ -249,6 +249,8 @@ export type Db = {
   products: DbProduct[];
   categories: CategoryDef[];
   promos: PromoDef[];
+  /** Combo mixto (1 Boxy + 1 Bermuda). */
+  mix?: MixedCombo;
   home: HomeConfig;
   settings: Settings;
   orders: Order[];
@@ -260,6 +262,8 @@ export type Storefront = {
   products: Product[];
   categories: CategoryDef[];
   promos: PromoDef[];
+  /** Combo mixto, solo si está prendido junto con sus dos combos. */
+  mix?: MixedCombo;
   home: HomeConfig;
   settings: Omit<Settings, 'transferInfo' | 'ownerName'>;
 };

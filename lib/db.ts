@@ -7,7 +7,7 @@
 //   getStorefront() → lo público, sin sesión y cacheado. Lo usa la tienda.
 // Las escrituras van por app/panel/actions.ts (funciones admin_* de la base).
 // ─────────────────────────────────────────────────────────────
-import { cardPrices } from '@/lib/combos';
+import { activeMix, cardPrices, type MixedCombo } from '@/lib/combos';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { createClient as createAnonClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -248,14 +248,24 @@ function toReturn(r: Row): ReturnRequest {
 
 const surcharges = (p: Row) => ({ creditSurcharge: num(p.credit_surcharge), debitSurcharge: num(p.debit_surcharge) });
 
+function toMix(m: Row | null, promos: Row[]): MixedCombo | undefined {
+  const slug = (id: string) => promos.find((p) => p.id === id)?.slug;
+  const [a, b] = [slug(m?.promo_a), slug(m?.promo_b)];
+  if (!m || !a || !b) return undefined;
+  return { title: m.title, a, b, total: num(m.total), card: cardPrices(num(m.total), surcharges(m)), visible: m.active, ...surcharges(m) };
+}
+
 async function loadCatalog(sb: Client, admin: boolean) {
-  const [settings, categories, promos, products] = await Promise.all([
+  const [settings, categories, promos, mixed, products] = await Promise.all([
     sb.from('store_settings').select(admin ? '*' : PUBLIC_SETTINGS_COLS).single(),
     sb.from('categories').select('slug, name, active, default_sizes').order('position').order('created_at'),
     sb.from('promos').select('*').order('position'),
+    sb.from('mixed_combo').select('*').maybeSingle(),
     sb.from('products').select(productSelect(admin ? '*' : PUBLIC_PRODUCT_COLS)).order('added_at', { ascending: false }).limit(5000),
   ]);
   const s = must<Row>(settings as never, 'la configuración');
+  // base sin migrar (todavía no existe la tabla): sin combo mixto. Cualquier otro error corta, como en el resto.
+  if (mixed.error && !['42P01', 'PGRST205'].includes(mixed.error.code)) throw new Error(`No se pudo leer el combo mixto: ${mixed.error.message}`);
   return {
     settings: toSettings(s),
     home: {
@@ -282,6 +292,7 @@ async function loadCatalog(sb: Client, admin: boolean) {
       card: cardPrices(num(p.total), surcharges(p)),
       visible: p.active,
     })),
+    mix: toMix(mixed.data, (promos.data ?? []) as Row[]),
     products: must<Row[]>(products as never, 'los productos')
       .map(toDbProduct)
       .map((p) => {
@@ -354,6 +365,7 @@ export function buildStorefront(db: Omit<Db, 'orders' | 'returns' | 'version'>):
   const promosOn = db.home.promos;
   // los recargos no salen a la tienda: solo los precios finales
   const promos = db.promos.map(({ creditSurcharge: _cs, debitSurcharge: _ds, ...p }) => (promosOn ? p : { ...p, visible: false }));
+  const mix = activeMix(db.mix, promos);
   return {
     products: db.products
       .filter((p) => isPublished(p, db))
@@ -362,6 +374,7 @@ export function buildStorefront(db: Omit<Db, 'orders' | 'returns' | 'version'>):
       .map((p) => (promos.some((x) => x.visible && x.id === p.promoId) ? p : { ...p, promoId: undefined })),
     categories: db.categories,
     promos,
+    ...(mix ? { mix: { title: mix.title, a: mix.a, b: mix.b, total: mix.total, card: mix.card, visible: true } } : {}),
     home: db.home,
     settings: promosOn ? settings : { ...settings, announcements: settings.announcements.filter((a) => !isPromoAnnouncement(a)) },
   };

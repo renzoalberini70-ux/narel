@@ -14,7 +14,7 @@ export default async function SeccionesPage() {
         subtitle={isSuper ? 'Qué se ve en la tienda: el Sector 2x1, las categorías del catálogo y los combos.' : 'Qué se ve en la tienda: el Sector 2x1 con sus fotos y las categorías del catálogo.'}
       />
       {/* las fotos de los combos las editan todos; precio y textos, solo un superadmin */}
-      <SectionsView categories={db.categories} counts={counts} promoPhotos={db.promos} promos={isSuper ? db.promos : null} promosOn={db.home.promos} />
+      <SectionsView categories={db.categories} counts={counts} promoPhotos={db.promos} promos={isSuper ? db.promos : null} mix={isSuper ? db.mix : undefined} promosOn={db.home.promos} />
     </>
   );
 }

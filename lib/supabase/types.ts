@@ -275,6 +275,12 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"mixed_combo": {
+                  Row: { "active": boolean,"credit_surcharge": number,"debit_surcharge": number,"id": boolean,"promo_a": string,"promo_b": string,"title": string,"total": number,"updated_at": string }
+                  ComputedFields: never
+                  Insert: { "active"?: boolean,"credit_surcharge"?: number,"debit_surcharge"?: number,"id"?: boolean,"promo_a"?: string,"promo_b"?: string,"title"?: string,"total"?: number,"updated_at"?: string }
+                  Update: { "active"?: boolean,"credit_surcharge"?: number,"debit_surcharge"?: number,"id"?: boolean,"promo_a"?: string,"promo_b"?: string,"title"?: string,"total"?: number,"updated_at"?: string }
+                  Relationships: []
                 },"promos": {
                   Row: {
                     "active": boolean,"created_at": string,"gallery": (string)[],"id": string,"image_position": string | null,"image_url": string | null,"kicker": string | null,"no_transfer_discount": boolean,"credit_surcharge": number,"debit_surcharge": number,"fixed_price": boolean,"position": number,"qty": number,"slug": string,"title": string,"total": number,"updated_at": string

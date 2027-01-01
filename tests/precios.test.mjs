@@ -14,6 +14,7 @@ let db;
 const q = async (sql, p) => (await db.query(sql, p)).rows;
 const P = {}; // prendas de prueba, como las ve el sitio
 let promos;
+let mix; // combo mixto, como lo lee el sitio
 let n = 0;
 
 async function addProduct(name, price, promo) {
@@ -34,6 +35,8 @@ async function refresh() {
     id: p.slug, qty: p.qty, total: +p.total, title: p.title, visible: p.active && on, fixedPrice: p.fixed_price,
     card: cardPrices(+p.total, { creditSurcharge: +p.credit_surcharge, debitSurcharge: +p.debit_surcharge }),
   }));
+  const [m] = await q("select m.*, a.slug as a, b.slug as b from public.mixed_combo m join public.promos a on a.id = m.promo_a join public.promos b on b.id = m.promo_b");
+  mix = m && { title: m.title, a: m.a, b: m.b, total: +m.total, card: cardPrices(+m.total, { creditSurcharge: +m.credit_surcharge, debitSurcharge: +m.debit_surcharge }), visible: m.active && on };
   for (const p of Object.values(P)) {
     const promo = rows.find((x) => x.slug === p.promoId && x.fixed_price);
     p.fixedPrice = !!promo;
@@ -42,7 +45,7 @@ async function refresh() {
 }
 
 const site = (items, method, rules) =>
-  charge(quoteLines(items.map(([name, qty]) => ({ key: name, qty, product: P[name] })), promos), method, methodPct(method, OFF, rules), rules).products;
+  charge(quoteLines(items.map(([name, qty]) => ({ key: name, qty, product: P[name] })), promos, mix), method, methodPct(method, OFF, rules), rules).products;
 
 const newCode = () => {
   const Z = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -310,5 +313,153 @@ describe('migración', () => {
     await assert.rejects(q('select public.order_apply_combos(gen_random_uuid())'), /permission/);
     await assert.rejects(q('select public.order_recalc(gen_random_uuid())'), /permission/);
     await db.exec('reset role');
+  });
+});
+
+describe('combo mixto: 1 Boxy + 1 Bermuda', () => {
+  const mixOn = async (on) => {
+    await db.exec(`update public.mixed_combo set active = ${on}`);
+    await refresh();
+  };
+  const cart = (boxys, bermudas, comunes = 0) => [['boxy-negra', boxys], ['bermuda', bermudas], ['comun', comunes]].filter(([, n]) => n);
+  before(async () => {
+    // como está producción: 2 Bermudas a $59.999, de precio fijo
+    await db.exec(`update public.promos set title = 'Bermudas', total = 59999, active = true, fixed_price = true, credit_surcharge = 0.36, debit_surcharge = 0.10 where slug = 'bermudas'`);
+    await addProduct('bermuda', 37999, 'bermudas');
+    await refresh();
+  });
+
+  test('llega apagado, a $49.999 y con los recargos de los otros combos', async () => {
+    const [m] = await q('select title, total::int, active, credit_surcharge::float as c, debit_surcharge::float as d from public.mixed_combo');
+    assert.deepEqual(m, { title: 'Boxy + Bermuda', total: 49999, active: false, c: 0.36, d: 0.1 });
+  });
+
+  // [boxys, bermudas]: [sin el combo mixto, con el combo mixto] · cada uno [transferencia / Mercado Pago / efectivo, débito, crédito]
+  const TABLE = [
+    [1, 1, [55998, 61598, 76158], [49999, 54999, 67999]],
+    [2, 1, [67998, 74798, 92478], [67998, 74798, 92478]],
+    [1, 2, [77998, 85798, 106078], [77998, 85798, 106078]],
+    [2, 2, [89998, 98998, 122398], [89998, 98998, 122398]],
+    [3, 2, [107997, 118797, 146877], [107997, 118797, 146877]],
+    [3, 1, [85997, 94597, 116957], [79998, 87998, 108798]],
+    [3, 3, [145996, 160596, 198556], [139997, 153997, 190397]],
+    // los combos de siempre, solos
+    [2, 0, [29999, 32999, 40799], [29999, 32999, 40799]],
+    [0, 2, [59999, 65999, 81599], [59999, 65999, 81599]],
+  ];
+  for (const on of [false, true])
+    for (const [boxys, bermudas, off, mixed] of TABLE)
+      for (const comunes of [0, 1])
+        test(`${on ? 'prendido' : 'apagado'}: ${boxys} boxys + ${bermudas} bermudas${comunes ? ' + 1 común' : ''}`, async () => {
+          await mixOn(on);
+          const [cash, debit, credit] = on ? mixed : off;
+          const items = cart(boxys, bermudas, comunes);
+          for (const m of METHODS) {
+            const want = m === 'debito' ? debit + 38000 * comunes : m === 'credito' ? credit + 38000 * comunes : cash + 30400 * comunes;
+            assert.equal(site(items, m), want, `carrito ${m}`);
+            const o = await order(items, m);
+            assert.equal(o.total, want, `pedido ${m}`);
+            const [{ r }] = await q('select public.gateway_order($1, $2) as r', [KEY, o.code]);
+            assert.equal(r.total, want, `Mercado Pago ${m}`);
+          }
+        });
+
+  const quoteOf = (items) => quoteLines(items.map(([name, qty]) => ({ key: name, qty, product: P[name] })), promos, mix);
+  test('qué combo se muestra, y ninguna prenda cuenta dos veces', async () => {
+    await mixOn(true);
+    const see = (items) => {
+      const c = quoteOf(items);
+      return [c.applied.map((a) => `${a.sets}×${a.promo.id}`).join(' '), c.mixed?.sets ?? 0, c.units];
+    };
+    assert.deepEqual(see(cart(1, 1)), ['', 1, { 'boxy-negra': 1, bermuda: 1 }]);
+    assert.deepEqual(see(cart(2, 1)), ['1×boxys', 0, { 'boxy-negra': 2 }]); // empate: queda el combo de siempre
+    assert.deepEqual(see(cart(1, 2)), ['1×bermudas', 0, { bermuda: 2 }]);
+    assert.deepEqual(see(cart(3, 1)), ['1×boxys', 1, { 'boxy-negra': 3, bermuda: 1 }]);
+    await mixOn(false);
+    assert.deepEqual(see(cart(1, 1)), ['', 0, {}]);
+  });
+
+  test('se apaga con el Sector 2x1 o con uno de sus combos', async () => {
+    await mixOn(true);
+    const off = async (a, b) => {
+      await db.exec(a);
+      await refresh();
+      assert.equal(site(cart(1, 1), 'transferencia'), 55998);
+      await same(cart(1, 1), 'apagado');
+      await db.exec(b);
+      await refresh();
+    };
+    await off(`update public.store_settings set home_sections = home_sections || '{"promos": false}'`, `update public.store_settings set home_sections = home_sections || '{"promos": true}'`);
+    await off(`update public.promos set active = false where slug = 'bermudas'`, `update public.promos set active = true where slug = 'bermudas'`);
+    assert.equal(site(cart(1, 1), 'transferencia'), 49999);
+  });
+
+  test('envío y panel: mismo total', async () => {
+    await asAdmin();
+    await mixOn(true);
+    assert.equal((await order(cart(1, 1), 'mercadopago', 'envio')).total, 54999); // $49.999 + $5.000: no llega al envío gratis
+    for (const m of METHODS) assert.equal(+(await row((await panel(null, cart(3, 1, 1), m)).id)).total, site(cart(3, 1, 1), m), m);
+  });
+
+  test('un pedido hecho antes no cambia al prenderlo', async () => {
+    await asAdmin();
+    await mixOn(false);
+    const { code } = await order(cart(1, 1), 'transferencia');
+    const { id } = await byCode(code);
+    await mixOn(true);
+    await panel(id, cart(1, 1), 'transferencia'); // editar los datos, sin tocar las prendas
+    await q('select public.admin_set_order_payment($1, $2)', [id, 'mercadopago']);
+    assert.equal(+(await row(id)).total, 55998);
+  });
+
+  test('al azar, con otros precios: la base da igual y es siempre lo más barato', async () => {
+    await mixOn(true);
+    await addProduct('boxy-cara', 21500, 'boxys');
+    await addProduct('bermuda-cara', 41250, 'bermudas');
+    await refresh();
+    let seed = 7;
+    const rnd = (k) => (seed = (seed * 16807) % 2147483647) % k;
+    const names = ['boxy-negra', 'boxy-cara', 'bermuda', 'bermuda-cara', 'comun', 'baggy'];
+    /** Prueba una por una todas las formas de armar combos (cuenta aparte, no usa lib/combos.ts). */
+    const cheapest = (a, b) => {
+      const memo = new Map();
+      const go = (x, y) => {
+        const k = `${x}|${y}`;
+        if (memo.has(k)) return memo.get(k);
+        let best = 0;
+        if (x.length || y.length) {
+          const [p, ...rest] = x.length ? x : y;
+          const [pair, self, other] = x.length ? [29999, (r) => go(r, y), y] : [59999, (r) => go(x, r), []];
+          best = p + self(rest);
+          rest.forEach((_, i) => { best = Math.min(best, pair + self(rest.filter((_, j) => j !== i))); });
+          other.forEach((_, i) => { best = Math.min(best, 49999 + go(rest, y.filter((_, j) => j !== i))); });
+        }
+        memo.set(k, best);
+        return best;
+      };
+      return go(a, b);
+    };
+    for (let i = 0; i < 40; i++) {
+      const items = names.map((name) => [name, rnd(4)]).filter(([, k]) => k);
+      if (!items.length) continue;
+      await db.exec(`update public.mixed_combo set total = 49999, credit_surcharge = ${[0.36, 0.1][rnd(2)]}, debit_surcharge = ${[0.1, 0.25][rnd(2)]}`);
+      await refresh();
+      await same(items, JSON.stringify(items));
+      const units = (ns) => items.filter(([x]) => ns.includes(x)).flatMap(([x, k]) => Array(k).fill(P[x].price));
+      assert.equal(quoteOf(items).fixedCash, cheapest(units(['boxy-negra', 'boxy-cara']), units(['bermuda', 'bermuda-cara'])), JSON.stringify(items));
+    }
+    await db.exec('update public.mixed_combo set credit_surcharge = 0.36, debit_surcharge = 0.1');
+  });
+
+  test('la tienda lo ve solo prendido, y no lo puede cambiar', async () => {
+    await db.exec("set t.uid = ''"); // sin sesión de admin
+    for (const on of [true, false]) {
+      await mixOn(on);
+      await db.exec('set role anon');
+      const rows = await q('select title from public.mixed_combo');
+      await assert.rejects(q('update public.mixed_combo set total = 1'), /permission/);
+      await db.exec('reset role');
+      assert.equal(rows.length, on ? 1 : 0);
+    }
   });
 });

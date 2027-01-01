@@ -10,7 +10,7 @@ export default async function NuevoPedidoPage() {
   return (
     <>
       <PageHeader title="Nuevo pedido" subtitle="Para ventas por WhatsApp, Instagram o en el local. Si lo cargás como pagado o entregado, descuenta el stock en el momento." />
-      <OrderForm products={products} promos={db.promos} promosOn={db.home.promos} shippingMethods={db.settings.shippingMethods} transferDiscount={db.settings.transferDiscount} freeShippingFrom={db.settings.freeShippingFrom} />
+      <OrderForm products={products} promos={db.promos} mix={db.mix} promosOn={db.home.promos} shippingMethods={db.settings.shippingMethods} transferDiscount={db.settings.transferDiscount} freeShippingFrom={db.settings.freeShippingFrom} />
     </>
   );
 }

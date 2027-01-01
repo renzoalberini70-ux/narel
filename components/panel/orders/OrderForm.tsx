@@ -20,7 +20,7 @@ import {
 import { createOrder, updateOrder, type OrderInput } from '@/app/panel/actions';
 import { useAction, useUnsavedWarning } from '../client';
 import { Field, SectionTitle, btn, cls, inputCls } from '../ui';
-import { cardPrices, charge, methodPct, PRICE_RULES, priceKind, quoteLines } from '@/lib/combos';
+import { cardPrices, charge, methodPct, PRICE_RULES, priceKind, quoteLines, type MixedCombo } from '@/lib/combos';
 import { money } from '../format';
 
 export type ProductLite = Pick<DbProduct, 'id' | 'name' | 'variant' | 'price' | 'sizeGroups' | 'stock' | 'category' | 'promoId'> & { image?: string };
@@ -30,6 +30,7 @@ type Line = { key: string; productId: string; sizes: Record<string, string>; qty
 type Props = {
   products: ProductLite[];
   promos: PromoDef[];
+  mix?: MixedCombo;
   /** Sector 2x1 prendido: apagado no se arma ningún combo. */
   promosOn: boolean;
   shippingMethods: ShippingMethod[];
@@ -56,7 +57,7 @@ function sizeText(p: ProductLite, sizes: Record<string, string>) {
   return p.sizeGroups.length === 1 ? sizes[p.sizeGroups[0].label] : p.sizeGroups.map((g) => `${g.label} ${sizes[g.label]}`).join(' / ');
 }
 
-export function OrderForm({ promos, promosOn, products, shippingMethods, transferDiscount, freeShippingFrom, order }: Props) {
+export function OrderForm({ promos, mix, promosOn, products, shippingMethods, transferDiscount, freeShippingFrom, order }: Props) {
   const router = useRouter();
   const { pending, exec } = useAction();
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -114,8 +115,9 @@ export function OrderForm({ promos, promosOn, products, shippingMethods, transfe
         };
       }),
       promos.map((p) => ({ ...p, visible: p.visible && promosOn })),
+      mix,
     );
-  }, [order, itemsKey, savedItems, lines, promos, promosOn, byId]);
+  }, [order, itemsKey, savedItems, lines, promos, mix, promosOn, byId]);
   const totals = (() => {
     const c = charge(quote, payment, effectivePct, rules);
     const shippingCost = method?.pickup ? 0 : ship.cost;

@@ -22,7 +22,7 @@ export function CartDrawer() {
   const router = useRouter();
   const FREE_SHIPPING_FROM = settings.freeShippingFrom;
   const discount = settings.transferDiscount;
-  const hasCombo = quote.applied.length > 0;
+  const hasCombo = quote.applied.length > 0 || !!quote.mixed;
   // con algo en promo se muestra solo el precio promocional: el de tarjeta aparece al elegir cómo pagar
   const hasPromo = hasCombo || quote.fixedList > 0;
   // código del pedido: se genera al abrir el carrito y queda registrado en el panel al finalizar
@@ -195,12 +195,15 @@ export function CartDrawer() {
             {lines.length > 0 && (
               <footer className="space-y-3 border-t border-silver-800 px-5 py-5">
                 {hasPromo ? (
-                  quote.applied.map(({ promo, sets }) => (
-                    <div key={promo.id} className="flex justify-between font-grotesk text-sm text-silver-300">
+                  [
+                    ...quote.applied.map(({ promo, sets }) => ({ name: `${promo.qty} ${promo.title}`, total: promo.total, sets })),
+                    ...(quote.mixed ? [{ name: quote.mixed.mix.title, total: quote.mixed.mix.total, sets: quote.mixed.sets }] : []),
+                  ].map(({ name, total, sets }) => (
+                    <div key={name} className="flex justify-between font-grotesk text-sm text-silver-300">
                       <span className="uppercase tracking-[0.1em]">
-                        {sets > 1 && `${sets} × `}Combo {promo.qty} {promo.title}
+                        {sets > 1 && `${sets} × `}Combo {name}
                       </span>
-                      <span className="tabular-nums">{formatARS(promo.total * sets)}</span>
+                      <span className="tabular-nums">{formatARS(total * sets)}</span>
                     </div>
                   ))
                 ) : (

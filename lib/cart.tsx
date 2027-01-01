@@ -23,6 +23,8 @@ type CartCtx = {
   open: boolean;
   setOpen: (v: boolean) => void;
   add: (p: Product, size: string, qty?: number) => void;
+  /** Una unidad de cada prenda, todas o ninguna. Devuelve '' o por qué no se pudo. */
+  addTogether: (items: { product: Product; size: string }[]) => string;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -41,7 +43,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState('');
-  const { getById, settings, promos } = useStore();
+  const { getById, settings, promos, mix } = useStore();
 
   // hidratar desde localStorage (solo cliente)
   useEffect(() => {
@@ -107,6 +109,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setOpen(true);
   }, []);
 
+  /** Agrega una unidad de cada prenda, todas o ninguna. Devuelve '' o por qué no se pudo. */
+  const addTogether = useCallback(
+    (items: { product: Product; size: string }[]) => {
+      const next = [...raw];
+      for (const { product: p, size } of items) {
+        const key = `${p.id}__${size}`;
+        const i = next.findIndex((l) => l.key === key);
+        const have = i < 0 ? 0 : next[i].qty;
+        const max = maxQty(p, size);
+        if (max <= 0) return `${p.name} (${size}) está agotado. No agregamos ninguna prenda.`;
+        if (have >= max) return `Ya tenés en el carrito ${max === 1 ? 'la última unidad' : `las ${unidades(max)} que quedan`} de ${p.name} (${size}). No agregamos ninguna prenda.`;
+        if (i < 0) next.push({ key, productId: p.id, size, qty: 1 });
+        else next[i] = { ...next[i], qty: have + 1 };
+      }
+      setRaw(next);
+      setOpen(true);
+      return '';
+    },
+    [raw],
+  );
+
   const setQty = useCallback(
     (key: string, qty: number) => {
       setRaw((prev) => {
@@ -134,7 +157,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return { ...l, product, max: product ? maxQty(product, l.size) : 0 };
       })
       .filter((l) => !!l.product);
-    const quote = quoteLines(lines, promos);
+    const quote = quoteLines(lines, promos, mix);
     return {
       lines,
       count: lines.reduce((a, l) => a + l.qty, 0),
@@ -144,13 +167,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       open,
       setOpen,
       add,
+      addTogether,
       setQty,
       remove,
       clear,
       notice,
       clearNotice,
     };
-  }, [raw, open, add, setQty, remove, clear, notice, clearNotice, getById, promos, settings.transferDiscount]);
+  }, [raw, open, add, addTogether, setQty, remove, clear, notice, clearNotice, getById, promos, mix, settings.transferDiscount]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

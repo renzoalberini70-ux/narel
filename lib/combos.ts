@@ -27,6 +27,25 @@ export const priceKind = (method: PaymentMethodId | '', rules: PriceRules = PRIC
 
 export type PriceLine = { key: string; qty: number; product: { price: number; promoId?: string; fixedPrice?: boolean; card?: CardPrices } };
 export type PricePromo = Promo & { visible: boolean };
+/** Combo mixto: una prenda del combo `a` + una del combo `b` a precio cerrado (ej. 1 Boxy + 1 Bermuda). */
+export type MixedCombo = {
+  title: string;
+  a: string;
+  b: string;
+  total: number;
+  /** Precio de lista con tarjeta. */
+  card: CardPrices;
+  visible: boolean;
+  /** Recargos sobre el promocional. Solo llegan al panel. */
+  creditSurcharge?: number;
+  debitSurcharge?: number;
+};
+
+/** El combo mixto vale si está prendido y sus dos combos también, con prendas de precio fijo. */
+export function activeMix(mix: MixedCombo | undefined, promos: PricePromo[]) {
+  const ok = (id: string) => promos.some((p) => p.id === id && p.visible && p.fixedPrice);
+  return mix?.visible && ok(mix.a) && ok(mix.b) ? mix : undefined;
+}
 
 /** Los mismos datos que guarda cada pedido en la base. `combo*` = combos comunes · `fixed*` = prendas de precio fijo, sueltas y en combo. */
 export type QuoteTotals = {
@@ -43,14 +62,32 @@ export type QuoteTotals = {
 export type Quote = QuoteTotals & {
   /** Combos que se armaron. */
   applied: { promo: PricePromo; sets: number }[];
+  /** Combos mixtos que se armaron. */
+  mixed?: { mix: MixedCombo; sets: number };
   /** Unidades de cada renglón que entraron en un combo. */
   units: Record<string, number>;
 };
 
 const sum = <T>(list: T[], f: (x: T) => number) => list.reduce((a, x) => a + f(x), 0);
 
-/** Arma todos los combos completos posibles, empezando por las prendas más caras. */
-export function quoteLines(lines: PriceLine[], promos: PricePromo[]): Quote {
+/**
+ * Arma los combos del pedido. Con el combo mixto prendido prueba todas las cantidades posibles y queda la más barata
+ * para el cliente; si empatan, los combos de siempre. Una prenda nunca cuenta en dos combos.
+ */
+export function quoteLines(lines: PriceLine[], promos: PricePromo[], mix?: MixedCombo): Quote {
+  const mx = activeMix(mix, promos);
+  const base = arrange(lines, promos);
+  if (!mx) return base;
+  const count = (id: string) => sum(lines.filter((l) => l.product.promoId === id), (l) => l.qty);
+  const max = Math.min(count(mx.a), count(mx.b));
+  const tries = [base, ...Array.from({ length: max }, (_, i) => arrange(lines, promos, mx, i + 1))];
+  const best = tries.reduce((a, b) => (b.fixedCash < a.fixedCash ? b : a));
+  // con tarjeta puede convenir otra forma de combinar si los recargos son distintos
+  return { ...best, fixedCredit: Math.min(...tries.map((t) => t.fixedCredit)), fixedDebit: Math.min(...tries.map((t) => t.fixedDebit)) };
+}
+
+/** Arma `m` combos mixtos con las prendas más caras de cada grupo y, con las demás, todos los combos completos posibles. */
+function arrange(lines: PriceLine[], promos: PricePromo[], mix?: MixedCombo, m = 0): Quote {
   const q: Quote = {
     subtotal: sum(lines, (l) => l.product.price * l.qty),
     comboList: 0, comboTotal: 0, comboCredit: 0, comboDebit: 0,
@@ -71,6 +108,14 @@ export function quoteLines(lines: PriceLine[], promos: PricePromo[]): Quote {
       .filter((l) => l.product.promoId === promo.id)
       .flatMap((l) => Array.from({ length: l.qty }, () => ({ key: l.key, p: l.product })))
       .sort((a, b) => b.p.price - a.p.price);
+    if (mix && (promo.id === mix.a || promo.id === mix.b)) {
+      for (const u of units.splice(0, m)) {
+        q.units[u.key] = (q.units[u.key] ?? 0) + 1;
+        q.fixedCash -= u.p.price;
+        q.fixedCredit -= u.p.card?.credit ?? u.p.price;
+        q.fixedDebit -= u.p.card?.debit ?? u.p.price;
+      }
+    }
     const sets = Math.floor(units.length / promo.qty);
     if (!sets) continue;
     const used = units.slice(0, sets * promo.qty);
@@ -94,6 +139,12 @@ export function quoteLines(lines: PriceLine[], promos: PricePromo[]): Quote {
       q.comboCredit += credit;
       q.comboDebit += debit;
     }
+  }
+  if (mix && m > 0) {
+    q.mixed = { mix, sets: m };
+    q.fixedCash += m * mix.total;
+    q.fixedCredit += m * mix.card.credit;
+    q.fixedDebit += m * mix.card.debit;
   }
   return q;
 }

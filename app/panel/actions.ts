@@ -29,6 +29,7 @@ import {
   type StockMap,
 } from '@/lib/store-types';
 import { validateDropClock, type DropClockConfig } from '@/lib/drop-clock';
+import type { MixedCombo } from '@/lib/combos';
 import { isPhotoSection, type PhotoSection } from '@/lib/studio';
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -464,6 +465,27 @@ export async function savePromos(promos: PromoDef[]) {
           .eq('slug', input.id),
       );
     }
+    return {};
+  }, SUPER);
+}
+
+/** Combo mixto (1 Boxy + 1 Bermuda): título, precio, recargos y si está prendido. */
+export async function saveMix(input: MixedCombo) {
+  return run(async (sb) => {
+    const total = money(input.total);
+    if (!total) throw new Error('Poné el precio del combo');
+    must(
+      await sb
+        .from('mixed_combo')
+        .update({
+          title: str(input.title, 40) || 'Boxy + Bermuda',
+          total,
+          active: !!input.visible,
+          credit_surcharge: surcharge(input.creditSurcharge),
+          debit_surcharge: surcharge(input.debitSurcharge),
+        })
+        .eq('id', true),
+    );
     return {};
   }, SUPER);
 }

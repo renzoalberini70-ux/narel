@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import type { CategoryDef, PromoDef } from '@/lib/store-types';
-import { cardPrices } from '@/lib/combos';
-import { deleteCategory, moveCategory, saveCategory, savePromos, setCategoryVisible, setPromosEnabled } from '@/app/panel/actions';
+import { activeMix, cardPrices, type MixedCombo } from '@/lib/combos';
+import { deleteCategory, moveCategory, saveCategory, saveMix, savePromos, setCategoryVisible, setPromosEnabled } from '@/app/panel/actions';
 import { Toggle, useAction } from './client';
 import { PromoPhotos } from './PromoPhotos';
 import { Field, SectionTitle, btn, cls, inputCls } from './ui';
@@ -16,13 +16,15 @@ type Props = {
   promoPhotos: PromoDef[];
   /** Null para el dueño: precio y textos de los combos solo los edita un superadmin. */
   promos: PromoDef[] | null;
+  /** Combo mixto: también solo para superadmin. */
+  mix?: MixedCombo;
   /** Interruptor general del Sector 2x1 (lo ven el dueño y el superadmin). */
   promosOn: boolean;
 };
 
 const pctOf = (v?: number) => Math.round((v ?? 0) * 1000) / 10;
 
-export function SectionsView({ categories, counts, promoPhotos, promos, promosOn }: Props) {
+export function SectionsView({ categories, counts, promoPhotos, promos, mix, promosOn }: Props) {
   const { pending, exec } = useAction();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState({ label: '', sizes: '' });
@@ -148,8 +150,44 @@ export function SectionsView({ categories, counts, promoPhotos, promos, promosOn
             <button onClick={() => setPr(promos ?? [])} className={btn.link}>Descartar</button>
           </div>
         )}
+        {mix && <MixEditor mix={mix} promos={promos} promosOn={promosOn} />}
         <p className="mt-4 font-grotesk text-[13px] text-dim">Acordate de actualizar también los textos de la barra de anuncios en Configuración si cambiás precios.</p>
         </>
+      )}
+    </div>
+  );
+}
+
+/** Combo mixto: una prenda de cada combo, a precio cerrado. En la tienda es la sección "Armá tu combo". */
+function MixEditor({ mix, promos, promosOn }: { mix: MixedCombo; promos: PromoDef[]; promosOn: boolean }) {
+  const { pending, exec } = useAction();
+  const [d, setD] = useState(mix);
+  const key = (x: MixedCombo) => JSON.stringify([x.title, x.total, x.visible, x.creditSurcharge, x.debitSurcharge]);
+  const dirty = key(d) !== key(mix);
+  const upd = (patch: Partial<MixedCombo>) => setD({ ...d, ...patch });
+  const names = [mix.a, mix.b].map((id) => promos.find((p) => p.id === id)?.title ?? id);
+  const blocked = !promosOn || !activeMix({ ...d, visible: true }, promos);
+  return (
+    <div className={cls('mt-3 rounded-lg border border-edge bg-surface p-5', !d.visible && 'opacity-60')}>
+      <div className="mb-4 flex items-center justify-between">
+        <p className="font-display text-xl uppercase">{d.title} · {money(d.total)}</p>
+        <Toggle checked={d.visible} onChange={(v) => upd({ visible: v })} label={`Mostrar combo ${d.title}`} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[1fr_140px_140px_140px]">
+        <Field label="Título"><input value={d.title} onChange={(e) => upd({ title: e.target.value })} className={inputCls} /></Field>
+        <Field label="Precio combo"><input type="number" min={0} step={500} value={d.total} onChange={(e) => upd({ total: Number(e.target.value) || 0 })} className={inputCls} /></Field>
+        <Field label="Recargo crédito %"><input type="number" min={0} max={200} step={0.1} value={pctOf(d.creditSurcharge)} onChange={(e) => upd({ creditSurcharge: (Number(e.target.value) || 0) / 100 })} className={inputCls} /></Field>
+        <Field label="Recargo débito %"><input type="number" min={0} max={200} step={0.1} value={pctOf(d.debitSurcharge)} onChange={(e) => upd({ debitSurcharge: (Number(e.target.value) || 0) / 100 })} className={inputCls} /></Field>
+      </div>
+      <p className="mt-4 font-grotesk text-[13px] text-dim">
+        Una prenda de {names[0]} + una de {names[1]}, las que ya están en esos combos. En la tienda es la sección “Armá tu combo”. Precio de lista: {money(cardPrices(d.total, d).credit)} con crédito y {money(cardPrices(d.total, d).debit)} con débito.
+      </p>
+      {blocked && <p className="mt-2 font-grotesk text-[13px] text-amber-400">Para que funcione tienen que estar prendidos el Sector 2x1 y los combos de {names[0]} y {names[1]}, los dos con “Precio fijo sin descuento”.</p>}
+      {dirty && (
+        <div className="mt-4 flex gap-3">
+          <button onClick={() => exec(() => saveMix(d), 'Combo guardado')} disabled={pending} className={btn.primary}>Guardar combo</button>
+          <button onClick={() => setD(mix)} className={btn.link}>Descartar</button>
+        </div>
       )}
     </div>
   );

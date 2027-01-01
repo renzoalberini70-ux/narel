@@ -19,10 +19,10 @@ import { WhatsAppIcon } from '@/components/ui/WhatsAppFloat';
 
 type QA = { q: string; a: string; group: 'Tienda' | 'Envíos' | 'Estudio' };
 
-type FaqSettings = { freeShippingFrom: number; maxInstallments: number; transferDiscount: number };
+type FaqSettings = { mix?: string; freeShippingFrom: number; maxInstallments: number; transferDiscount: number };
 
 // Política de cambios confirmada por el local (nov 2026). Envío gratis, cuotas y descuento salen del panel → Ajustes.
-export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount }: FaqSettings): QA[] => [
+export const buildFaqs = ({ mix, freeShippingFrom, maxInstallments, transferDiscount }: FaqSettings): QA[] => [
   { group: 'Estudio', q: '¿Cómo pido turno para un piercing?', a: `Escribinos por WhatsApp al ${TATTOO_WHATSAPP_DISPLAY} o por Instagram a ${TATTOO_INSTAGRAM_HANDLE}. Coordinamos día y horario y te contamos qué joyas tenemos disponibles.` },
   { group: 'Estudio', q: '¿Cuánto sale un piercing?', a: `${PIERCING_PRICE}. ${PIERCING_PRICE_NOTE}` },
   { group: 'Estudio', q: '¿Cómo pido turno para tatuarme?', a: `Mandanos por WhatsApp (${TATTOO_WHATSAPP_DISPLAY}) o Instagram (${TATTOO_INSTAGRAM_HANDLE}) tu idea o referencia, la zona del cuerpo y el tamaño aproximado. Con eso te pasamos presupuesto y armamos la fecha.` },
@@ -33,7 +33,7 @@ export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount 
   { group: 'Envíos', q: '¿Cuánto tarda en llegar?', a: 'En Santa Fe capital, de 24 a 48 hs. En el resto del país, entre 2 y 9 días hábiles según la zona. Al despachar te pasamos el código de seguimiento.' },
   { group: 'Envíos', q: '¿Puedo retirar en el local?', a: `Sí, sin costo. Estamos en ${STORE_ADDRESS}, Santa Fe de la Vera Cruz. Elegí "Retiro en local" al comprar y abonás el total en la web. Te avisamos cuándo está lista.` },
   { group: 'Tienda', q: '¿Qué medios de pago aceptan?', a: `Pagás directo en la web: transferencia, Mercado Pago (dinero en cuenta o transferencia) y efectivo en Pago Fácil o Rapipago con ${Math.round(transferDiscount * 100)}% OFF (las prendas en promo ya tienen su precio promocional y no suman ese descuento), y todas las tarjetas de crédito (hasta ${maxInstallments} cuotas) y débito a precio de lista.` },
-  { group: 'Tienda', q: '¿Cómo funciona el Sector 2x1?', a: 'Son combos de dos prendas a precio cerrado (2 Baggys, 2 Bermudas o 2 Boxys). Podés mezclar modelos y talles dentro del mismo combo. El precio promocional es abonando en efectivo, transferencia o Mercado Pago; con tarjeta se toma el precio de lista, que ves antes de pagar.' },
+  { group: 'Tienda', q: '¿Cómo funciona el Sector 2x1?', a: `Son combos de dos prendas a precio cerrado (2 Baggys, 2 Bermudas o 2 Boxys).${mix ? ` También está el combo ${mix}: una prenda de cada una.` : ''} Podés mezclar modelos y talles dentro del mismo combo. El precio promocional es abonando en efectivo, transferencia o Mercado Pago; con tarjeta se toma el precio de lista, que ves antes de pagar.` },
   { group: 'Tienda', q: '¿Cómo sé qué talle elegir?', a: 'Nuestras prendas tienen calce oversize. Si dudás, escribinos por WhatsApp con tu altura y el talle que usás normalmente y te recomendamos.' },
   { group: 'Tienda', q: '¿Puedo cambiar una prenda?', a: 'Sí, hacemos cambios de talle. La prenda tiene que estar en excelentes condiciones: sin uso, sin lavar y con su etiqueta. Primero nos la enviás o la traés al local y, cuando la recibimos y la revisamos, te enviamos el talle nuevo. El envío del cambio lo paga el cliente. Coordinamos todo por WhatsApp.' },
   { group: 'Tienda', q: '¿Qué pasa si mi prenda tiene una falla?', a: 'Escribinos por WhatsApp con una foto de la falla. Podés elegir el cambio por otra prenda igual o la devolución del dinero, y en ese caso el envío corre por nuestra cuenta.' },
@@ -41,10 +41,10 @@ export const buildFaqs = ({ freeShippingFrom, maxInstallments, transferDiscount 
 ];
 
 function useFaqs() {
-  const { settings, promos } = useStore();
+  const { settings, promos, mix } = useStore();
   // Sector 2x1 apagado desde el panel: sin preguntas del 2x1
   const promosOn = promos.some((p) => p.visible);
-  return useMemo(() => buildFaqs(settings).filter((f) => promosOn || !/2x1/i.test(f.q)), [settings, promosOn]);
+  return useMemo(() => buildFaqs({ ...settings, mix: mix?.title }).filter((f) => promosOn || !/2x1/i.test(f.q)), [settings, promosOn, mix]);
 }
 
 /** Acordeón de preguntas. */

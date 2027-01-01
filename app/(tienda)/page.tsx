@@ -1,6 +1,7 @@
 // Banner2x1 era el hero anterior: queda en components/home por si se vuelve a él
 import { HeroDuo } from '@/components/home/HeroDuo'; // antes: HeroMonumental (components/home/HeroMonumental.tsx)
 import { PromoSector } from '@/components/home/PromoSector';
+import { ComboBuilder } from '@/components/home/ComboBuilder';
 import { FeaturedSet } from '@/components/home/FeaturedSet';
 import { VideoDrop } from '@/components/home/VideoDrop';
 import { DropClock } from '@/components/drop/DropClock';
@@ -24,6 +25,8 @@ export default async function Home() {
       {home.banner && <HeroDuo />}
       {/* 2. El llamador: combos (solo efectivo / transferencia / Mercado Pago) */}
       {home.promos && hasPromos && <PromoSector />}
+      {/* 2b. "Armá tu combo": 1 Boxy + 1 Bermuda (se apaga desde el panel → Secciones; sin stock no aparece) */}
+      <ComboBuilder />
       {/* Reloj "Drop en proceso" (panel → Destacados) */}
       {clock?.enabled && <DropClock config={clock} />}
       {/* 3. Drop destacado en video */}
